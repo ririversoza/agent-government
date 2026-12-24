@@ -41,7 +41,7 @@ def visible(p,viewer):
     return {k:v for k,v in p.items() if k not in PRIVATE}
 
 
-def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,offset=0,ids=(),section=""):
+def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,offset=0,ids=(),section="",without=""):
     clauses=["day BETWEEN ? AND ?"]
     args=[first,day]
     if viewer!="*":
@@ -66,6 +66,9 @@ def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,of
     if ids:
         clauses.append("id IN (SELECT value FROM json_each(?))")
         args.append(json.dumps(ids))
+    if without:
+        clauses.append("kind!=?")
+        args.append(without)
     if query:
         clauses.append("(instr(lower(text),lower(?)) OR instr(lower(speaker),lower(?)))")
         args.extend([query,query])
@@ -149,7 +152,7 @@ def read(record,params):
             bio["psychology"]=dict(mind=m,peers=peers,timeline=samples,community=community,lineage=community.get("lineage",{}),
                 observer_links=record._incident_followups(focus,scope) if viewer=="*" else {},
                 facts=events(record,viewer,scope,kinds=["truth"]) if viewer=="*" else [])
-        bio["entries"]=events(record,viewer,day,speaker=focus,limit=min(2000,number("limit",150)))
+        bio["entries"]=events(record,viewer,day,speaker=focus,limit=min(2000,number("limit",150)),without="thinking")
         return bio
     if section=="households":
         return record.past_townsfolk(until=day)

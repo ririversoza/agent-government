@@ -96,10 +96,10 @@ def main(argv: list[str] | None = None) -> int:
                          help="openai only: the most dollars to spend in total, across restarts (default: 2)")
     args = options.parse_args(argv)
 
-    args.db.parent.mkdir(parents=True, exist_ok=True)
     purse = None
     try:
         if args.provider == "openai":
+            args.db.parent.mkdir(parents=True, exist_ok=True)
             purse = _acquire_lock(args.db.with_name("openai-spend.lock"))
             if purse is None:
                 raise ModelConfigError("Another town is already spending from this OpenAI limit.")
@@ -122,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         _release_lock(purse)
         return 1
 
+    args.db.parent.mkdir(parents=True, exist_ok=True)
     lock = _acquire_lock(Path(f"{args.db}.lock"))
     if lock is None:
         print("This town is already running in another window.", file=sys.stderr)

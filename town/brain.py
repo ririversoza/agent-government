@@ -427,8 +427,8 @@ class ModelClient:
                 _validate_fields(reply, fields)
                 json.dumps(reply, ensure_ascii=False).encode()      # half an emoji cannot be saved: a ValueError, so ask again
                 return check(reply)
-            except (ValueError, KeyError, IndexError, TypeError) as error:
-                problem = str(error)
+            except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError) as error:
+                problem = str(error).encode(errors="replace").decode()      # it is saved, so it must be savable
         raise BadReply(f"no usable reply after {TRIES} tries: {problem}")
 
 

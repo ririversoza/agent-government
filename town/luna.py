@@ -1,4 +1,5 @@
 """Talks to OpenAI's GPT-6 Luna, and never spends more than the limit you set. Only used with --provider openai."""
+import http.client
 import json
 import os
 import subprocess
@@ -34,9 +35,17 @@ def find_key() -> str:
                                capture_output=True, text=True, check=False)
         key = found.stdout.strip() if found.returncode == 0 else ""
     if not key:
-        raise ModelConfigError(f"No OpenAI key found. On a Mac, save it in the keychain under the name {KEYCHAIN_NAME}. "
+        raise ModelConfigError(f"No OpenAI key found. On a Mac, run save_key.py to put it in the keychain. "
                                f"Elsewhere, set {KEY_VARIABLE}.")
     return _checked_secret(key, "The OpenAI key")
+
+
+def _dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _dicts(value) -> list:
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
 class Wallet:
@@ -98,16 +107,16 @@ class Wallet:
 
 def _read_bill(usage) -> tuple | None:
     """(cost, token counts), or None if the bill is unclear. Unexplained input is charged at the dearest rate."""
-    usage = usage if isinstance(usage, dict) else {}
+    usage = _dict(usage)
     into, out = usage.get("input_tokens"), usage.get("output_tokens")
     if type(into) is not int or type(out) is not int or into < 0 or out < 0:
         return None
-    details = usage.get("input_tokens_details") or {}
+    details = _dict(usage.get("input_tokens_details"))
     cached, written = details.get("cached_tokens"), details.get("cache_write_tokens")
     clear = type(cached) is int and type(written) is int and cached >= 0 and written >= 0 and cached + written <= into
     if not clear:
         cached, written = 0, into
-    thinking = (usage.get("output_tokens_details") or {}).get("reasoning_tokens")
+    thinking = _dict(usage.get("output_tokens_details")).get("reasoning_tokens")
     cost = (into - cached - written) * INPUT + cached * CACHED + written * CACHE_WRITE + out * OUTPUT
     return cost, {"input_tokens": into, "cached_tokens": cached, "output_tokens": out,
                   "thinking_tokens": thinking if type(thinking) is int and thinking >= 0 else 0}
@@ -159,13 +168,17 @@ class LunaClient(ModelClient):
             raise ModelAsleep("OpenAI cannot be reached") from error
         except Exception as error:                  # it was sent, so it may be charged: the reserved amount stays
             raise ModelAsleep("OpenAI did not finish its answer") from error
-        self.wallet.settle(most, answer.get("usage") if isinstance(answer, dict) else None)
+        answer = _dict(answer)
+        self.wallet.settle(most, answer.get("usage"))
         self._rejected = 0
         return self._as_chat(answer)
 
     def _explain(self, error, asked_for_summary: bool) -> Exception:
-        with error:
-            reason = self._without_secrets(error.read().decode(errors="replace"))[:500]
+        try:
+            with error:
+                reason = self._without_secrets(error.read().decode(errors="replace"))[:500]
+        except (OSError, http.client.HTTPException):
+            reason = ""
         if error.code == 400 and asked_for_summary and "summar" in reason.lower():
             return _NoSummary(reason)
         if error.code in (401, 403):
@@ -181,16 +194,15 @@ class LunaClient(ModelClient):
 
     def _as_chat(self, answer) -> dict:
         """The parts of OpenAI's answer that ModelClient.ask reads. Keeps the thinking aside for the page only."""
-        items = [i for i in answer.get("output") or [] if isinstance(i, dict)] if isinstance(answer, dict) else []
+        items = _dicts(answer.get("output"))
         self.last_thinking = "\n\n".join(part["text"] for i in items if i.get("type") == "reasoning"
-                                         for part in i.get("summary") or [] if isinstance(part.get("text"), str)).strip()
-        said = [part for i in items if i.get("type") == "message" for part in i.get("content") or []]
-        reason = (answer.get("incomplete_details") or {}).get("reason") if isinstance(answer, dict) else ""
+                                         for part in _dicts(i.get("summary")) if isinstance(part.get("text"), str)).strip()
+        said = [part for i in items if i.get("type") == "message" for part in _dicts(i.get("content"))]
+        reason = _dict(answer.get("incomplete_details")).get("reason")
         finish = "content_filter" if reason == "content_filter" else "length" if reason else "stop"
         text = "".join(part.get("text") or "" for part in said if part.get("type") == "output_text")
         message = {"content": text or None, "refusal": next((part.get("refusal") for part in said if part.get("type") == "refusal"), None)}
-        usage = answer.get("usage") if isinstance(answer, dict) else None
-        return {"usage": usage, "choices": [{"finish_reason": finish, "message": message}]}
+        return {"usage": _dict(answer.get("usage")), "choices": [{"finish_reason": finish, "message": message}]}
 
 
 class _NoSummary(Exception):

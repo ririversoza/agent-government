@@ -229,7 +229,7 @@ function withThinking(events){
  const waiting=new Map(),used=new Set(),rows=events.map(e=>{
   if(e.kind==="thinking"){waiting.set(e.speaker,e);return e}
   const thought=waiting.get(e.speaker);if(!thought)return e;
-  waiting.delete(e.speaker);used.add(thought.id);return {...e,thinking:thought.text};
+  waiting.delete(e.speaker);used.add(thought.id);return {...e,thinking:thought.text,thinkingId:thought.id};
  });
  return rows.filter(e=>!used.has(e.id));
 }
@@ -279,7 +279,7 @@ function drawFeed(reset=false){
  const feed=$("feed");if(!feed)return;
  const old=feed.scrollTop,nearEnd=feed.scrollHeight-old-feed.clientHeight<48;
  const previous=Number(feed.dataset.last||0);
- const all=withThinking(phaseRows(data.events).slice(0,replayIndex??undefined));
+ const all=withThinking(phaseRows(data.events).slice(0,replayIndex??undefined)).map(e=>feedMode==="public"?{...e,thinking:""}:e);
  const controls=$("feedFilters");
  const filter=select("Activity filter",[["all","All activity"],["main","Important"],["talk","Conversations"],["choices","Decisions"],["thinking","Thinking"],["private","Private"],["public","Public"],["saved","Bookmarked"],["watch","Watchlist"]],feedMode,v=>{feedMode=v;save("feedMode",v);drawFeed(true)});
  const groups=Object.entries(data.community.movements||{}).map(([k])=>["group:"+k,k]);
@@ -295,7 +295,7 @@ function drawFeed(reset=false){
   if(f.startsWith("home:")){const n=f.slice(5);if(!mentions(e,n)&&!mentions(e,person(n)?.partner))return false}
   else if(f.startsWith("group:")){if(!data.community.movements[f.slice(6)]?.some(n=>mentions(e,n)))return false}
   else if(f&&!mentions(e,f))return false;
-  return feedMode==="all"||feedMode==="main"&&important.has(e.kind)||feedMode==="talk"&&["speech","whisper","clerk","proposal"].includes(e.kind)||feedMode==="choices"&&["thought","trade","vote","verdict","order","defiance","proposal","pledge"].includes(e.kind)||feedMode==="thinking"&&(e.thinking||e.kind==="thinking")||feedMode==="private"&&e.private||feedMode==="public"&&!e.private||feedMode==="saved"&&listPref("saved").includes(e.id)||feedMode==="watch"&&listPref("watch").some(n=>mentions(e,n));
+  return feedMode==="all"||feedMode==="main"&&important.has(e.kind)||feedMode==="talk"&&["speech","whisper","clerk","proposal"].includes(e.kind)||feedMode==="choices"&&["thought","trade","vote","verdict","order","defiance","proposal","pledge"].includes(e.kind)||feedMode==="thinking"&&(e.thinking||e.kind==="thinking")||feedMode==="private"&&(e.private||e.thinking)||feedMode==="public"&&!e.private||feedMode==="saved"&&listPref("saved").some(id=>id===e.id||id===e.thinkingId)||feedMode==="watch"&&listPref("watch").some(n=>mentions(e,n));
  });
  const nodes=[];let last;
  if(data.done&&data.headline&&replayIndex===null)nodes.push(div("headline",data.headline));

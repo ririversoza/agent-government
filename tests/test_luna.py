@@ -1,4 +1,5 @@
 """Luna: the spending limit holds, the key stays hidden, and nobody in town ever sees the thinking."""
+import http.client
 import io
 import json
 import tempfile
@@ -97,6 +98,25 @@ class Asking(Base):
         self.assertEqual(self.web.body()["reasoning"], {"effort": "low"})
         self.assertIn("verified", client.thinking_problem)
         self.assertEqual(self.spent(), COST)
+
+    def test_odd_answers_never_break_the_town(self):
+        good = answer()
+        part = {"type": "message", "content": [None, "x", {"type": "output_text", "text": '{"plan_1": "yes", "days": 1}'}]}
+        for odd in ({**good, "output": [{"type": "reasoning", "summary": [None, "a"]}, part]}, {**good, "usage": [1]},
+                    {**good, "usage": {**USAGE, "input_tokens_details": [1], "output_tokens_details": "x"}}):
+            self.assertEqual(self.client(odd).ask("role", "task", FIELDS)["plan_1"], "yes")
+        for odd in ([], None, {"output": 5}, {**good, "incomplete_details": "max", "output": None}, answer("[" * 200_000),
+                    {"output": [{"type": "message", "content": [{"type": "refusal", "refusal": "no \ud83d"}]}]}):
+            with self.assertRaises(BadReply) as caught:
+                self.client(odd).ask("role", "task", FIELDS)
+            str(caught.exception).encode()
+
+    def test_a_problem_that_breaks_off_half_way_is_tried_again(self):
+        for cut in (TimeoutError(), ConnectionResetError(), http.client.IncompleteRead(b"x")):
+            problem = refusal(503)
+            problem.read = lambda *_, cut=cut: (_ for _ in ()).throw(cut)
+            with self.assertRaises(ModelAsleep):
+                self.client(problem).ask("role", "task", FIELDS)
 
     def test_the_key_never_shows_in_an_error(self):
         client = self.client(refusal(401, f"bad key {KEY}"))
