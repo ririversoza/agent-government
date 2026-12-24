@@ -197,6 +197,25 @@ class ContractsForWork(DayTests):
         self.assertFalse(hire.hire(day, "Wren", "Odo", "shelter", 3, {"coins": 4}))
         self.assertEqual(self.model.seen, [])
 
+    def test_a_doctor_can_sell_a_treatment_and_is_paid_the_same_night(self):
+        town = owning(replace(starting_town(), store={}), Odo=RICH, Wren={**RICH, "herbs": 2}, Tamsin=RICH)
+        town = town.with_person(replace(town.person("Odo"), health=5))
+        after = self.live(town, FakeModel(initiative=only("Wren", "offer to heal for pay", "none"), with_person="Odo", resource="coins", quantity=3,
+                                          within=1, accept="yes", work=only("Wren", "heal Odo", "rest")))
+        self.assertEqual(after.society["contracts"][0]["status"], "paid")
+        self.assertIn("Odo pays Wren 3 coins for the work", self.events("trade")[0]["text"])
+        self.assertGreater(after.person("Odo").health, 5)
+        self.assertTrue(any("Wren offers to heal you by day 2, and you would pay 3 coins" in prompt for _, prompt in self.model.seen))
+
+    def test_the_patient_may_say_no_and_the_well_are_not_asked(self):
+        day = self.begin()
+        day.ask = FakeModel(accept="no")
+        self.assertFalse(hire.sell(day, "Wren", "Odo", "heal", 2, {"coins": 3}))
+        self.assertEqual(day.ask.seen, [])
+        day.town = day.town.with_person(replace(day.town.person("Odo"), health=5))
+        self.assertFalse(hire.sell(day, "Wren", "Odo", "heal", 2, {"coins": 3}))
+        self.assertEqual((len(day.ask.seen), self.contracts(day)), (1, []))
+
     def test_the_worker_may_say_no(self):
         day = self.begin()
         day.ask = FakeModel(accept="no")

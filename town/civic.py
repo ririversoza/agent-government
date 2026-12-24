@@ -29,6 +29,8 @@ ACTIONS = (
     "hire to build shelter",
     "hire to heal",
     "promise to build shelter",
+    "offer to heal for pay",
+    "offer to build shelter for pay",
     "pay",
     "forgive debt",
     "request loan",
@@ -271,6 +273,10 @@ def act(day, name, reply):
         from town import hire
 
         return hire.hire(day, name, other, "heal" if action.endswith("heal") else "shelter", days, {item: amount})
+    if action in ("offer to heal for pay", "offer to build shelter for pay"):
+        from town import hire
+
+        return hire.sell(day, name, other, "heal" if "heal" in action else "shelter", days, {item: amount})
     if action == "promise to build shelter":
         from town import hire
 

@@ -338,7 +338,7 @@ def _duties_today(person, town, contracts: list) -> str:
               (f", for which you still lack {short} timber" if c["item"] == "shelter" and short > 0 else "") + (f" for {listing(c['pay'])}" if c["pay"] else "") for c in contracts]
     ill = [f"{name} is {how}" for name, how in supper.patients(town).items() if name != person.name] if person.items.get("herbs", 0) else []
     return ((f"You have a contract to {'; and to '.join(agreed)}. " if agreed else "") +
-            (f"You have herbs, and {'; '.join(ill)}. " if ill else ""))
+            (f"You have herbs, and {'; '.join(ill)}. You may treat them for nothing, or first offer to heal them for pay. " if ill else ""))
 
 
 def _trade_choices(person, others: list) -> tuple:
@@ -355,7 +355,7 @@ def _initiative_choices(others: list) -> tuple:
     """The part of a turn where someone may do something for or with others, besides work."""
     return ("Optional initiative uses with_person, resource, quantity (1-20), within (1-30 days), skill and topic_detail. "
             "For a loan match the request. Pay or extend a specific resource debt. Paid training offers coins. "
-            "Hire asks with_person to build your shelter or heal you within that many days, and resource and quantity are what you pay them when it is done. A promise to build a shelter for with_person is free. You can also forgive or extend work that someone has agreed to do for you. "
+            "Hire asks with_person to build your shelter or heal you within that many days, and resource and quantity are what you pay them when it is done. An offer to heal or build a shelter for pay is the other way round: you do it for with_person, and they pay you that much of resource when it is done, if they agree. A promise to build a shelter for with_person is free. You can also forgive or extend work that someone has agreed to do for you. "
             "Use topic_detail for a named party, custom, appeal grounds or private advice. Ally and cooperate require mutual choice. "
             "Admire privately. Mediate with_person and the person in topic_detail. Job change needs 40 skill. A plot costs 8 coins. Insurance costs 2 for 15 days. Use none when unsure. ",
             {"initiative": choice(civic.ACTIONS), "with_person": choice(["nobody", *others]), "resource": choice(ITEMS),

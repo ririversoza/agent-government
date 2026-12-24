@@ -36,13 +36,32 @@ def hire(day, customer: str, worker: str, job: str, days: int, pay: dict) -> boo
     if not _is_open(day.town, worker, customer, job):
         return False
     due = _due(day.day, days)
-    asked = f"{customer} offers you a contract: {JOBS[job].format(customer)} by day {due}, for {listing(pay)} when it is done."
-    reply = day._turn(day._as(worker), f"{asked} Everyone will hear if you do not keep it. Do you accept? Give a short answer to them.",
-                      {"speech": p.TEXT, "accept": p.YES_NO}, otherwise={"speech": "(no answer)", "accept": "no"})
-    if reply["accept"] != "yes":
-        day._public("refusal", worker, f"{customer} offered {listing(pay)} for a contract to {JOBS[job].format(customer)}. {worker} refused: {day.clean(reply['speech'])}")
+    said = _refusal(day, worker, f"{customer} offers you a contract: {JOBS[job].format(customer)} by day {due}, for {listing(pay)} when it is done. "
+                                 "Everyone will hear if you do not keep it.")
+    if said:
+        day._public("refusal", worker, f"{customer} offered {listing(pay)} for a contract to {JOBS[job].format(customer)}. {worker} refused: {said}")
         return False
     return _agree(day, worker, customer, job, due, pay)
+
+
+def sell(day, worker: str, customer: str, job: str, days: int, price: dict) -> bool:
+    """The other way round: a doctor or anyone else offers their work for a price, and the customer answers at once."""
+    if not _is_open(day.town, worker, customer, job):
+        return False
+    due = _due(day.day, days)
+    said = _refusal(day, customer, f"{worker} offers to {JOBS[job].format('you')} by day {due}, and you would pay {listing(price)} when it is done. "
+                                   "Whatever you cannot pay then, you will owe.")
+    if said:
+        day._public("refusal", customer, f"{worker} offered to {JOBS[job].format(customer)} for {listing(price)}. {customer} refused: {said}")
+        return False
+    return _agree(day, worker, customer, job, due, price)
+
+
+def _refusal(day, name: str, offer: str) -> str:
+    """Put an offer to someone. Returns "" if they accept, or what they say as they refuse."""
+    reply = day._turn(day._as(name), f"{offer} Do you accept? Give a short answer to them.",
+                      {"speech": p.TEXT, "accept": p.YES_NO}, otherwise={"speech": "", "accept": "no"})
+    return "" if reply["accept"] == "yes" else day.clean(reply["speech"]) or "(no answer)"
 
 
 def settle(day, works: dict, completed: set):
