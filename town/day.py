@@ -248,7 +248,7 @@ class Day:
     def _debate(self, name):
         """One speech, with what this person does alongside it. Returns {"rally": yes?, "appeal": what for, "accuse": (who, charge, proof) or None}."""
         more, choices = p.private_choices(self.town, name, self.day)
-        task, fields = p.debate_task(name) + more, {"speech": p.TEXT, **choices}
+        task, fields = p.debate_task(name) + p.building_talk(self.town, name) + more, {"speech": p.TEXT, **choices}
         asked = may_rally(self.town, self.day) and name != self.town.law.leader
         if asked:
             task, fields = task + p.rally_choice(self.town), {**fields, "rally": p.YES_NO}

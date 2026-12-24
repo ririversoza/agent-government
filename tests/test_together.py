@@ -172,8 +172,8 @@ class TownBuildings(DayTests):
 
     def test_an_evening_of_help_and_what_the_tax_pays(self):
         town = replace(owning(starting_town(), Odo=FED, Wren=FED, Tamsin=FED), store={"coins": 9})
-        after = self.live(town, FakeModel(work="rest", project=only("Wren", "bank", "none"), project_timber=2, project_help="yes"))
-        self.assertIn("Wren adds 2 timber and an evening's help to the bank. It has 2 of 8 timber and 1 of 8 help. The tax pays them 3 coins.", self.events("project")[0]["text"])
+        after = self.live(town, FakeModel(work="rest", project=only("Wren", "bank", "none"), project_timber=2, project_help="yes", project_reason="We need a safe place for coins"))
+        self.assertIn("Wren adds 2 timber and an evening's help to the bank. It has 2 of 8 timber and 1 of 8 help. The tax pays them 3 coins. Wren: We need a safe place for coins", self.events("project")[0]["text"])
         self.assertEqual((after.person("Wren").items["coins"], after.store["coins"]), (12, 6))
 
     def test_nobody_can_give_timber_they_do_not_have(self):
@@ -193,6 +193,11 @@ class TownBuildings(DayTests):
         self.assertNotIn("school", projects.open_to_help(town))
         town, timber, _, _ = projects.add(town, "Odo", "bank", 3, 1)
         self.assertEqual((timber, town.society["projects"]["bank"]), (3, 40))
+
+    def test_only_people_with_supper_are_asked_to_think_of_buildings(self):
+        town = Day(owning(starting_town(), Odo=FED, Wren=COLD, Tamsin=FED), self.record, FakeModel()).town
+        self.assertIn("think further ahead", prompts.building_talk(town, "Odo"))
+        self.assertEqual(prompts.building_talk(town, "Wren"), "")
 
     def test_everyone_is_told_what_buildings_are_for(self):
         told = prompts.situation(starting_town(), 1)

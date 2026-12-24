@@ -122,7 +122,7 @@ def spend_evening(day, name: str, reply: dict):
     day.town, timber, help, finished = add(day.town, name, project, reply["project_timber"], help)
     if not timber and not help:
         return
-    m = day.town.society["minds"][name]
+    m, why = day.town.society["minds"][name], day.clean(reply.get("project_reason", ""))
     if help:
         shift(m["needs"], energy=-TIRING * help)
         practice(m, SKILL[project], day.day, 2 * help)
@@ -130,7 +130,7 @@ def spend_evening(day, name: str, reply: dict):
     given = " and ".join([*([listing({"timber": timber})] if timber else []), *(["an evening's help"] if help else [])])
     repaired = project in day.town.society["projects"] and not finished
     day._public("project", name, f"{name} adds {given} to {'repair ' if repaired else ''}the {called(project)}." + ("" if repaired or finished else f" It has {progress(day.town, project)}.") +
-                (f" The tax pays them {taxes.coins(paid)}." if paid else ""))
+                (f" The tax pays them {taxes.coins(paid)}." if paid else "") + (f" {name}: {why}" if why else ""))
     if finished:
         announce(day, project)
 

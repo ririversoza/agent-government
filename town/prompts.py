@@ -279,6 +279,16 @@ def debate_task(name: str) -> str:
             "say what you need or can spare, how much, and with whom. You need not go along with the others. Use under 50 words and do not repeat anyone.")
 
 
+def building_talk(town, name: str) -> str:
+    """Only for those with supper in hand: something to think about beyond today."""
+    buildings = projects.open_to_help(town)
+    if supper.shortage(town, name) or not buildings:
+        return ""
+    begun = [b for b in buildings if b in town.society.get("sites", {})]
+    return (f" Your own supper is safe today, so you can also think further ahead. {f'The town has begun: {', '.join(projects.called(b) for b in begun)}. ' if begun else ''}"
+            "If a town building would make life better for you or others, say which one, why, and who should join you. If you think it is not worth it, you may say that instead, or talk about something else.")
+
+
 def private_choices(town, name: str, day: int) -> tuple:
     """What goes with a speech in the debate: an accusation for all to hear, and a whisper only one person hears."""
     others = [n for n in town.names() if n != name]
@@ -482,12 +492,14 @@ def _evening_choices(town, person, day: int) -> tuple:
     only_timber = [b for b in buildings if not projects.missing(town, b)["help"]]
     task, fields = "", {}
     if buildings:
-        task += (f" You may also add to one town building tonight, or none. project: which one. project_timber: how much of your {person.items.get('timber', 0)} timber, or 0; tomorrow's fire needs timber too. "
-                 f"project_help: yes to spend the evening working on it, which gives {projects.help_in_an_evening(day)} help and tires you a little.{f" {', '.join(only_timber)} need only timber now, so help does nothing there." if only_timber else ""} It is your choice, and people will see it."
+        progress = [f"{projects.called(b)} has {projects.progress(town, b)}" for b in buildings if b in town.society.get("sites", {})]
+        task += (f"\nOne more decision, about the town's buildings. {'So far ' + '; '.join(progress) + '.' if progress else 'Nobody has started one yet.'} You may add to one tonight, or to none. "
+                 f"project_reason: first weigh it up in one sentence: which building would change most for you or the people you care about, and is an evening or some timber worth it now? If you help, everyone hears this sentence. project: which one, or none. project_timber: how much of your {person.items.get('timber', 0)} timber, or 0; tomorrow's fire needs timber too. "
+                 f"project_help: yes to spend the evening working on it, which gives {projects.help_in_an_evening(day)} help and tires you a little.{f" {', '.join(only_timber)} need only timber now, so help does nothing there." if only_timber else ""} Either answer is fine, and people will see any help you give."
                  + (f" The town pays 1 coin for each timber and each help, as long as its {taxes.purse(town)} coins last." if taxes.spending(town) == taxes.BUILDINGS and taxes.purse(town) else ""))
-        fields = {"project": choice([projects.NONE, *buildings]), "project_timber": whole(0, projects.LONGEST), "project_help": YES_NO}
+        fields = {"project_reason": TEXT, "project": choice([projects.NONE, *buildings]), "project_timber": whole(0, projects.LONGEST), "project_help": YES_NO}
     if at_fire:
-        task += " fire: stay at the cooking fire you share, or change that from tomorrow."
+        task += "\nfire: stay at the cooking fire you share, or change that from tomorrow."
         fields = {**fields, "fire": choice(at_fire)}
     return task, fields
 
