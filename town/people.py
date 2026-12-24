@@ -1,4 +1,4 @@
-"""The first three townspeople, and the newcomers who arrive when someone dies."""
+"""The first townspeople, and the newcomers who arrive when someone dies."""
 from dataclasses import replace
 
 from town.agents_file import folder_name
@@ -31,8 +31,9 @@ def _person(name, job, nature, wants, items, day=0, age=None, seed=1):
                   start_age=age or age_on_arrival(seed, name))
 
 
-def starting_town(seed: int = 1) -> Town:
-    return Town(seed=seed, people=(
+def starting_town(seed: int = 1, people: int = SMALLEST_TOWN) -> Town:
+    """The first three people are always the same. Any others are made up, as newcomers are. The seed decides the weather and all other luck."""
+    town = Town(seed=seed, people=(
         _person("Tamsin", "farmer", "blunt, proud of hard work, slow to trust",
                 "to keep control of the food I grow and get tools and timber in return",
                 {"food": 12, "timber": 4, "coins": 2, "tools": 1}, seed=seed),
@@ -43,6 +44,10 @@ def starting_town(seed: int = 1) -> Town:
                 "nobody to go hungry, and no one person to hold all the power",
                 {"herbs": 8, "food": 6, "timber": 4, "coins": 3}, seed=seed),
     ))
+    luck = day_luck(seed, 0)
+    while len(town.people) < people:
+        town, _ = _arrive(town, 0, "", "", luck)
+    return town
 
 
 def call_newcomers(town: Town, count: int, jobs, name: str, day: int) -> tuple:

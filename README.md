@@ -28,6 +28,7 @@ If something kills it outright, the model stays loaded until it has been idle fo
 | `--days 20` | Stop after day 20 |
 | `--keep-awake` | Stop the computer from sleeping while it runs (Windows and macOS) |
 | `--db data/other.db` | Use a different town. A new file name starts a new town |
+| `--people 5` | How many people a new town starts with, 3 to 14 (default 3). Each new town gets its own weather and luck |
 | `--port 8751` | Use another port |
 | `--provider azure` / `--provider local` | Choose the local model (default) or Azure Foundry OpenAI |
 | `--endpoint URL` | Override `AZURE_OPENAI_ENDPOINT` (or the address of a local model on this computer, which you start yourself) |

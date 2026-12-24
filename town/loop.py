@@ -19,10 +19,11 @@ class Stopped(Exception):
 
 
 class TownLoop(threading.Thread):
-    def __init__(self, open_record=Record, ask=ask_model, wake_model=lambda: None, last_day=None, model_label="", pace=0):
+    def __init__(self, open_record=Record, ask=ask_model, wake_model=lambda: None, last_day=None, model_label="", pace=0, new_town=starting_town):
         super().__init__(name="town", daemon=True)
         self.open_record, self.ask_model, self.wake_model, self.last_day = open_record, ask, wake_model, last_day
         self.model_label = model_label
+        self.new_town = new_town        # makes the first morning, if the file is new
         self.pace = pace            # the shortest time from one morning to the next, in seconds
         self.stopping = threading.Event()
         self.status = {"state": "starting", "detail": ""}
@@ -170,7 +171,7 @@ class TownLoop(threading.Thread):
         self.record.on_phase=self._phase
         self.record.on_event=lambda *args:self._check("event",*args)
         try:
-            town = self.record.load_town(starting_town)
+            town = self.record.load_town(self.new_town)
             self._back_up()
             while self.last_day is None or town.day < self.last_day:
                 self._gate()

@@ -3,6 +3,7 @@ import argparse
 import ctypes
 import signal
 import subprocess
+import random
 import sys
 import threading
 import urllib.parse
@@ -14,8 +15,10 @@ from town.loop import TownLoop
 from town.luna import SPENDING_FOLDER, LunaClient, Wallet, find_key
 from town.model_server import ModelServer
 from town.record import DB_PATH, Record
+from town.people import LARGEST_TOWN, starting_town
 from town.phone import PhoneServer
 from town.web import TownServer
+from town.world import SMALLEST_TOWN
 
 try:
     import fcntl
@@ -100,7 +103,11 @@ def main(argv: list[str] | None = None) -> int:
                          help="start a new day at most this often (default: 0, no waiting)")
     options.add_argument("--phone", action="store_true",
                          help="also open the page to phones on your own network, 10 ports higher, to look and post announcements; use only on a network you trust")
+    options.add_argument("--people", type=int, default=SMALLEST_TOWN,
+                         help=f"how many people a new town starts with, {SMALLEST_TOWN} to {LARGEST_TOWN} (default: {SMALLEST_TOWN}); a town that already exists is not changed")
     args = options.parse_args(argv)
+    if not SMALLEST_TOWN <= args.people <= LARGEST_TOWN:
+        options.error(f"--people must be from {SMALLEST_TOWN} to {LARGEST_TOWN}")
     if not 0 <= args.day_every <= 7 * 24 * 60:
         options.error("--day-every must be from 0 to 10080 minutes")
     if args.phone and not 0 < args.port <= 65525:
@@ -143,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     model_label = f"OpenAI · {config.model} · thinking {config.reasoning_effort}" if config.provider == "openai" else f"Azure Foundry · {config.model}" if config.provider == "azure" else f"Local · {config.model}"
     open_record = partial(Record, args.db)
     loop = TownLoop(open_record, ask=client.ask, wake_model=model.wake if model else (lambda: None),
-                    last_day=args.days, model_label=model_label, pace=args.day_every * 60)
+                    last_day=args.days, model_label=model_label, pace=args.day_every * 60,
+                    new_town=lambda: starting_town(random.randrange(1, 10**6), args.people))
     server = None
     try:
         server = TownServer(args.port, loop, open_record)

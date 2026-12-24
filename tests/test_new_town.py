@@ -19,6 +19,16 @@ from town.phone import MOST_CONNECTIONS, MOST_WAITING, PhoneServer
 from town.work import possible_work
 
 
+class StartingSize(unittest.TestCase):
+    def test_a_new_town_can_start_with_more_people(self):
+        town = starting_town(7, 5)
+        self.assertEqual(len(set(town.names())), 5)
+        self.assertEqual({p.job for p in town.people}, {"farmer", "builder", "doctor", "hunter"})
+        self.assertEqual({p.arrived for p in town.people}, {0})
+        self.assertEqual(starting_town(7).people, town.people[:3])
+        self.assertEqual(town, starting_town(7, 5))
+
+
 class ElectionBase(Base):
     def live(self, **answers):
         town = self.record.load_town(starting_town)
