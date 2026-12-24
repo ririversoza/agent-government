@@ -21,6 +21,7 @@ from town.world import (COOKING_TIMBER, ELECTION_EVERY, FOOD_NEEDED_PER_DAY, FUL
 MOST_ORDERS = MOST_SERVED_FIRST = 3
 ORDERS = ("farm", "forage", "cut timber", "gather herbs")     # jobs anyone can always do
 LONGEST_RECORD = 600
+ARRIVING = {job: f"{job}s_arriving" for job in JOB_ITEMS}
 TEXT = {"type": "string"}
 YES_NO = {"type": "string", "enum": ["yes", "no"]}
 CLERK_ROLE = ("You are the clerk of a tiny town. You run its meetings. You are neutral: you never vote, never take a "
@@ -142,12 +143,12 @@ def secret_task(notice: str, town, earliest: str) -> tuple:
             f"no time; 'in two days' is {2 if earliest == 'today' else 1}. "
             f"lasts_days: how long it goes on, 1 to {MAX_LENGTH}; 'for six days' is 6. "
             f"people_arriving: how many people it says will come to live here, 0 if none. The town has "
-            f"{len(town.people)} people and room for {LARGEST_TOWN}. job: their job, or any. name: a name only if the "
+            f"{len(town.people)} people and room for {LARGEST_TOWN}. {', '.join(ARRIVING.values())}: how many of them have each job. 'A doctor and two builders' is {ARRIVING['doctor']} 1 and {ARRIVING['builder']} 2. Use 0 for a job it does not name. name: a name only if the "
             "announcement gives one, otherwise nobody. plague: yes only if it says a plague, epidemic or other sickness that "
             f"spreads is here or on its way. plague_in_days: the days until it starts, up to {MAX_WAIT}, counted like starts_in_days. why: one short sentence.")
     fields = {"why": TEXT, "changes_weather": YES_NO, "weather": choice(WEATHER), "starts_in_days": whole(0, MAX_WAIT),
               "lasts_days": whole(1, MAX_LENGTH), "people_arriving": whole(0, LARGEST_TOWN),
-              "job": choice([*JOB_ITEMS, "any"]), "name": TEXT,
+              **{field: whole(0, LARGEST_TOWN) for field in ARRIVING.values()}, "name": TEXT,
               "plague": YES_NO, "plague_in_days": whole(0, MAX_WAIT)}
     return task, fields
 

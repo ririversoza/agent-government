@@ -57,15 +57,19 @@ class Saving(unittest.TestCase):
         self.assertEqual(welcome_newcomers(starting_town(), 1), (starting_town(), []))
 
     def test_people_called_by_the_clerk_arrive_on_their_day(self):
-        town, room = call_newcomers(starting_town(), 2, "hunter", "Bo <script>", 4)
+        town, room = call_newcomers(starting_town(), 2, ["hunter"] * 2, "Bo <script>", 4)
         self.assertEqual((room, welcome_newcomers(town, 3)[1]), (2, []))
         town, new = welcome_newcomers(town, 4)
         self.assertEqual([(p.name, p.job, p.arrived) for p in new], [("Bo script", "hunter", 4), ("Bram", "hunter", 4)])
         self.assertEqual(town.coming, ())
 
     def test_the_town_has_a_size_limit_and_names_are_never_reused(self):
-        town, room = call_newcomers(starting_town(), 99, "", "Odo", 1)
+        town, room = call_newcomers(starting_town(), 99, (), "Odo", 1)
         self.assertEqual(room, LARGEST_TOWN - 3)
-        self.assertEqual(call_newcomers(town, 1, "", "", 1)[1], 0)
+        self.assertEqual(call_newcomers(town, 1, (), "", 1)[1], 0)
         town, _ = welcome_newcomers(town, 1)
         self.assertEqual(len(set(town.names())), LARGEST_TOWN)
+
+    def test_a_mixed_group_brings_the_jobs_that_were_named(self):
+        town, _ = call_newcomers(starting_town(), 4, ["doctor", "builder", "builder"], "", 1)
+        self.assertEqual([p.job for p in welcome_newcomers(town, 1)[1]], ["doctor", "builder", "builder", "hunter"])

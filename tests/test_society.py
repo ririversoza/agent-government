@@ -224,7 +224,7 @@ class Society(unittest.TestCase):
         self.assertEqual(self.s["resources"]["soil"], 0)
 
     def test_maximum_town_prompts(self):
-        t, _ = call_newcomers(self.start, 11, "hunter", "", 1)
+        t, _ = call_newcomers(self.start, 11, ["hunter"] * 11, "", 1)
         model = FakeModel(
             propose="yes",
             speech=lambda role, prompt: speaker(role) + " proposes " + "x" * 600,

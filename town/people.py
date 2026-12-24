@@ -45,12 +45,14 @@ def starting_town(seed: int = 1) -> Town:
     ))
 
 
-def call_newcomers(town: Town, count: int, job: str, name: str, day: int) -> tuple:
-    """The clerk's hidden choice to bring people in. Returns (town, how many there was room for)."""
+def call_newcomers(town: Town, count: int, jobs, name: str, day: int) -> tuple:
+    """The clerk's hidden choice to bring people in. Anyone beyond the listed `jobs` does what the town lacks most. Returns (town, how many there was room for)."""
     room = min(LARGEST_TOWN, MOST_PEOPLE - len(town.children)) - len(town.people) - len(town.coming)
     count = max(0, min(count, room))
     clean = " ".join("".join(c for c in name if c.isalpha() or c in " '-").split())[:20]
-    wanted = tuple((day, job if job in JOB_ITEMS else "", clean if i == 0 else "") for i in range(count))
+    jobs = [job for job in jobs if job in JOB_ITEMS][:count]
+    jobs += [""] * (count - len(jobs))
+    wanted = tuple((day, job, clean if i == 0 else "") for i, job in enumerate(jobs))
     return replace(town, coming=(*town.coming, *wanted)), count
 
 

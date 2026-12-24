@@ -34,7 +34,7 @@ class Character(unittest.TestCase):
         self.assertNotIn("Your nature", person_role(town.people[0], town, 1))
 
     def test_newcomers_are_what_they_say_they_are(self):
-        town = call_newcomers(starting_town(), 11, "", "", 1)[0]
+        town = call_newcomers(starting_town(), 11, (), "", 1)[0]
         town = mind.prepare(welcome_newcomers(town, 1)[0])
         self.assertEqual(len(town.people), 14)
         for person in town.people[3:]:

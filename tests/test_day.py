@@ -123,7 +123,7 @@ class Secrets(DayTests):
 
     def test_the_clerk_can_bring_in_people(self):
         self.record.post_notice("Two hunters are coming")
-        town = self.live(model=FakeModel(people_arriving=2, job="hunter", name="Bo", why="HIDDEN"))
+        town = self.live(model=FakeModel(people_arriving=2, hunters_arriving=2, name="Bo", why="HIDDEN"))
         self.assertEqual([(p.name, p.job) for p in town.people[3:]], [("Bo", "hunter"), ("Bram", "hunter")])
         self.assertEqual(len(self.events("arrival")), 2)
         self.assert_no_leak()
@@ -189,7 +189,12 @@ class ReviewFindings(DayTests):
         ask.seen = model.seen
         return ask
 
-    CLERK_ACTS = dict(changes_weather="yes", weather="storm", people_arriving=2, job="hunter", name="nobody", lasts_days=1)
+    def test_a_doctor_and_two_builders_really_come(self):
+        self.record.post_notice("A doctor and two builders are coming to town.")
+        town = self.live(model=FakeModel(people_arriving=0, doctors_arriving=1, builders_arriving=2, name="nobody"))
+        self.assertEqual(sorted(p.job for p in town.people[3:]), ["builder", "builder", "doctor"])
+
+    CLERK_ACTS = dict(changes_weather="yes", weather="storm", people_arriving=2, hunters_arriving=2, name="nobody", lasts_days=1)
 
     def test_accepting_a_trade_keeps_what_the_clerk_decided_meanwhile(self):
         model = FakeModel(**{**Trading.OFFER, **self.CLERK_ACTS}, accept="yes")
@@ -206,7 +211,7 @@ class ReviewFindings(DayTests):
         self.assertLessEqual({"Tamsin", "Odo", "Wren"}, heard)
 
     def test_a_full_town_gets_its_whole_work_report(self):
-        town, _ = call_newcomers(starting_town(), 5, "", "", 1)
+        town, _ = call_newcomers(starting_town(), 5, (), "", 1)
         town = self.live(replace(town, law=Law("x", "x", food_share=2, timber_share=1, day=1)), FakeModel(work="farm"))
         report = self.events("work")[0]["text"]
         self.assertTrue(all(f"{name} chose" in report for name in town.names()))

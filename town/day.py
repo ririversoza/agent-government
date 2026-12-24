@@ -146,10 +146,11 @@ class Day:
             last = start + reply["lasts_days"] - 1
             did.append(f"Sets the weather to {reply['weather']} " +
                        (f"on day {start}" if last == start else f"from day {start} to day {last}"))
-        if reply["people_arriving"] > 0:
+        jobs = [job for job, field in p.ARRIVING.items() for _ in range(reply[field])]
+        arriving = max(reply["people_arriving"], len(jobs))
+        if arriving:
             name = "" if reply["name"].strip().lower() in ("nobody", "none", "any", "") else reply["name"]
-            job = "" if reply["job"] == "any" else reply["job"]
-            self.town, room = call_newcomers(self.town, reply["people_arriving"], job, name, first)
+            self.town, room = call_newcomers(self.town, arriving, jobs, name, first)
             did.append(f"Brings in {room} new {'person' if room == 1 else 'people'} on day {first}" if room
                        else "Would bring in new people, but the town is full")
         if reply["plague"] == "yes":

@@ -385,7 +385,7 @@ class ReviewFindings(DayTests):
     def test_the_town_never_grows_past_what_the_model_can_hold(self):
         kids = tuple(Child(f"C{i}", 0, ("Odo",), "farmer") for i in range(17))
         full = replace(starting_town(), children=kids)
-        self.assertEqual(call_newcomers(full, 5, "", "", 1)[1], 0)
+        self.assertEqual(call_newcomers(full, 5, (), "", 1)[1], 0)
         due = self.couple()
         due = replace(due, children=kids[:16], coming=((1, "", ""),))
         self.assertEqual(family.children_born(due, [("Odo", "Wren")], Always(), free_name)[1], [])
