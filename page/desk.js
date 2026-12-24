@@ -349,8 +349,10 @@ function updateOverview(){
  drawFeed();$("ledger").replaceChildren(residentTable(true));
 }
 const namesOptions=()=>data.town.people.map(q=>[q.name,q.name]);
+const isLeader=q=>!!q&&data?.town?.law?.leader===q.name;
+const leaderTag=q=>isLeader(q)?txt("Leader","leader-tag"):null;
 function quick(q){
- const d=dialog(q.name,div("person-intro",portrait(q,data.day),div("",h(cap(q.job)+", "+age(q)),p([q.mood,q.partner&&"Home with "+q.partner,...risk(q)].filter(Boolean).join(" · ")))),pairs({health:q.health+"/10",shelter:q.shelter?"Yes":"No",...q.items}),div("tools",btn("Full profile",()=>profile(q.name),"primary"),btn("Activity",()=>{d.close();speakerFilter=q.name;go("overview")})));d.classList.add("quick");
+ const d=dialog(q.name,div("person-intro",portrait(q,data.day),div("",leaderTag(q),h(cap(q.job)+", "+age(q)),p([q.mood,q.partner&&"Home with "+q.partner,...risk(q)].filter(Boolean).join(" · ")))),pairs({health:q.health+"/10",shelter:q.shelter?"Yes":"No",...q.items}),div("tools",btn("Full profile",()=>profile(q.name),"primary"),btn("Activity",()=>{d.close();speakerFilter=q.name;go("overview")})));d.classList.add("quick");
 }
 let sortKey="name",ascending=true,query="",viewCards=pref("cards",false);
 function residentTable(brief=false){
@@ -371,10 +373,10 @@ function residentTable(brief=false){
  box.append(div("line",h("Residents"),div("tools",!brief&&search,txt("Compare"),compare,!brief&&change,!brief&&btn(viewCards?"Ledger":"Cards",()=>{viewCards=!viewCards;save("cards",viewCards);render(generation)}))),body);
  function value(q,k){return k==="age"?age(q):q.items?.[k]??q[k]}
  function draw(){
-  const people=t.people.filter(q=>brief||[q.name,q.job,q.faction,q.mood].join(" ").toLowerCase().includes(query.toLowerCase())).sort((a,b)=>String(value(a,sortKey)).localeCompare(String(value(b,sortKey)),undefined,{numeric:true})*(ascending?1:-1));
+  const people=t.people.filter(q=>brief||[q.name,q.job,q.faction,q.mood,isLeader(q)&&"leader"].join(" ").toLowerCase().includes(query.toLowerCase())).sort((a,b)=>isLeader(b)-isLeader(a)||String(value(a,sortKey)).localeCompare(String(value(b,sortKey)),undefined,{numeric:true})*(ascending?1:-1));
   const rows=people.map(q=>{
    const base=pref("compare")==="arrival"?q.start_items:data.previous[q.name]?.items;
-   const title=div("person-name-line",portrait(q,data.day),btn(q.name,()=>profile(q.name),"link"));
+   const title=div("person-name-line",portrait(q,data.day),btn(q.name,()=>profile(q.name),"link"),leaderTag(q));
    return [title,...keys.map(k=>{
     const v=value(q,k);
     if(k==="health")return txt(q.health+"/10",q.health<7?"down":"");
@@ -400,7 +402,7 @@ async function biography(){
  const n=state.name,tab=state.tab,b=await read("profile",{name:n,limit:500}),q=b.person;
  const watching=listPref("watch").includes(n);
  const watch=btn(watching?"Watching":"Watch",()=>{watch.textContent=toggle("watch",n)?"Watching":"Watch"});
- const intro=div("person-intro",portrait(q,b.last_seen),div("",h(cap(q.job)+" · "+age(q,b.last_seen)),p([b.alive?"Arrived day "+q.arrived:"Last known record",q.partner,q.faction,q.mood,...risk(q)].filter(Boolean).join(" · "))),watch);
+ const intro=div("person-intro",portrait(q,b.last_seen),div("",b.alive&&leaderTag(q),h(cap(q.job)+" · "+age(q,b.last_seen)),p([b.alive?"Arrived day "+q.arrived:"Last known record",q.partner,q.faction,q.mood,...risk(q)].filter(Boolean).join(" · "))),watch);
  const tabs=div("tools tabs",...Object.entries({overview:"Overview",mind:"Mind",choices:"Choices",society:"Society",diary:"Diary",rules:"AGENTS.md",history:"Activity"}).map(([k,label])=>{
   const a=btn(label,()=>profile(n,k),tab===k?"active":"plain");a.dataset.tab=k;return a;
  }));

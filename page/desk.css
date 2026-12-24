@@ -110,6 +110,8 @@ td:first-child,th:first-child{position:sticky;left:0;background:var(--surface)}
 .resident-ledger :is(th,td):last-child{width:1%;text-align:right}
 .resident-ledger .person-name-line{flex-wrap:nowrap}
 .resident-ledger .portrait{width:30px;height:32px}
+.leader-tag{display:inline-block;padding:2px 8px;border-radius:4px;background:var(--accent);color:var(--surface);font-size:12px;font-weight:600}
+.resident-ledger tr:has(.leader-tag)>td{background:var(--accent-wash)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
 .cards>.inset{border:1px solid var(--border)}
 .person-intro .portrait{width:76px;height:80px}
