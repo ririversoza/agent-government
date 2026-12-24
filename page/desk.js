@@ -165,7 +165,7 @@ function palette(){
 }
 function status(){
  const m=live.monitor,a=m.until,paused=live.paused;
- const desc=paused?"Paused":cap(live.status.state);
+ const desc=paused?"Paused":live.status.state==="resting"?live.status.detail:cap(live.status.state);
  $("status").textContent=desc+(m.spend?" · $"+m.spend.spent.toFixed(2)+" of $"+m.spend.limit.toFixed(2):"")+(a.mode?" · until "+(a.kind||a.day||a.mode):"");$("status").dataset.running=!paused&&live.status.state==="running";
  $("pause").replaceChildren(icon(paused?"play":"pause"),txt(paused?"Resume":"Pause","pause-label"));
  $("pause").setAttribute("aria-label",paused?"Resume":"Pause");
@@ -176,7 +176,7 @@ async function refresh(force=false){
  const request=++seq,stamp=generation;
  try{
   const info=await api("live");if(stamp!==generation||request!==seq)return;
-  live=info;status();
+  live=info;document.body.classList.toggle("view-only",live.view_only);status();
   if(!force&&state.section==="system"&&$("diagnostics"))$("diagnostics").replaceChildren(diagnostics());
   if(!force&&state.day!==null&&data&&revision&&state.day<live.finished_day)return;
   if(!force&&playback)return;
@@ -344,7 +344,7 @@ function updateOverview(){
  const law=town.law;
  side.replaceChildren(state.recap&&state.day===null?div("paper inset",link("Catch up since day "+state.recap,()=>{const start=state.recap;state.recap=null;go("timeline",{start})})):document.createDocumentFragment(),div("paper",map,div("figures",...[[town.people.length,"Adults"],[town.children.length,"Children"],[foods,"Store food"],[town.store.timber??0,"Timber"]].map(([v,l])=>div("",el("strong","",v),txt(l))))),
  div("paper inset",div("line",h("Conditions"),link("Resources",()=>go("resources"))),...(rows.length?rows:[p("No visible warnings.")]),
- div("rule",txt("GOVERNMENT","kicker"),link(law.title,()=>go("laws")),txt("Election cycle · Day "+(Math.floor(data.day/30)+1)*30))));
+ div("rule",txt("GOVERNMENT","kicker"),link(law.title,()=>go("laws")),txt("Election cycle · Day "+(data.day===0?1:(Math.floor(data.day/30)+1)*30)))));
  drawFeed();$("ledger").replaceChildren(residentTable(true));
 }
 const namesOptions=()=>data.town.people.map(q=>[q.name,q.name]);
@@ -537,7 +537,8 @@ function system(){
   const a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download="town-day-"+data.day+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  });
  const classic=el("a","","Classic interface");classic.href="/classic";
- return div("",box,panel("Live simulation",stats,div("tools inset",dump,classic)),panel("Keyboard",pairs({search:"Ctrl / ⌘ K",previous_day:"[",next_day:"]",close:"Esc"})));
+ const phone=live.phone==null?[]:[panel("On your phone",live.phone?div("inset",p("Open this on a phone on the same Wi-Fi. It can look but not change anything."),txt(live.phone,"phone-link")):p("No home network found. Join Wi-Fi, or turn off the VPN."))];
+ return div("",...phone,box,panel("Live simulation",stats,live.view_only?div("tools inset",dump):div("tools inset",dump,classic)),panel("Keyboard",pairs({search:"Ctrl / ⌘ K",previous_day:"[",next_day:"]",close:"Esc"})));
 }
 async function render(stamp){
  let page;const k=state.section;
@@ -562,7 +563,7 @@ for(const [id,key,fn] of [["menu","menu",menu],["palette","search",palette],["no
  $(id).replaceChildren(icon(key));$(id).onclick=()=>data&&fn();
 }
 $("pause").onclick=()=>live&&command(live.paused?"resume":"pause");
-$("run").onclick=$("status").onclick=()=>data&&controls();
+$("run").onclick=$("status").onclick=()=>data&&!live.view_only&&controls();
 $("viewer").onchange=e=>{const viewer=e.target.value;save("viewer",viewer);go(state.section,{...Object.fromEntries(state.params),viewer})};
 window.onhashchange=route;
 window.addEventListener("keydown",e=>{

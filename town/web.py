@@ -81,6 +81,7 @@ class Handler(BaseHTTPRequestHandler):
         return {"status": self.server.loop.status, "paused": record.is_paused(), "last_day": record.last_day(), "finished_day": record.finished_day(),
                 "file": record.path.name,
                 "monitor":self.server.loop.diagnostics(),
+                "view_only": False, "phone": self.server.phone.link() if self.server.phone else None,
                 "bytes":sum(p.stat().st_size for p in (record.path, Path(str(record.path)+"-wal")) if p.exists()),
                 "model": self.server.loop.model_label,
                 "backup": self.server.loop.backup,
@@ -162,6 +163,7 @@ class Handler(BaseHTTPRequestHandler):
 class TownServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port, loop, open_record):
-        super().__init__(("127.0.0.1", port), Handler)
+    def __init__(self, port, loop, open_record, address="127.0.0.1", handler=Handler):
+        super().__init__((address, port), handler)
         self.loop, self.open_record = loop, open_record
+        self.phone = None       # the view-only PhoneServer, if there is one

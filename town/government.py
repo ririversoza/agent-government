@@ -77,6 +77,21 @@ def in_power(town: Town) -> tuple:
     return (town.law.leader,) if method == "leader" else tuple(deciders(town)) if method == "council" else ()
 
 
+def first_election_due(town: Town, day: int) -> bool:
+    """Day 1 is an election day too. There are no posts yet, so the town chooses whether to have a leader."""
+    return day == 1 and not town.law.day
+
+
+def first_leader(town: Town, votes: dict, luck) -> str | None:
+    """`votes` is {voter: name or "nobody"}. A leader needs more votes than nobody got. Tied people draw lots."""
+    counts = Counter(votes.values())
+    most = max((counts[name] for name in town.names()), default=0)
+    if most <= counts["nobody"]:
+        return None
+    lots = {name: luck() for name in town.names()}
+    return min((name for name in town.names() if counts[name] == most), key=lots.get)
+
+
 def next_election(day: int) -> int:
     """The first election day after `day`."""
     return (day // ELECTION_EVERY + 1) * ELECTION_EVERY

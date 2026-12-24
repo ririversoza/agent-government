@@ -76,6 +76,18 @@ This sends the town's words to OpenAI and costs money. On a Mac, save your key o
 - **Thinking** is set to low (`--reasoning-effort` changes it). OpenAI shares a short summary of it, which the page shows under what each person did. Nobody in town can see it.
 - The town also stops if OpenAI gives nothing usable five times in a row.
 
+### A slower pace
+
+`--day-every 60` starts a new day at most once an hour, which makes a paid model's budget last. "Run until" on the page skips the wait. After a restart the next day starts at once.
+
+## Looking from your phone
+
+Start the town with `--phone`, open System on the page, and open the link there on a phone on the same Wi-Fi. Phones can look but not change anything. Anyone on the network can open it, and it is plain http, so use it only on a network you trust. A VPN on the computer can make the address wrong.
+
+## The first election
+
+Day 1 is an election day. Everyone speaks once, then votes in secret for a first leader or for nobody. A leader needs more votes than nobody got, and tied people draw lots. The leader decides the law alone until the election on day 30, unless the town rallies against them.
+
 ## Observer interface
 
 The main page opens the town overview. The original single-page interface is still available at [/classic](http://127.0.0.1:8750/classic). Restart the Python server after upgrading to load the new routes. A partial day runs again from the last completed save.

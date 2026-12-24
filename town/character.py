@@ -26,11 +26,41 @@ NATURE = {
 }
 
 
+# How newcomers describe themselves in their AGENTS.md, and the traits that must agree with it
+FIRST_WORDS = {
+    "cheerful, reckless, generous when watched": dict(risk=88, stability=72, generosity=70),
+    "quiet, calculating, never forgets a debt": dict(sociability=15, patience=82, forgiveness=14),
+    "loud, loyal, quick to anger": dict(loyalty=88, patience=14, dominance=74),
+    "gentle, anxious, hates conflict": dict(empathy=80, courage=14, confidence=24),
+    "curious, honest to a fault, nosy": dict(curiosity=88, honesty=88, sociability=76),
+    "proud, lazy, very persuasive": dict(confidence=84, discipline=12, dominance=70),
+}
+
+# Two traits that would tell someone to be opposite things. The stronger one is kept.
+HIGH, LOW = False, True
+CLASHES = [frozenset(pair) for pair in (
+    (("ambition", HIGH), ("dominance", LOW)), (("ambition", HIGH), ("independence", LOW)), (("ambition", LOW), ("dominance", HIGH)),
+    (("dominance", HIGH), ("independence", LOW)), (("dominance", HIGH), ("courage", LOW)), (("dominance", LOW), ("courage", HIGH)),
+    (("generosity", HIGH), ("materialism", HIGH)), (("generosity", HIGH), ("empathy", LOW)), (("empathy", HIGH), ("justice", HIGH)),
+    (("forgiveness", HIGH), ("justice", HIGH)), (("loyalty", LOW), ("independence", LOW)), (("adaptability", HIGH), ("curiosity", LOW)),
+    (("patience", LOW), ("stability", HIGH)), (("courage", HIGH), ("risk", LOW)), (("courage", LOW), ("risk", HIGH)),
+    (("confidence", LOW), ("stability", HIGH)), (("confidence", LOW), ("dominance", HIGH)))]
+
+
+def first_words(instructions) -> dict:
+    """The traits that fit how a newcomer describes themselves."""
+    return next((traits for words, traits in FIRST_WORDS.items() if f"I am {words}." in instructions), {})
+
+
 def nature(traits: dict) -> str:
     """The traits furthest from the middle, strongest first."""
     known = [name for name in NATURE if name in traits]
-    strongest = sorted(known, key=lambda name: -abs(traits[name] - 50))[:STRONGEST]
-    return " ".join(NATURE[name][traits[name] < 50] for name in strongest)
+    chosen = []
+    for name in sorted(known, key=lambda name: -abs(traits[name] - 50)):
+        side = (name, traits[name] < 50)
+        if len(chosen) < STRONGEST and not any({side, other} in CLASHES for other in chosen):
+            chosen.append(side)
+    return " ".join(NATURE[name][low] for name, low in chosen)
 
 
 def nature_of(town, name: str) -> str:

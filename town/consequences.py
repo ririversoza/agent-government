@@ -24,7 +24,7 @@ def public(day, kind, speaker, text, data):
                 if elected:
                     react(m, day.day, "election", pride=22, hope=15)
                     shift(m["traits"], confidence=3, ambition=2)
-                elif m["traits"]["ambition"] > 65:
+                elif any(data.values()) and m["traits"]["ambition"] > 65:
                     shift(m["emotions"], envy=14, frustration=8)
     if kind == "accusation":
         accused, charge = data

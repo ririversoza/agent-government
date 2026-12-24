@@ -2,14 +2,15 @@
 
 Each function takes the running `Day` and uses its `_turn`, `_public` and `_private`.
 """
-from dataclasses import replace
+from collections import Counter
+from dataclasses import asdict, replace
 
 from town import prompts as p
-from town.government import (after_recall, hold_election, holder, in_power, posts_to_fill, rally_strength,
+from town.government import (after_recall, first_election_due, first_leader, hold_election, holder, in_power, posts_to_fill, rally_strength,
                              title_of)
 from town.weather import day_luck
 from town.work import store_queue
-from town.world import tidy
+from town.world import Law, tidy
 
 CLERK = "Clerk"
 
@@ -18,9 +19,47 @@ def post_name(law, what: str) -> str:
     return "leader" if what == "leader" else law.council_name if what == "council" else title_of(law, what)
 
 
+def elect_first_leader(day):
+    """Day 1: everyone speaks once, then votes in secret for a leader or for nobody."""
+    task, fields = p.campaign_task(day.day)
+    day._public("election_call", CLERK, "The town has no law yet. Today it may choose a first leader, or nobody.")
+    for name in day.town.names():
+        reply = day._turn(day._as(name), task, fields, day._own_words(name))
+        if reply:
+            day._public("speech", name, reply["speech"])
+    day.ballot_chain = f"election:{day.day}"
+    votes = {}
+    for voter in day.town.names():
+        reply = day._turn(day._as(voter), *p.first_ballot_task(day.town))
+        if reply:
+            votes[voter] = reply["leader"]
+            day._private("vote", voter, day.clean(reply["reason"]), f"leader: {reply['leader']}")
+    leader = first_leader(day.town, votes, day_luck(day.town.seed, day.day).random)
+    tally = ", ".join(f"{name} {n}" for name, n in Counter(votes.values()).most_common()) or "nobody voted"
+    day.town = replace(day.town, voted_on=day.day)
+    if not leader:
+        day._public("election", CLERK, f"No leader was chosen (votes: {tally}).", {})
+        day.changes.append("no first leader was elected")
+        return
+    law = Law("the town", "The First Election", "leader", leader=leader, day=day.day)
+    day.town = replace(day.town, law=law)
+    lot = " Tied people drew lots." if _tied(votes, leader) else ""
+    day._public("election", CLERK, f"Elected. Leader: {leader} (votes: {tally}).{lot}", {"leader": [leader]})
+    day._public("law", CLERK, f'New law, "{law.title}". {law.describe(day.town.names())}', asdict(law))
+    day.changes.append(f"{leader} elected the first leader")
+    day._show()
+
+
+def _tied(votes: dict, leader: str) -> bool:
+    counts = Counter(votes.values())
+    return any(n == counts[leader] for name, n in counts.items() if name != leader)
+
+
 def elect(day):
     """On election day, vote on every post."""
     town = day.town
+    if first_election_due(town, day.day):
+        return elect_first_leader(day)
     seats = posts_to_fill(town, day.day)
     if not seats:
         day.town = replace(town, voted_on=day.day)

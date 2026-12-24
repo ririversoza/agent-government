@@ -220,6 +220,18 @@ def recall_task(rulers: str) -> tuple:
             {"reason": TEXT, "remove": YES_NO})
 
 
+def campaign_task(day: int) -> tuple:
+    return ("The town has no law and no leader. In a moment everyone votes in secret for a first leader, who would decide the law alone until "
+            f"the election on day {next_election(day)}, or for nobody. speech: say in under 40 words whether you want the post, or who should "
+            "have it, or why nobody should.", {"speech": TEXT})
+
+
+def first_ballot_task(town) -> tuple:
+    return ("Vote in secret for the first leader. You may vote for anyone, yourself too, or for nobody if you want no leader. "
+            "You have only just met, so judge by what was said. reason: one honest sentence.",
+            {"reason": TEXT, "leader": choice(["nobody", *town.names()])})
+
+
 def ballot_task(town, seats: dict, names: dict) -> tuple:
     fields = {"reason": TEXT}
     for what in seats:
@@ -321,7 +333,7 @@ def work_task(jobs: dict, person, town, others: list) -> tuple:
     task = (f"The meeting is over. Choose your work for today:\n{options}\n\n"
             "You may also offer one trade or gift. trade_with: a person, Common store (only for a gift to it; at night you buy what you lack from it, if you have coins) or nobody. You give "
             "give_amount of give_item and get get_amount of get_item. For a gift, get_amount is 0. You can only give what "
-            f"you own. steal_from: nobody, unless you choose to be a thief today. Most people are honest. A thief takes up to "
+            f"you own. steal_from: someone to steal from today, or nobody. Your nature and your needs decide, not good manners. A thief takes up to "
             f"{MOST_STOLEN} of steal_item from someone, may be seen, and can be put on trial. thought: your honest private reason, one sentence.")
     owned = [item for item in ITEMS if person.items.get(item, 0)] or ["food"]
     fields = {"thought": TEXT, "work": choice(jobs), "trade_with": choice(["nobody", *others]),

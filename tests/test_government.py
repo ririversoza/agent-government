@@ -232,7 +232,7 @@ class Governing(DayTests):
     def test_a_council_plan_without_members_is_dropped(self):
         self.live(model=FakeModel(propose="yes", method="council", member_1="Odo"))
         self.assertEqual((self.events("proposal"), self.events("law")), ([], []))
-        self.assertEqual(len(self.events("speech")), 6)
+        self.assertEqual(len(self.events("speech")), 9)       # three of them before the first election
 
     def test_only_the_council_votes(self):
         town = ruled(method="council", council=("Odo", "Wren"), council_name="The Hearth")

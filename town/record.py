@@ -373,7 +373,7 @@ class Record:
         last = self.last_day()
         rows = self._rows("SELECT id, day, at, kind, speaker, text, data FROM events "
                           "WHERE kind IN ('law', 'election', 'recall') ORDER BY id ASC")
-        regimes = []
+        regimes, early = [], []         # early: an election held before there was any law
         for row in rows:
             data = json.loads(row["data"])
             if row["kind"] == "law" and isinstance(data, dict):
@@ -390,10 +390,11 @@ class Record:
                     "law": data,
                     "summary": row["text"],
                     "changes": _diff_laws(prev, data),
-                    "milestones": [],
+                    "milestones": early,
                 })
-            elif regimes:
-                regimes[-1]["milestones"].append({"day": row["day"], "kind": row["kind"], "text": row["text"]})
+                early = []
+            else:
+                (regimes[-1]["milestones"] if regimes else early).append({"day": row["day"], "kind": row["kind"], "text": row["text"]})
         if regimes:
             regimes[-1]["active"] = True
         return {"current_day": last, "laws": list(reversed(regimes))}

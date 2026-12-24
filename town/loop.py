@@ -3,7 +3,7 @@ import sqlite3
 import threading
 import traceback
 import time
-from datetime import date
+from datetime import date, datetime
 
 from town.brain import ModelAsleep, ask as ask_model
 from town.day import Day
@@ -19,10 +19,11 @@ class Stopped(Exception):
 
 
 class TownLoop(threading.Thread):
-    def __init__(self, open_record=Record, ask=ask_model, wake_model=lambda: None, last_day=None, model_label=""):
+    def __init__(self, open_record=Record, ask=ask_model, wake_model=lambda: None, last_day=None, model_label="", pace=0):
         super().__init__(name="town", daemon=True)
         self.open_record, self.ask_model, self.wake_model, self.last_day = open_record, ask, wake_model, last_day
         self.model_label = model_label
+        self.pace = pace            # the shortest time from one morning to the next, in seconds
         self.stopping = threading.Event()
         self.status = {"state": "starting", "detail": ""}
         self.record = None
@@ -145,6 +146,16 @@ class TownLoop(threading.Thread):
         if thinking:
             self.record.event(self.today, "thinking", who, thinking.encode(errors="replace").decode().replace("**", ""), private=True)
 
+    def _rest_until_morning(self, began, day):
+        """Wait out the rest of the pace. "Run until" on the page skips the wait."""
+        morning = began + self.pace
+        while time.time() < morning and not self.until:
+            self._gate()
+            morning = min(morning, time.time() + self.pace)      # the clock may have been set back
+            when = datetime.fromtimestamp(morning)
+            self._set("resting", f"Day {day} starts {'' if morning - time.time() < 20 * 3600 else f'on {when:%d %b} '}at {when:%H:%M}")
+            self._rest(min(.5, max(0, morning - time.time())))
+
     def _back_up(self):
         """A backup that fails must be seen on the page, but must not stop the town."""
         try:
@@ -163,12 +174,15 @@ class TownLoop(threading.Thread):
             self._back_up()
             while self.last_day is None or town.day < self.last_day:
                 self._gate()
+                began = time.time()
                 town = Day(town, self.record, self._ask).live()
                 if min(town.society["resources"].values()) < 20:
                     self._check("event","shortage")
                 self._check("day")
                 print(f"Day {town.day} done. {len(town.people)} people, law: {town.law.title}", flush=True)
                 self._back_up()
+                if self.last_day is None or town.day < self.last_day:
+                    self._rest_until_morning(began, town.day + 1)
             self._set("finished", f"Reached day {town.day}.")
         except Stopped:
             self._set("stopped")

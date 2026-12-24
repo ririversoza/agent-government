@@ -4,6 +4,7 @@ import re
 from copy import deepcopy
 from dataclasses import replace
 
+from town.character import first_words
 from town.family import related
 from town.world import tidy
 from town.weather import day_luck
@@ -42,9 +43,9 @@ SKILLS = (
 )
 BASE = {"happiness": 50, "hope": 45, "curiosity": 25}
 TEMPERAMENT = {
-    "Tamsin": dict(independence=85, discipline=78, patience=65, forgiveness=32),
+    "Tamsin": dict(independence=85, discipline=78, patience=65, forgiveness=32, honesty=80, sociability=22),
     "Odo": dict(ambition=88, dominance=77, sociability=83, materialism=64),
-    "Wren": dict(empathy=90, justice=87, generosity=80, dominance=26),
+    "Wren": dict(empathy=90, justice=87, generosity=80, dominance=26, adaptability=20),
 }
 
 
@@ -69,6 +70,7 @@ def init(town, person):
     s, name = town.society, person.name
     rng = day_luck(town.seed, person.arrived, name + " personality")
     traits = {k: rng.randint(25, 75) for k in TRAITS}
+    traits.update(first_words(person.instructions))
     traits.update(TEMPERAMENT.get(name, {}))
     innate = traits.copy()
     upbringing = s["education"].pop(name, {})

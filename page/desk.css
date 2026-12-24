@@ -189,3 +189,6 @@ dialog.quick{margin:0 0 0 auto;border-radius:0;height:100dvh;max-height:none;wid
 .past-person{padding:12px 0;border-top:1px solid var(--border)}
 .past-person>.link{margin-right:8px}
 .past-person>.fold{border:0;margin:0;padding:0}
+.view-only :is(#notice,#pause,#run){display:none}
+.phone-link{display:block;font-size:17px;overflow-wrap:anywhere;user-select:all}
+@media(max-width:520px){.view-only #status{display:block}}

@@ -4,6 +4,7 @@ import ctypes
 import signal
 import subprocess
 import sys
+import threading
 import urllib.parse
 from functools import partial
 from pathlib import Path
@@ -13,6 +14,7 @@ from town.loop import TownLoop
 from town.luna import SPENDING_FOLDER, LunaClient, Wallet, find_key
 from town.model_server import ModelServer
 from town.record import DB_PATH, Record
+from town.phone import PhoneServer
 from town.web import TownServer
 
 try:
@@ -94,7 +96,15 @@ def main(argv: list[str] | None = None) -> int:
     options.add_argument("--max-tokens", type=int, help="maximum completion tokens per model turn")
     options.add_argument("--spend-limit", type=float, default=2.0,
                          help="openai only: the most dollars to spend in total, by every town on this computer, ever (default: 2)")
+    options.add_argument("--day-every", type=float, default=0, metavar="MINUTES",
+                         help="start a new day at most this often (default: 0, no waiting)")
+    options.add_argument("--phone", action="store_true",
+                         help="also show a view-only page to phones on your own network, 10 ports higher; use only on a network you trust")
     args = options.parse_args(argv)
+    if not 0 <= args.day_every <= 7 * 24 * 60:
+        options.error("--day-every must be from 0 to 10080 minutes")
+    if args.phone and not 0 < args.port <= 65525:
+        options.error("--phone needs a --port from 1 to 65525")
 
     purse = None
     try:
@@ -133,13 +143,18 @@ def main(argv: list[str] | None = None) -> int:
     model_label = f"OpenAI · {config.model} · thinking {config.reasoning_effort}" if config.provider == "openai" else f"Azure Foundry · {config.model}" if config.provider == "azure" else f"Local · {config.model}"
     open_record = partial(Record, args.db)
     loop = TownLoop(open_record, ask=client.ask, wake_model=model.wake if model else (lambda: None),
-                    last_day=args.days, model_label=model_label)
+                    last_day=args.days, model_label=model_label, pace=args.day_every * 60)
+    server = None
     try:
         server = TownServer(args.port, loop, open_record)
+        if args.phone:
+            server.phone = PhoneServer(args.port + 10, loop, open_record)
     except OSError as error:
+        if server:
+            server.server_close()
         _release_lock(lock)
         _release_lock(purse)
-        print(f"Port {args.port} is busy ({error}). Try --port 8751.", file=sys.stderr)
+        print(f"Could not open port {args.port}{f" or {args.port + 10}" if args.phone else ""} ({error}). Try --port 8755.", file=sys.stderr)
         return 1
 
     awake = _keep_awake_start() if args.keep_awake else None
@@ -159,6 +174,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"Using local LM Studio model {config.model} at {config.endpoint}", flush=True)
     print(f"The town is at http://127.0.0.1:{args.port}  (Ctrl-C to stop)", flush=True)
+    if server.phone:
+        print(f"Phones on this network can look at the town at {server.phone.link() or '(no home network found)'}", flush=True)
+        threading.Thread(target=server.phone.serve_forever, name="phone", daemon=True).start()
     loop.start()
     try:
         server.serve_forever()
@@ -166,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
         print("\nStopping. A day that was cut short starts again next time.", flush=True)
     finally:
         server.server_close()
+        if server.phone:
+            server.phone.shutdown()
+            server.phone.server_close()
         loop.stop()
         loop.join(timeout=130)
         if model is not None:

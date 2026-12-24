@@ -31,7 +31,7 @@ const KINDS = { // kind: [label, look, is it a main event?]
 };
 
 const STATES = {
-  starting: "Waking the town", running: "Running", paused: "Paused", waiting: "Waiting for the model",
+  starting: "Waking the town", running: "Running", paused: "Paused", waiting: "Waiting for the model", resting: "Resting",
   finished: "Finished", stopped: "Stopped", broken: "Stopped by a bug",
 };
 const METHODS = { majority: "More than half must say yes", everyone: "Every person must say yes" };
