@@ -200,6 +200,9 @@ dialog.quick{margin:0 0 0 auto;border-radius:0;height:100dvh;max-height:none;wid
 .market-night{background:linear-gradient(#22315a,#2d3557);color:#fdf1d6;border-color:#46507a}
 .market-night .line{border-color:#ffffff26}
 .market-night :is(h2,.sub,.link,.stall-goods,.empty){color:inherit}
+.market-night select{color:#fdf1d6;background:#22315a;border-color:#ffffff40}
+.settlement.lit text{fill:#fff3d6}
+.settlement.lit [data-site]>g{filter:brightness(.7)}
 .market-night .sub,.market-night .empty{color:#d8d5e6}
 .market-night .cards{gap:12px;padding:var(--pad);padding-top:0}
 .market-night .stall{border:1px solid #ffcf7055;border-radius:6px;background:#ffffff0d}

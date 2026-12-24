@@ -76,15 +76,15 @@ function house(x,y,i,built,broken){
     ${broken?'<path d="M5-47l9 6-5 5 15 3" fill="none"/>':''}</g>`;
 }
 function nightMarket(stalls){
-  // Dusk over the whole town, then strings of lanterns and one lit booth for each stall.
-  let out='<rect width="960" height="570" fill="#1c2748" opacity=".5"/><g stroke="#3a2c20" stroke-width="2" fill="none"><path d="M300 330Q390 372 480 330T660 330M300 330v62M480 330v62M660 330v62"/></g>';
-  for(let i=0;i<13;i++){
-    const t=(i%6.5+.25)/6.5,x=300+(i<6.5?0:180)+t*180,y=332+Math.sin(t*Math.PI)*19*(i<6.5?1:-1)+(i<6.5?0:0);
-    out+=`<g transform="translate(${x} ${y})"><circle cy="7" r="19" fill="#ffc865" opacity=".22"/><ellipse cy="7" rx="5.5" ry="7" fill="${i%3?"#ffcf70":"#f08a4b"}" stroke="#8a4b1f"/></g>`;
+  // Strings of lanterns and one lit booth for each stall, on the open ground south of the crossroads.
+  let out='<g stroke="#2e2219" stroke-width="2.5" fill="none"><path d="M476 446Q521 478 566 446T656 446M476 446v112M566 446v30M656 500v58"/></g>';
+  for(let i=0;i<10;i++){
+    const t=(i%5+.5)/5,x=(i<5?476:566)+t*90,y=446+(i<5?1:-1)*64*t*(1-t);
+    out+=`<g transform="translate(${x} ${y})"><circle cy="7" r="17" fill="#ffc865" opacity=".25"/><ellipse cy="7" rx="5" ry="6.5" fill="${i%3?"#ffcf70":"#f08a4b"}" stroke="#8a4b1f"/></g>`;
   }
   for(let i=0;i<Math.min(stalls,8);i++){
-    out+=`<g transform="translate(${318+i%4*100} ${i<4?412:478})" stroke="#4a3524" stroke-width="1.5" stroke-linejoin="round"><ellipse cx="22" cy="18" rx="42" ry="24" fill="#ffc865" opacity=".25" stroke="none"/>
-      <path d="M0 0v34M44 0v34" /><path d="M-2 18h48v14h-48z" fill="#a9743f"/><path d="M-6 2 4-16h36l10 18z" fill="${["#bb643a","#4f7a6a","#c79a3d","#7a5a78"][i%4]}"/><path d="M8 18v-5h8v5m6 0v-7h7v7" fill="#f3dca6"/></g>`;
+    out+=`<g transform="translate(${486+i%4*42} ${i<4?494:538}) scale(.76)" stroke="#4a3524" stroke-width="1.5" stroke-linejoin="round"><ellipse cx="22" cy="18" rx="36" ry="24" fill="#ffc865" opacity=".28" stroke="none"/>
+      <path d="M0 0v34M44 0v34"/><path d="M-2 18h48v14h-48z" fill="#a9743f"/><path d="M-6 2 4-16h36l10 18z" fill="${["#bb643a","#4f7a6a","#c79a3d","#7a5a78"][i%4]}"/><path d="M8 18v-5h8v5m6 0v-7h7v7" fill="#f3dca6"/></g>`;
   }
   return out;
 }
@@ -123,6 +123,8 @@ export function settlement(data,open,small=false){
   spots.push({name:"Common store"},...projects.map(name=>({name})));
   const points=[[430,302],[578,251],[290,256],[588,393],[430,445],[714,306],[224,465],[688,480],[336,373],[166,219],[476,200],[810,410]];
   const labels=[];
+  const lit=data.events.some(e=>e.kind==="night_market");
+  if(lit)body+='<rect width="960" height="570" fill="#101c52" opacity=".5"/>';      // dusk, under the houses so that their names stay readable
   spots.forEach(({name,p,home},i)=>{
     const [x,y]=spots.length<=points.length?points[i]:[138+i%7*106,205+Math.floor(i/7)*100];
     const broken=data.events.some(e=>e.kind==="work"&&e.data?.some(a=>home?.some(q=>a.name===q.name)&&a.did.includes("broke their shelter")));
@@ -130,9 +132,9 @@ export function settlement(data,open,small=false){
     labels.push(name);
   });
   if(data.events.some(e=>e.kind==="merchant"))body+='<path d="M500 380v-38h54v38m-64-38 18-16h39l17 16z" stroke="#634430" fill="#bb643a" stroke-width="3"/>';
-  if(data.events.some(e=>e.kind==="night_market"))body+=nightMarket(data.events.filter(e=>e.kind==="stall").length);
+  if(lit)body+=nightMarket(data.events.filter(e=>e.kind==="stall").length);
   const root=svg("0 0 960 570",body);
-  root.setAttribute("class","settlement");
+  root.setAttribute("class",lit?"settlement lit":"settlement");
   root.setAttribute("aria-hidden",String(small));
   root.querySelectorAll("[data-site]").forEach((g,i)=>{
     const name=labels[i];g.querySelector("text").textContent=small?"":name;
