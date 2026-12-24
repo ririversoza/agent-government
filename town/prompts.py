@@ -278,8 +278,9 @@ def private_choices(town, name: str, day: int) -> tuple:
     charges, open_to_trial = possible_charges(town, day), [n for n in others if may_be_tried(town, n, day)]
     if not charges or not open_to_trial:
         return task, fields
-    needs = ("that is enough for a trial today" if enough_accusers(town, 1) else
-             "if someone else accuses them too there is a trial today")
+    alone = [charge for charge in charges if enough_accusers(town, 1, charge)]
+    needs = ("that is enough for a trial today" if alone == charges else
+             "if someone else accuses them too there is a trial today" + (f", but for {alone[0]} your word alone is enough" if alone else ""))
     task += (" proof: one thing you saw yourself or were told that proves someone did wrong, or: I have no proof. accuse: "
              f"without proof, nobody. With proof you may name the one who did it, never the one it was done to; everyone "
              f"hears it, and {needs}. A bad plan or a disagreement is not a crime. charge: what they did.")
@@ -295,9 +296,9 @@ def defence_task(accuser: str, charge: str) -> str:
             "under 50 words. You may tell the truth, lie, admit it or accuse someone else.")
 
 
-def verdict_task(accused: str, charge: str) -> tuple:
+def verdict_task(accused: str, charge: str, record: str = "") -> tuple:
     return (f"Judge {accused}, on trial for {charge}. Vote in secret. Think about what you saw and heard yourself; an "
-            "accusation alone is not proof. guilty: yes or no. punishment, used only if more than half say guilty: "
+            f"accusation alone is not proof. {record}guilty: yes or no. punishment, used only if more than half say guilty: "
             f"{'; '.join(f'{k} = {v}' for k, v in PUNISHMENTS.items())}. reason: one honest sentence.",
             {"reason": TEXT, "guilty": YES_NO, "punishment": choice(PUNISHMENTS)})
 

@@ -6,7 +6,9 @@ from tests.fake_model import FakeModel, speaker
 from tests.test_day import DayTests, only
 from town import civic, hire, prompts, supper
 from town.day import Day
+from town.justice import pick_case, possible_charges
 from town.people import starting_town
+from town.pledges import on_record
 from town.record import Record
 from town.work import Work
 from town.world import Child, Law
@@ -253,6 +255,45 @@ class ContractsForWork(DayTests):
         self.assertEqual(town.society["contracts"][0]["status"], "late")
         reminder = [prompt for role, prompt in self.model.seen if speaker(role) == "Odo" and "You have a contract to build a shelter for Wren" in prompt]
         self.assertTrue(reminder)
+
+
+class BrokenPromises(DayTests):
+    """Alder paid Odo for a shelter that never came, and nobody else accused Odo."""
+    def big_town(self):
+        town = owning(starting_town(), Odo=RICH, Wren=RICH, Tamsin=RICH)
+        return replace(town, people=(*town.people, replace(town.person("Wren"), name="Alder"), replace(town.person("Wren"), name="Bo")),
+                       law=Law("x", "x", rule="keep your word", day=1), day=1, voted_on=1)
+
+    def accuse(self, charge):
+        self.live(self.big_town(), FakeModel(accuse=only("Alder", "Odo", "nobody"), charge=charge, proof="Odo never built my shelter.",
+                                             guilty="yes", punishment="pay back", work="rest"))
+
+    def test_the_wronged_person_alone_can_bring_it_to_trial(self):
+        self.accuse("breaking a promise")
+        self.assertEqual(self.events("verdict", 2)[0]["data"], ["Odo", "pay back"])
+        self.assertTrue(any("Written contracts between Alder and Odo: none" in prompt for _, prompt in self.model.seen))
+
+    def test_other_charges_still_need_a_second_accuser(self):
+        self.accuse("theft")
+        self.assertEqual(self.events("trial", 2), [])
+
+    def test_a_case_that_can_be_heard_goes_first(self):
+        said = [("Bo", "Wren", "theft"), ("Alder", "Odo", "breaking a promise")]
+        self.assertEqual(pick_case(self.big_town(), said, 5), said[1])
+
+    def test_whoever_paid_can_still_complain(self):
+        town = Day(self.big_town(), self.record, FakeModel()).town
+        town = replace(town, law=Law("x", "x", day=1))
+        self.assertNotIn("breaking a promise", possible_charges(town, 12))
+        town.society["contracts"].append(dict(id="9.1", by="Alder", to="Odo", item="coins", left=0, amount=3, day=9, due=11, status="paid"))
+        self.assertIn("breaking a promise", possible_charges(town, 12))
+        self.assertNotIn("breaking a promise", possible_charges(town, 30))
+        self.assertIn("Alder to Odo: 3 coins, all given by day 11, paid", on_record(town, "Odo", "Alder"))
+
+    def test_people_are_told_their_word_is_enough(self):
+        town = Day(self.big_town(), self.record, None).town
+        town = replace(town, law=replace(town.law, leader="Odo"))       # so there is another charge, too
+        self.assertIn("for breaking a promise your word alone is enough", prompts.private_choices(town, "Alder", 2)[0])
 
 
 if __name__ == "__main__":

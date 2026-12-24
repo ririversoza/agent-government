@@ -8,6 +8,7 @@ from town import strategy, mind, learning
 from town import prompts as p
 from town.family import children_born, grow_old, grown_up, spend_evening
 from town.government import holder
+from town.pledges import on_record
 from town.justice import TAKES_POSTS, has_backing, pick_case, punish, steal, verdict, without_posts
 from town.market import PRICES, Merchant, can_deal, deal, merchant_is_here
 from town.people import free_name, join_as_adult
@@ -94,7 +95,7 @@ def hold_trial(day, accusations: list) -> str | None:
     if not case:
         return None
     accuser, accused, charge, _ = case
-    if not has_backing(day.town, accusations, accused):
+    if not has_backing(day.town, accusations, case):
         day._public("ruling", CLERK, f"Only one person accuses {accused}, so there is no trial today.")
         return None
     day.town = replace(day.town, tried={**day.town.tried, accused: day.day})
@@ -104,7 +105,7 @@ def hold_trial(day, accusations: list) -> str | None:
                         otherwise={"speech": "(says nothing)"})
     day._public("speech", accused, day.clean(defence["speech"]) or "(says nothing)")
     jurors, ballots = [name for name in day.town.names() if name != accused], {}
-    task, fields = p.verdict_task(accused, charge)
+    task, fields = p.verdict_task(accused, charge, on_record(day.town, accuser, accused))
     for name in jurors:
         reply = day._turn(day._as(name), task, fields)
         if reply:

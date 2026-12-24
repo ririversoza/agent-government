@@ -7,11 +7,13 @@ from town.world import STORE, Law, Town, add_items, listing
 
 MOST_STOLEN, CHANCE_SEEN = 3, 0.5
 FINE, PAYBACK = 5, 3
-ACCUSERS_NEEDED = 2          # one is enough in a town of 3 or fewer
+ACCUSERS_NEEDED = 2          # one is enough in a town of 3 or fewer, or for a broken promise
 DAYS_BETWEEN_TRIALS = 3      # nobody can be put on trial again at once
-CHARGES = ("theft", "breaking a promise", "abusing a post")
+BROKEN_PROMISE = "breaking a promise"
+CHARGES = ("theft", BROKEN_PROMISE, "abusing a post")
 TAKES_POSTS = ("loses posts", "banishment")
 THEFT_IS_FRESH = 5           # days
+PROMISE_IS_FRESH = 10
 PUNISHMENTS = {              # mildest first, so a tie picks the milder one
     "warning": "nothing more happens",
     "pay back": f"gives the accuser up to {PAYBACK} coins",
@@ -43,26 +45,32 @@ def may_be_tried(town: Town, name: str, day: int) -> bool:
 def possible_charges(town: Town, day: int) -> list:
     """Only what someone could really have done: no theft charge if nothing is missing, no broken promise if none was made."""
     fresh = town.last_theft is not None and day - town.last_theft <= THEFT_IS_FRESH
-    real = {"theft": fresh, "breaking a promise": bool(town.law.rule) or any(c["status"] == "late" for c in town.society.get("contracts", [])), "abusing a post": bool(in_power(town) or any(holder(town, post) for post in town.law.posts))}
+    # someone who kept their own side of a bargain may still be waiting for the other side
+    promised = any(c["status"] == "late" or c["status"] == "paid" and day - c["due"] <= PROMISE_IS_FRESH for c in town.society.get("contracts", []))
+    real = {"theft": fresh, BROKEN_PROMISE: bool(town.law.rule) or promised,
+            "abusing a post": bool(in_power(town) or any(holder(town, post) for post in town.law.posts))}
     return [charge for charge in CHARGES if real[charge]]
 
 
 def pick_case(town: Town, accusations: list, day: int) -> tuple | None:
-    """One trial a day: whoever most people accuse, or the first named. `accusations` is [(accuser, accused, charge, ...)]."""
+    """One trial a day: whoever most people accuse, or the first named. Cases with too few accusers come last.
+    `accusations` is [(accuser, accused, charge, ...)]."""
     heard = [a for a in accusations if may_be_tried(town, a[1], day)]
+    heard = [a for a in heard if has_backing(town, accusations, a)] or heard
     if not heard:
         return None
     most = Counter(accused for _, accused, *_ in heard).most_common(1)[0][0]
     return next(a for a in heard if a[1] == most)
 
 
-def enough_accusers(town: Town, count: int) -> bool:
-    return count >= (1 if len(town.people) <= 3 else ACCUSERS_NEEDED)
+def enough_accusers(town: Town, count: int, charge: str) -> bool:
+    """Often only one person was wronged by a broken promise, so their word alone brings it to trial."""
+    return count >= (1 if len(town.people) <= 3 or charge == BROKEN_PROMISE else ACCUSERS_NEEDED)
 
 
-def has_backing(town: Town, accusations: list, accused: str) -> bool:
-    accusers = {by for by, who, *_ in accusations if who == accused}
-    return enough_accusers(town, len(accusers))
+def has_backing(town: Town, accusations: list, case: tuple) -> bool:
+    accusers = {by for by, who, *_ in accusations if who == case[1]}
+    return enough_accusers(town, len(accusers), case[2])
 
 
 def verdict(ballots: dict, jurors: int) -> str | None:

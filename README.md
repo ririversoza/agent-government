@@ -179,8 +179,8 @@ See [How residents learn](SOCIETY.md) for actions, rules, limits and reproducibl
 ## Crime and trials
 
 Anyone may secretly take up to 3 of one item. The town hears what is missing, not who took it. Half the time someone
-sees it, and only that person knows. If two people accuse the same person (one is enough in a town of 3), there is a
-trial that day. More than half of the others must say guilty. Nobody can be accused again for 3 days after a trial. They then choose: a warning, paying the accuser back, a fine,
+sees it, and only that person knows. If two people accuse the same person, there is a trial that day. One is enough
+for a broken promise, or in a town of 3. The others see any written contracts between the two before they judge. More than half of the others must say guilty. Nobody can be accused again for 3 days after a trial. They then choose: a warning, paying the accuser back, a fine,
 losing any post, or banishment. Breaking a promise in the law or abusing a post can be charged too. **The truth** lines on the
 page tell you, and only you, what really happened.
 

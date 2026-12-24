@@ -105,7 +105,7 @@ class Justice(unittest.TestCase):
         four = replace(starting_town(), people=(*starting_town().people, replace(starting_town().people[0], name="Bo")))
         case = [("Wren", "Odo", "theft"), ("Bo", "Tamsin", "theft"), ("Tamsin", "Odo", "abusing a post")]
         self.assertEqual(pick_case(four, case, 5), case[0])
-        self.assertEqual([has_backing(four, case, n) for n in ("Odo", "Tamsin")], [True, False])
+        self.assertEqual([has_backing(four, case, next(c for c in case if c[1] == n)) for n in ("Odo", "Tamsin")], [True, False])
         self.assertEqual([may_be_tried(replace(four, tried={"Odo": 5}), "Odo", d) for d in (7, 8)], [False, True])
 
     def test_more_than_half_must_say_guilty(self):
