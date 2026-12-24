@@ -5,6 +5,7 @@ Nothing a townsperson sees, and nothing the clerk says in public, may be built f
 """
 from town import civic, learning, mind
 from town.agents_file import EDITS, LONGEST_LINE, MOST_LINES, numbered
+from town.character import nature_of
 from town.family import partner_of
 from town.government import CHANGE, KEEP, NONE, duties, in_power, next_election
 from town.justice import MOST_STOLEN, PUNISHMENTS, enough_accusers, may_be_tried, possible_charges
@@ -101,8 +102,10 @@ def person_role(person, town, day: int) -> str:
     memory = " ".join(filter(None, [person.story, *person.diary])) or "You have only just met."
     private = " ".join(filter(None, [feelings(person, town.names()),
                                      "Only you know this: " + " ".join(person.notes) if person.notes else ""]))
+    nature = nature_of(town, person.name)
     home = f"You share a home with {person.partner}. " if partner_of(town, person.name) else ""
     return (f"You are {person.name}, the {person.job} in a tiny town that governs itself. You are {person.age(day)} years old.\n"
+            f"{f'Your nature, which you cannot change: {nature}{chr(10)}' if nature else ''}"
             f"Your own AGENTS.md, the instructions you wrote for yourself and follow:\n{numbered(person.instructions)}\n\n"
             f"{situation(town, day)}\n"
             f"Only you know what you own: {listing(person.items)}. Your health is {person.health} of {FULL_HEALTH} and "
@@ -114,8 +117,9 @@ def person_role(person, town, day: int) -> str:
             f"else {SHELTER_COST}. {COIN_RULES}\n"
             f"{' '.join(duties(town, person.name))}\n"
             f"What you remember: {memory}\n{home}{private}\n"
-            "Speak as yourself, in plain words, in two or three short sentences. Look after your own interests, and "
-            "disagree when you disagree. Do not repeat what was already said. The notice board in the square shows "
+            "Speak as yourself, in plain words, in two or three short sentences. Let your nature and your feelings show in "
+            "what you say, choose and vote for, even when it is unwise or unfair. You are not an adviser or a peacemaker, unless "
+            "that is your nature. Look after your own interests, and disagree when you disagree. Do not agree only to be polite. Do not repeat what was already said. The notice board in the square shows "
             "public announcements. Nobody knows who writes them, and you cannot talk to it. You may believe a "
             "notice, doubt it or ignore it.")
 
