@@ -73,6 +73,8 @@ h2{font-size:23px}
 .divider{position:sticky;top:0;padding:6px var(--pad);background:var(--surface-subtle);color:var(--muted);font-size:11px;letter-spacing:.115em;text-transform:uppercase;font-weight:600;z-index:1}
 .entry{display:grid;grid-template-columns:38px 1fr 30px;gap:12px;padding:calc(var(--pad)*.8) var(--pad);border-bottom:1px solid var(--border)}
 .entry-copy{min-width:0}
+.thinking{margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--private-wash,var(--surface-subtle));font-size:.9em}
+.thinking p{margin:4px 0 0}
 .portrait,.stamp{width:38px;height:40px;flex:none;border-radius:4px}
 .stamp{display:grid;place-items:center;background:var(--accent-wash);color:var(--accent)}
 .byline{font-size:15px;flex-wrap:wrap;gap:4px 10px;margin-bottom:4px}

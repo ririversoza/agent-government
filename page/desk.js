@@ -166,7 +166,7 @@ function palette(){
 function status(){
  const m=live.monitor,a=m.until,paused=live.paused;
  const desc=paused?"Paused":cap(live.status.state);
- $("status").textContent=desc+(a.mode?" · until "+(a.kind||a.day||a.mode):"");$("status").dataset.running=!paused&&live.status.state==="running";
+ $("status").textContent=desc+(m.spend?" · $"+m.spend.spent.toFixed(2)+" of $"+m.spend.limit.toFixed(2):"")+(a.mode?" · until "+(a.kind||a.day||a.mode):"");$("status").dataset.running=!paused&&live.status.state==="running";
  $("pause").replaceChildren(icon(paused?"play":"pause"),txt(paused?"Resume":"Pause","pause-label"));
  $("pause").setAttribute("aria-label",paused?"Resume":"Pause");
  if($("turn"))$("turn").textContent=state.day!==null?"Historical record":m.current?m.current+" · "+m.seconds+"s":live.status.detail||desc;
@@ -212,7 +212,7 @@ function comparisonDay(d){
 }
 
 const important=new Set("warning illness death birth arrival law verdict trial theft election recall home project pledge alliance ruling".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",thought:"Thought",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",deal:"Merchant",home:"Household"};
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",deal:"Merchant",home:"Household"};
 function phaseRows(events){
  let phase=0;
  return events.map(e=>{
@@ -223,6 +223,15 @@ function phaseRows(events){
   if(Object.keys(data.phases).length)phase=Math.max(0,...phases.map((k,i)=>data.phases[k]<=e.id?i:0));
   return {...e,phase};
  });
+}
+function withThinking(events){
+ // Each summary is saved just before what that person then did, so show the two together.
+ const waiting=new Map(),used=new Set(),rows=events.map(e=>{
+  if(e.kind==="thinking"){waiting.set(e.speaker,e);return e}
+  const thought=waiting.get(e.speaker);if(!thought)return e;
+  waiting.delete(e.speaker);used.add(thought.id);return {...e,thinking:thought.text};
+ });
+ return rows.filter(e=>!used.has(e.id));
 }
 function eventText(e){
  if(e.kind!=="vote")return e.text;
@@ -255,6 +264,7 @@ function eventRow(e,archive=false,repeat=false){
   const summary=e.text.split("\n").slice(e.data.length);
   node.children[1].append(...e.data.map(r=>div("workline",txt(r.name,"who"),txt(r.ate+" food · "+r.health+"/10 health"),delta(r.change))),...summary.map(s=>p(s)));
  }
+ if(e.thinking)node.children[1].append(div("thinking",el("strong","","Thinking"),...e.thinking.split("\n\n").map(t=>p(t))));
  if(e.kind==="proposal"&&e.data)node.children[1].append(txt("Daily share · "+e.data.food_share+" food, "+e.data.timber_share+" timber"));
  return node;
 }
@@ -269,9 +279,9 @@ function drawFeed(reset=false){
  const feed=$("feed");if(!feed)return;
  const old=feed.scrollTop,nearEnd=feed.scrollHeight-old-feed.clientHeight<48;
  const previous=Number(feed.dataset.last||0);
- const all=phaseRows(data.events).slice(0,replayIndex??undefined);
+ const all=withThinking(phaseRows(data.events).slice(0,replayIndex??undefined));
  const controls=$("feedFilters");
- const filter=select("Activity filter",[["all","All activity"],["main","Important"],["talk","Conversations"],["choices","Decisions"],["private","Private"],["public","Public"],["saved","Bookmarked"],["watch","Watchlist"]],feedMode,v=>{feedMode=v;save("feedMode",v);drawFeed(true)});
+ const filter=select("Activity filter",[["all","All activity"],["main","Important"],["talk","Conversations"],["choices","Decisions"],["thinking","Thinking"],["private","Private"],["public","Public"],["saved","Bookmarked"],["watch","Watchlist"]],feedMode,v=>{feedMode=v;save("feedMode",v);drawFeed(true)});
  const groups=Object.entries(data.community.movements||{}).map(([k])=>["group:"+k,k]);
  const voices=select("Resident or group",[["","Everyone"],...data.town.people.map(q=>[q.name,q.name]),...data.town.people.filter(q=>q.partner&&q.name<q.partner).map(q=>["home:"+q.name,q.name+" & "+q.partner]),...groups],speakerFilter,v=>{speakerFilter=v;drawFeed(true)});
  controls.replaceChildren(filter,voices,ib(playback?"pause":"play",playback?"Stop replay":"Replay this day",()=>{
@@ -285,7 +295,7 @@ function drawFeed(reset=false){
   if(f.startsWith("home:")){const n=f.slice(5);if(!mentions(e,n)&&!mentions(e,person(n)?.partner))return false}
   else if(f.startsWith("group:")){if(!data.community.movements[f.slice(6)]?.some(n=>mentions(e,n)))return false}
   else if(f&&!mentions(e,f))return false;
-  return feedMode==="all"||feedMode==="main"&&important.has(e.kind)||feedMode==="talk"&&["speech","whisper","clerk","proposal"].includes(e.kind)||feedMode==="choices"&&["thought","trade","vote","verdict","order","defiance","proposal","pledge"].includes(e.kind)||feedMode==="private"&&e.private||feedMode==="public"&&!e.private||feedMode==="saved"&&listPref("saved").includes(e.id)||feedMode==="watch"&&listPref("watch").some(n=>mentions(e,n));
+  return feedMode==="all"||feedMode==="main"&&important.has(e.kind)||feedMode==="talk"&&["speech","whisper","clerk","proposal"].includes(e.kind)||feedMode==="choices"&&["thought","trade","vote","verdict","order","defiance","proposal","pledge"].includes(e.kind)||feedMode==="thinking"&&(e.thinking||e.kind==="thinking")||feedMode==="private"&&e.private||feedMode==="public"&&!e.private||feedMode==="saved"&&listPref("saved").includes(e.id)||feedMode==="watch"&&listPref("watch").some(n=>mentions(e,n));
  });
  const nodes=[];let last;
  if(data.done&&data.headline&&replayIndex===null)nodes.push(div("headline",data.headline));
@@ -516,7 +526,7 @@ async function statistics(){
 }
 function diagnostics(){
  const m=live.monitor;
- return pairs({model:live.model,database:live.file,size:(live.bytes/1048576).toFixed(2)+" MB",phase:m.phase,turns:m.turns,failures:m.failures,latency:m.latency+" s",tokens:m.tokens||"Unavailable",backup:live.backup.error||live.backup.last||"None yet"});
+ return pairs({model:live.model,database:live.file,size:(live.bytes/1048576).toFixed(2)+" MB",phase:m.phase,turns:m.turns,failures:m.failures,latency:m.latency+" s",tokens:m.tokens||"Unavailable",...(m.spend?{spent:"$"+m.spend.spent.toFixed(4)+" of $"+m.spend.limit.toFixed(2)+" · "+m.spend.calls+" questions"}:{}),...(m.thinking_problem?{thinking:"Cannot be shown: "+m.thinking_problem}:{}),backup:live.backup.error||live.backup.last||"None yet"});
 }
 function system(){
  const stats=div("",diagnostics());stats.id="diagnostics";

@@ -7,6 +7,7 @@ from datetime import date
 
 from town.brain import ModelAsleep, ask as ask_model
 from town.day import Day
+from town.luna import SpendLimit
 from town.people import starting_town
 from town.record import Record
 
@@ -90,7 +91,9 @@ class TownLoop(threading.Thread):
         return dict(phase=self.phase,day=self.today,current=self.current,
                     seconds=round(time.monotonic()-started) if started else 0,
                     turns=self.turns,failures=self.failures,latency=round(self.latency,2),
-                    tokens=getattr(client,"total_tokens",0),until=self.until)
+                    tokens=getattr(client,"total_tokens",0),until=self.until,
+                    spend=client.wallet.report() if hasattr(client,"wallet") else None,
+                    thinking_problem=getattr(client,"thinking_problem",""))
 
     def _set(self, state, detail=""):
         self.status = {"state": state, "detail": detail}
@@ -127,6 +130,7 @@ class TownLoop(threading.Thread):
                     self.started=None
                     self.current=""
                     self.turns+=1
+                self._keep_thinking(who)
                 self._check("turn")
                 return result
             except ModelAsleep as error:
@@ -134,6 +138,12 @@ class TownLoop(threading.Thread):
                 self._set("waiting", f"{error}. Trying again in {int(round(wait))} seconds.")
                 self.wake_model()
                 self._rest(wait)
+
+    def _keep_thinking(self, who):
+        """Saved for the page only, like a diary nobody in town can open."""
+        thinking = getattr(getattr(self.ask_model, "__self__", None), "last_thinking", "")
+        if thinking:
+            self.record.event(self.today, "thinking", who, thinking.encode(errors="replace").decode().replace("**", ""), private=True)
 
     def _back_up(self):
         """A backup that fails must be seen on the page, but must not stop the town."""
@@ -162,6 +172,9 @@ class TownLoop(threading.Thread):
             self._set("finished", f"Reached day {town.day}.")
         except Stopped:
             self._set("stopped")
+        except SpendLimit as limit:
+            print(limit, flush=True)
+            self._set("stopped", str(limit))
         except Exception as error:      # the thread's last line of defence: show it on the page, never hide it
             traceback.print_exc()
             self._set("broken", f"{type(error).__name__}: {error}")

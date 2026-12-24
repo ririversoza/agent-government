@@ -4,3 +4,4 @@ data/*.lock
 __pycache__/
 data/*-agents/
 data/backups/
+data/openai-spend.json*

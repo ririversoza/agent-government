@@ -10,6 +10,7 @@ from pathlib import Path
 
 from town.brain import ModelClient, ModelConfig, ModelConfigError
 from town.loop import TownLoop
+from town.luna import LunaClient, Wallet, find_key
 from town.model_server import ModelServer
 from town.record import DB_PATH, Record
 from town.web import TownServer
@@ -84,38 +85,51 @@ def main(argv: list[str] | None = None) -> int:
     options.add_argument("--days", type=int, help="stop after this day number")
     options.add_argument("--db", type=Path, default=DB_PATH, help="use a different town file")
     options.add_argument("--keep-awake", action="store_true", help="stop the computer from sleeping while this runs")
-    options.add_argument("--provider", choices=("azure", "local"), help="model provider (default: local; azure sends the town's words to the cloud and can cost money)")
+    options.add_argument("--provider", choices=("azure", "local", "openai"), help="model provider (default: local; azure and openai send the town's words to the cloud and can cost money)")
     options.add_argument("--endpoint", help="Azure Foundry OpenAI endpoint URL (or local LM Studio address)")
     options.add_argument("--deployment", "--model", dest="model",
                          help="Azure Foundry OpenAI deployment name (or local model name)")
     options.add_argument("--api-version", help="optional Azure OpenAI api-version for deployment URLs")
     options.add_argument("--reasoning-effort", help="optional reasoning effort for reasoning models")
     options.add_argument("--max-tokens", type=int, help="maximum completion tokens per model turn")
+    options.add_argument("--spend-limit", type=float, default=2.0,
+                         help="openai only: the most dollars to spend in total, across restarts (default: 2)")
     args = options.parse_args(argv)
 
+    args.db.parent.mkdir(parents=True, exist_ok=True)
+    purse = None
     try:
-        config = ModelConfig.from_env(
-            provider=args.provider,
-            endpoint=args.endpoint,
-            model=args.model,
-            api_version=args.api_version,
-            reasoning_effort=args.reasoning_effort,
-            max_tokens=args.max_tokens,
-        )
-        config.validate()
+        if args.provider == "openai":
+            purse = _acquire_lock(args.db.with_name("openai-spend.lock"))
+            if purse is None:
+                raise ModelConfigError("Another town is already spending from this OpenAI limit.")
+            client = LunaClient(find_key(), Wallet(args.db.with_name("openai-spend.json"), args.spend_limit),
+                                **{k: v for k, v in (("model", args.model), ("effort", args.reasoning_effort)) if v})
+            config = client.config
+        else:
+            config = ModelConfig.from_env(
+                provider=args.provider,
+                endpoint=args.endpoint,
+                model=args.model,
+                api_version=args.api_version,
+                reasoning_effort=args.reasoning_effort,
+                max_tokens=args.max_tokens,
+            )
+            config.validate()
+            client = ModelClient(config)
     except ModelConfigError as error:
         print(error, file=sys.stderr)
+        _release_lock(purse)
         return 1
 
-    args.db.parent.mkdir(parents=True, exist_ok=True)
     lock = _acquire_lock(Path(f"{args.db}.lock"))
     if lock is None:
         print("This town is already running in another window.", file=sys.stderr)
+        _release_lock(purse)
         return 1
 
-    client = ModelClient(config)
     model = ModelServer(address=config.endpoint, model=config.model) if config.provider == "local" else None
-    model_label = f"Azure Foundry · {config.model}" if config.provider == "azure" else f"Local · {config.model}"
+    model_label = f"OpenAI · {config.model} · thinking {config.reasoning_effort}" if config.provider == "openai" else f"Azure Foundry · {config.model}" if config.provider == "azure" else f"Local · {config.model}"
     open_record = partial(Record, args.db)
     loop = TownLoop(open_record, ask=client.ask, wake_model=model.wake if model else (lambda: None),
                     last_day=args.days, model_label=model_label)
@@ -123,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
         server = TownServer(args.port, loop, open_record)
     except OSError as error:
         _release_lock(lock)
+        _release_lock(purse)
         print(f"Port {args.port} is busy ({error}). Try --port 8751.", file=sys.stderr)
         return 1
 
@@ -152,6 +167,7 @@ def main(argv: list[str] | None = None) -> int:
             model.put_away()
         _keep_awake_stop(awake)
         _release_lock(lock)
+        _release_lock(purse)
     return 0
 
 

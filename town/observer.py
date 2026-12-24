@@ -48,7 +48,7 @@ def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,of
         if not viewer:
             clauses.append("private=0")
         else:
-            clauses.append("""(private=0 OR (kind NOT IN ('truth','secret','trouble') AND
+            clauses.append("""(private=0 OR (kind NOT IN ('truth','secret','trouble','thinking') AND
                 (speaker=? OR (kind='whisper' AND json_extract(data,'$')=?))))""")
             args.extend([viewer,viewer])
     if kinds:
@@ -62,7 +62,7 @@ def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,of
         clauses.append(f"(kind!='vote' OR {ballot})")
         if section=="justice":
             clauses.append("""(kind!='speech' OR (SELECT prior.kind FROM events prior
-                WHERE prior.day=events.day AND prior.id<events.id ORDER BY prior.id DESC LIMIT 1)='trial')""")
+                WHERE prior.day=events.day AND prior.id<events.id AND prior.kind!='thinking' ORDER BY prior.id DESC LIMIT 1)='trial')""")
     if ids:
         clauses.append("id IN (SELECT value FROM json_each(?))")
         args.append(json.dumps(ids))

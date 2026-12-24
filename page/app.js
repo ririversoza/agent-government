@@ -16,7 +16,7 @@ const KINDS = { // kind: [label, look, is it a main event?]
   proposal: ["Proposes a law", "", false], speech: ["Speaks", "", false], trade: ["Trade", "news", false],
   refusal: ["Trade refused", "news", false], work: ["The day's work", "news", true],
   secret: ["Secret decision", "private", true], vote: ["Secret vote", "private", false],
-  thought: ["Private thought", "private", false], diary: ["Diary", "private", false],
+  thought: ["Private thought", "private", false], thinking: ["Thinking", "private", false], diary: ["Diary", "private", false],
   election_call: ["Election called", "news", true], election: ["Election result", "law", true],
   rally: ["Rally", "alarm", true], ruling: ["Clerk's ruling", "news", true], recall: ["Vote on those in power", "law", true],
   order: ["Work orders", "news", true], defiance: ["Refuses an order", "alarm", true],
