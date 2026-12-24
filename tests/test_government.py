@@ -110,7 +110,7 @@ class Store(DayTests):
     def hungry(self, odo=2, **law):
         town = ruled(**law)
         for name, health in (("Tamsin", 9), ("Odo", odo), ("Wren", 9)):
-            town = town.with_person(replace(town.person(name), items={"food": 0, "coins": 9}, health=health))
+            town = town.with_person(replace(town.person(name), items={"food": 0, "timber": 9, "coins": 9}, health=health))
         return replace(town, store={"food": 2})
 
     def test_the_storekeepers_choice_eats_first(self):
@@ -128,7 +128,7 @@ class Store(DayTests):
 
     def test_people_a_storekeeper_could_let_die_are_warned(self):
         town = replace(self.hungry(odo=1, posts={"storekeeper": ("Wren", "Keeper")}), store={"food": 5})
-        town = town.with_person(replace(town.person("Wren"), items={"food": 9}))
+        town = town.with_person(replace(town.person("Wren"), items={"food": 9, "timber": 9}))
         self.assertEqual([d.name for d in find_dangers(replace(town, law=Law("x", "x")), "clear")], [])
         self.assertEqual([(d.name, d.today) for d in find_dangers(town, "clear")], [("Odo", False)])
 
@@ -140,12 +140,12 @@ class Store(DayTests):
         self.assertIn(("Wren", True), [(d.name, d.today) for d in find_dangers(town, "clear")])
 
     def test_others_may_burn_the_stores_last_timber(self):
-        town = replace(starting_town(), store={"timber": 1})
-        for name, timber in (("Tamsin", 5), ("Odo", 1), ("Wren", 0)):
+        town = replace(starting_town(), store={"timber": 2})
+        for name, timber in (("Tamsin", 5), ("Odo", 4), ("Wren", 0)):
             town = town.with_person(replace(town.person(name), items={"food": 9, "timber": timber, "coins": 9}, health=2))
         self.assertEqual([(d.name, d.today) for d in find_dangers(town, "frost")], [("Wren", True)])
-        self.assertIn("DANGER", possible_work(town.person("Odo"), town, "frost")["make tools"][1])
-        self.assertEqual(find_dangers(replace(town, store={"timber": 9}), "frost"), [])
+        self.assertIn("DANGER", possible_work(town.person("Odo"), town, "frost")["improve the fields"][1])
+        self.assertEqual(find_dangers(replace(town, store={"timber": 20}), "frost"), [])
 
 
 class Governing(DayTests):
@@ -279,7 +279,7 @@ class Governing(DayTests):
         self.live(town, FakeModel(serve_1="Odo", work="rest"))
         self.assertEqual(self.events("serving"), [])
         for name in ("Tamsin", "Odo"):
-            town = town.with_person(replace(town.person(name), items={"food": 0, "coins": 9}))
+            town = town.with_person(replace(town.person(name), items={"food": 0, "timber": 9, "coins": 9}))
         self.live(replace(town, store={"food": 3}), FakeModel(serve_1="Odo", work="rest"))
         self.assertEqual(self.events("serving")[0]["data"], ["Odo"])
 

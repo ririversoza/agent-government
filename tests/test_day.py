@@ -77,7 +77,7 @@ class Trading(DayTests):
     def test_accepted_and_refused(self):
         self.live(model=FakeModel(**self.OFFER, accept="yes"))
         self.assertEqual(len(self.events("trade")), 1)
-        self.assertEqual(self.live(starting_town(), FakeModel(**self.OFFER, accept="no")).person("Tamsin").items["timber"], 0)
+        self.assertEqual(self.live(starting_town(), FakeModel(**self.OFFER, accept="no")).person("Tamsin").items["timber"], 2)
         self.assertEqual(len(self.events("refusal")), 1)
 
     def test_an_impossible_offer_is_dropped(self):
@@ -86,7 +86,7 @@ class Trading(DayTests):
 
 
 class Secrets(DayTests):
-    WORDS = ("secretly", "Sets the weather", "Brings in", "HIDDEN", "changes_weather", "people_arriving")
+    WORDS = ("secretly", "Sets the weather", "Brings in", "HIDDEN", "changes_weather", "people_arriving", "Lets a plague", "plague_in_days")
 
     def storm(self, **more):
         return FakeModel(**{"changes_weather": "yes", "weather": "storm", "starts_in_days": 0, "lasts_days": 2,
@@ -146,7 +146,8 @@ class Secrets(DayTests):
 
 class Memory(DayTests):
     def test_diaries_are_remembered_then_folded_into_a_story(self):
-        town = self.record.load_town(starting_town)
+        stocked = replace(starting_town(), store={"timber": 99})
+        town = self.record.load_town(lambda: stocked)
         for _ in range(DIARY_PAGES + 1):
             town = self.live(town, FakeModel(work="farm", diary="I saw it", story="MY STORY"))
         wren = town.person("Wren")
@@ -215,8 +216,8 @@ class ReviewFindings(DayTests):
 
     def test_a_new_law_that_endangers_someone_gives_a_new_warning(self):
         town = starting_town()
-        town = replace(town.with_person(replace(town.person("Odo"), health=2, items={"food": 0, "coins": 9})), store={"food": 10})
-        self.live(town, FakeModel(propose=only("Wren", "yes"), store_for="givers", plan_1="yes", work="cut timber"))
+        town = replace(town.with_person(replace(town.person("Odo"), health=2, items={"food": 0, "timber": 0, "coins": 9})), store={"food": 10, "timber": 20})
+        self.live(town, FakeModel(propose=only("Wren", "yes"), store_for="givers", plan_1="yes", work="gather herbs"))
         kinds = [e["kind"] for e in self.record.events_of(1)]
         self.assertLess(kinds.index("law"), kinds.index("warning"))
         self.assertLess(kinds.index("warning"), kinds.index("death"))

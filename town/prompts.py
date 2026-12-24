@@ -1,6 +1,6 @@
 """Everything the agents are told.
 
-SECRET: only `clerk_secret_role` may mention that the clerk controls weather and arrivals.
+SECRET: only `clerk_secret_role` may mention that the clerk controls weather, plagues and arrivals.
 Nothing a townsperson sees, and nothing the clerk says in public, may be built from it.
 """
 from town import civic, learning, mind
@@ -11,9 +11,10 @@ from town.justice import MOST_STOLEN, PUNISHMENTS, enough_accusers, may_be_tried
 from town.market import BUYS, COIN_RULES, MERCHANT_EVERY, MOST_PER_DEAL, PRICES, SELLS, merchant_is_here, next_visit
 from town.people import JOB_ITEMS, LARGEST_TOWN
 from town.ties import FEELINGS, feelings
+from town.sickness import CARE, ILLNESSES
 from town.weather import MAX_LENGTH, MAX_WAIT, WEATHER, season_of
 from town.work import SHELTER_COST, SHELTER_COST_BUILDER
-from town.world import (COUNCIL_SIZE, ELECTION_EVERY, FOOD_NEEDED_PER_DAY, FULL_HEALTH, ITEMS, MAX_SHARE, METHODS, POSTS,
+from town.world import (COOKING_TIMBER, COUNCIL_SIZE, ELECTION_EVERY, FOOD_NEEDED_PER_DAY, FULL_HEALTH, ITEMS, MAX_SHARE, METHODS, POSTS,
                         STORE, STORE_RULES, listing, voting_method)
 
 MOST_ORDERS = MOST_SERVED_FIRST = 3
@@ -34,7 +35,17 @@ def whole(low: int, high: int) -> dict:
 
 
 def _looks(person) -> str:
-    return "healthy" if person.health >= 7 else "weak" if person.health >= 4 else "close to death"
+    looks = "healthy" if person.health >= 7 else "weak" if person.health >= 4 else "close to death"
+    return (f"ill with {ILLNESSES[person.ill].called}" + ("" if looks == "healthy" else f" and {looks}")) if person.ill else looks
+
+
+def _own_illness(person) -> str:
+    if not person.ill:
+        return ""
+    illness = ILLNESSES[person.ill]
+    return (f"You are ill with {illness.called}. It takes {illness.harm} health a night for {person.ill_nights} more "
+            f"night{'' if person.ill_nights == 1 else 's'}, and you get half as much work done. For 1 herb a doctor cures it, and anyone else shortens it by {CARE} "
+            "nights. ")
 
 
 def _homes(town, day: int) -> str:
@@ -77,6 +88,13 @@ def _food_left(person, town) -> str:
             "You do not have enough food of your own for tonight")
 
 
+def _fuel_left(person) -> str:
+    if person.items.get("timber", 0) >= COOKING_TIMBER:
+        return ""
+    return ("You do not have enough timber of your own to cook tonight, so cut some, trade for it, or keep coins to buy it "
+            "from the common store tonight. ")
+
+
 def person_role(person, town, day: int) -> str:
     memory = " ".join(filter(None, [person.story, *person.diary])) or "You have only just met."
     private = " ".join(filter(None, [feelings(person, town.names()),
@@ -86,8 +104,8 @@ def person_role(person, town, day: int) -> str:
             f"Your own AGENTS.md, the instructions you wrote for yourself and follow:\n{numbered(person.instructions)}\n\n"
             f"{situation(town, day)}\n"
             f"Only you know what you own: {listing(person.items)}. Your health is {person.health} of {FULL_HEALTH} and "
-            f"you have {'a' if person.shelter else 'no'} shelter. Everyone eats {FOOD_NEEDED_PER_DAY} food a day. "
-            f"{_food_left(person, town)}. " + "Food comes only from farming, foraging, trades, the merchant or the common store. "
+            f"you have {'a' if person.shelter else 'no'} shelter. Everyone eats {FOOD_NEEDED_PER_DAY} food a day, and cooking your meal burns {COOKING_TIMBER} timber. Without timber you cannot eat. "
+            f"{_own_illness(person)}{_food_left(person, town)}. {_fuel_left(person)}" + "Food comes only from farming, foraging, trades, the merchant or the common store. "
             "Missing food costs health, and at 0 health you die for good. Each person does one job a day. A shelter "
             f"protects only the one person it was built for, and costs a builder {SHELTER_COST_BUILDER} timber or anyone "
             f"else {SHELTER_COST}. {COIN_RULES}\n"
@@ -105,7 +123,7 @@ def clerk_public_role(town, day: int) -> str:
 
 def clerk_secret_role() -> str:
     kinds = "; ".join(f"{k} = {v}" for k, v in WEATHER.items())
-    return ("You secretly decide the weather and who moves to a tiny town. You only act when a public announcement "
+    return ("You secretly decide the weather, plagues and who moves to a tiny town. You only act when a public announcement "
             f"says or clearly suggests it. Weather kinds: {kinds}. Snow or cold means frost. Good weather means clear. Flooding means flood. "
             f"New people can be a {', a '.join(JOB_ITEMS)}, or any. If the announcement is about something else, "
             "change nothing.")
@@ -120,10 +138,12 @@ def secret_task(notice: str, town, earliest: str) -> tuple:
             f"lasts_days: how long it goes on, 1 to {MAX_LENGTH}; 'for six days' is 6. "
             f"people_arriving: how many people it says will come to live here, 0 if none. The town has "
             f"{len(town.people)} people and room for {LARGEST_TOWN}. job: their job, or any. name: a name only if the "
-            "announcement gives one, otherwise nobody. why: one short sentence.")
+            "announcement gives one, otherwise nobody. plague: yes only if it says a plague, epidemic or other sickness that "
+            f"spreads is here or on its way. plague_in_days: the days until it starts, up to {MAX_WAIT}, counted like starts_in_days. why: one short sentence.")
     fields = {"why": TEXT, "changes_weather": YES_NO, "weather": choice(WEATHER), "starts_in_days": whole(0, MAX_WAIT),
               "lasts_days": whole(1, MAX_LENGTH), "people_arriving": whole(0, LARGEST_TOWN),
-              "job": choice([*JOB_ITEMS, "any"]), "name": TEXT}
+              "job": choice([*JOB_ITEMS, "any"]), "name": TEXT,
+              "plague": YES_NO, "plague_in_days": whole(0, MAX_WAIT)}
     return task, fields
 
 
@@ -207,7 +227,7 @@ def ballot_task(town, seats: dict, names: dict) -> tuple:
 def orders_task(town, title: str, others: list) -> tuple:
     task = (f"You are the {title}. You may order up to {MOST_ORDERS} people to do a job today. They may refuse, but "
             f"everyone will hear of it. The town eats {FOOD_NEEDED_PER_DAY * len(town.people) + len(town.children)} food a day and the common "
-            f"store holds {town.store.get('food', 0)}. Only farm and forage bring food; herbs heal but nobody can eat them. person_1 to person_{MOST_ORDERS}: a name, or nobody. job_1 to "
+            f"store holds {town.store.get('food', 0)}. Cooking burns {COOKING_TIMBER * len(town.people)} timber a day and the store holds {town.store.get('timber', 0)}. Only farm and forage bring food; herbs heal but nobody can eat them. person_1 to person_{MOST_ORDERS}: a name, or nobody. job_1 to "
             f"job_{MOST_ORDERS}: their job. speech: say why, in one sentence.")
     fields = {"speech": TEXT}
     for i in range(MOST_ORDERS):
@@ -284,7 +304,7 @@ def deal_task(town, merchant, owner: str) -> tuple:
              "to the town" if owner == STORE else f"You may deal for yourself now. You have {listing(items)}")
     task = (f"The travelling merchant is here. {whose}. {PRICES} The merchant has {listing(goods)} and {merchant.coins} "
             "coins left. You sell first, then you can spend what you got. sell_item and sell_amount: what you sell, or "
-            "nothing and 0. buy_item and buy_amount: what you buy, or nothing and 0. Nobody can eat timber or coins.")
+            f"nothing and 0. buy_item and buy_amount: what you buy, or nothing and 0. Nobody can eat timber or coins, but every meal takes {COOKING_TIMBER} timber to cook.")
     return task, {"sell_item": choice(["nothing", *(i for i in BUYS if items.get(i, 0))]), "sell_amount": whole(0, MOST_PER_DEAL),
                   "buy_item": choice(["nothing", *(i for i in SELLS if goods.get(i, 0))]), "buy_amount": whole(0, MOST_PER_DEAL)}
 

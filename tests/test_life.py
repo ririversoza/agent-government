@@ -43,7 +43,7 @@ class Coins(unittest.TestCase):
 
     def test_the_store_sells_and_gives_nothing_for_free(self):
         town = replace(starting_town(), store={"food": 9})
-        town = with_items(with_items(town, "Odo", coins=5), "Wren", coins=1)
+        town = with_items(with_items(town, "Odo", timber=2, coins=5), "Wren", timber=2, coins=1)
         after, reports, _ = live_day(town, "clear", {}, lambda: 1)
         self.assertEqual([r.ate for r in reports], [2, 2, 1])
         self.assertEqual((after.person("Odo").items["coins"], after.store["food"], after.store["coins"]), (3, 6, 3))
@@ -54,7 +54,7 @@ class Coins(unittest.TestCase):
         self.assertEqual(reports[1].ate, 2)
 
     def test_someone_without_coins_is_warned_beside_a_full_store(self):
-        town = with_items(replace(starting_town(), store={"food": 40}), "Odo")
+        town = with_items(replace(starting_town(), store={"food": 40, "timber": 40}), "Odo")
         town = town.with_person(replace(town.person("Odo"), health=2))
         self.assertEqual([(d.name, d.today) for d in find_dangers(town, "clear")], [("Odo", True)])
         self.assertEqual(find_dangers(with_items(town, "Odo", coins=9), "clear"), [])
@@ -91,7 +91,7 @@ class Trade(unittest.TestCase):
         town = replace(starting_town(), day=3, food_made=9, store={"food": 0, "timber": 84}, children=(Child("Bo", 1, ("Odo",), "farmer"),))
         self.assertNotIn("Yesterday", food_count(starting_town()))
         self.assertEqual(food_count(town), "Food count: 4 people, 1 of them children, who eat 7 food a day. Yesterday's work "
-                         "brought in 9. The common store holds 0 food and 0 coins.")
+                         "brought in 9. Cooking burns 6 timber a day. The common store holds 0 food, 84 timber and 0 coins.")
 
 
 class Justice(unittest.TestCase):
@@ -161,7 +161,7 @@ class Families(unittest.TestCase):
     def test_children_eat_first_and_never_come_to_harm(self):
         town = replace(starting_town(), children=(Child("Bo", 0, ("Odo", "Wren"), "farmer"), Child("Cy", 0, ("Ghost",), "farmer")),
                        store={"food": 1})
-        town = with_items(with_items(town, "Odo", food=3), "Wren", food=2)
+        town = with_items(with_items(town, "Odo", food=3, timber=2), "Wren", food=2, timber=2)
         after, reports, _ = live_day(town, "clear", {}, lambda: 1)
         self.assertEqual(([r.ate for r in reports], after.store["food"], len(after.children)), ([2, 2, 2], 0, 2))
 
@@ -170,7 +170,7 @@ class Families(unittest.TestCase):
         town = town.with_person(replace(town.person("Odo"), start_age=80, partner="Wren"))
         town = town.with_person(replace(town.person("Wren"), partner="Odo"))
         after, [odo] = family.grow_old(town, Always())
-        self.assertEqual((odo.name, after.dead[0][3], after.person("Wren").items["timber"]), ("Odo", "old age", 10))
+        self.assertEqual((odo.name, after.dead[0][3], after.person("Wren").items["timber"]), ("Odo", "old age", 14))
         self.assertEqual(family.grow_old(starting_town(), Random(1))[1], [])
 
     def test_people_grow_a_year_older_every_ten_days(self):
@@ -334,7 +334,7 @@ class ReviewFindings(DayTests):
         self.assertIn("falls away", self.events("ruling")[0]["text"])
 
     def test_trying_to_buy_from_the_store_by_day_costs_nothing(self):
-        town = with_items(replace(starting_town(), store={"food": 20}), "Odo", coins=6)
+        town = with_items(replace(starting_town(), store={"food": 20}), "Odo", timber=2, coins=6)
         model = FakeModel(trade_with=only("Odo", STORE, "nobody"), give_item="coins", give_amount=6, get_item="food", get_amount=6,
                           work="rest")
         town = self.live(town, model)

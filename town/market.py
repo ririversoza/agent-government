@@ -1,7 +1,7 @@
 """Coins, the travelling merchant and the food count. Pure rules: nothing here talks to the model."""
 from dataclasses import dataclass, replace
 
-from town.world import FOOD_NEEDED_PER_DAY, STORE, STORE_PRICE, WAGE, Town, add_items, listing
+from town.world import COOKING_TIMBER, FOOD_NEEDED_PER_DAY, STORE, STORE_PRICE, WAGE, Town, add_items, listing
 
 MERCHANT_EVERY = 5
 SELLS = {"food": 2, "timber": 2, "herbs": 3, "tools": 4}      # what one costs, in coins
@@ -29,7 +29,8 @@ def food_count(town: Town) -> str:
     eats = FOOD_NEEDED_PER_DAY * len(town.people) + len(town.children)
     made = f" Yesterday's work brought in {town.food_made}." if town.food_made is not None else ""
     return (f"Food count: {len(town.people) + len(town.children)} people{children}, who eat {eats} food a day.{made} "
-            f"The common store holds {town.store.get('food', 0)} food and {town.store.get('coins', 0)} coins.")
+            f"Cooking burns {COOKING_TIMBER * len(town.people)} timber a day. "
+            f"The common store holds {town.store.get('food', 0)} food, {town.store.get('timber', 0)} timber and {town.store.get('coins', 0)} coins.")
 
 
 def _owned(town: Town, name: str) -> dict:

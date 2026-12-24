@@ -16,13 +16,13 @@ WANTS = ("to be respected and never go hungry again", "to own more than anyone e
          "a fair town where rules apply to everyone", "to be left alone with as few rules as possible",
          "to lead, because the last town was led badly", "friends I can rely on")
 JOB_ITEMS = {
-    "farmer": {"food": 10, "coins": 2, "tools": 1},
+    "farmer": {"food": 10, "timber": 4, "coins": 2, "tools": 1},
     "builder": {"timber": 8, "food": 4, "coins": 4, "tools": 1},
-    "doctor": {"herbs": 6, "food": 4, "coins": 3},
-    "hunter": {"food": 8, "timber": 2, "coins": 2},
+    "doctor": {"herbs": 6, "food": 4, "timber": 4, "coins": 3},
+    "hunter": {"food": 8, "timber": 4, "coins": 2},
 }
 
-GROWN_UP_ITEMS = {"food": 6}         # no coins: those only come from work
+GROWN_UP_ITEMS = {"food": 6, "timber": 4}         # no coins: those only come from work
 
 
 def _person(name, job, nature, wants, items, day=0, age=None, seed=1):
@@ -36,13 +36,13 @@ def starting_town(seed: int = 1) -> Town:
     return Town(seed=seed, people=(
         _person("Tamsin", "farmer", "blunt, proud of hard work, slow to trust",
                 "to keep control of the food I grow and get tools and timber in return",
-                {"food": 12, "coins": 2, "tools": 1}, seed=seed),
+                {"food": 12, "timber": 4, "coins": 2, "tools": 1}, seed=seed),
         _person("Odo", "builder", "ambitious, charming, likes being in charge",
                 "to eat without farming, and to have a real say because everyone needs shelter",
                 {"timber": 10, "food": 6, "coins": 6, "tools": 2}, seed=seed),
         _person("Wren", "doctor", "watchful, fair, stubborn about protecting the weak",
                 "nobody to go hungry, and no one person to hold all the power",
-                {"herbs": 8, "food": 6, "coins": 3}, seed=seed),
+                {"herbs": 8, "food": 6, "timber": 4, "coins": 3}, seed=seed),
     ))
 
 

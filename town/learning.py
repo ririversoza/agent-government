@@ -112,9 +112,13 @@ def outcomes(town, works, reports):
             lesson(
                 m,
                 day,
+                "Keep timber to cook with. I had food and could not cook it." if r.uncooked else
                 f"Keep {m['reserve']} food before trading. I went hungry in {season_of(day)}.",
                 "missed meal",
             )
+        if r.sick_harm:
+            react(m, day, "illness", fear=14, sadness=10, stress=10)
+            lesson(m, day, "Keep a herb. I was ill, and care ends an illness sooner.", "illness")
         if r.weather_harm:
             lesson(m, day, "Prepare shelter for storms and timber for frost.", "weather injury")
             shift(m["traits"], discipline=2)

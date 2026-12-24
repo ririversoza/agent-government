@@ -11,7 +11,7 @@ COLLECTIONS = {
     "contracts": ("pledge","trade","refusal"),
     "institutions": ("project","culture","alliance"),
     "factions": ("alliance","election","rally","recall"),
-    "timeline": ("birth","death","home","arrival","law","election","recall","theft","verdict","trial","pledge","project","culture","alliance","weather","warning"),
+    "timeline": ("birth","death","home","arrival","law","election","recall","theft","verdict","trial","pledge","project","culture","alliance","weather","warning","illness"),
 }
 PRIVATE = {"notes","instructions","ties","thefts","mood","connections","items","start_items","given"}
 

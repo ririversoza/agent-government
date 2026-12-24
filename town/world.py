@@ -9,6 +9,7 @@ from random import Random
 ITEMS = ("food", "timber", "herbs", "tools", "coins")
 FULL_HEALTH = 10
 FOOD_NEEDED_PER_DAY = 2
+COOKING_TIMBER = 2           # burned to cook one adult's meal; without it they cannot eat
 MAX_SHARE = 3
 MAX_FIELDS = 3
 SMALLEST_TOWN = 3
@@ -55,6 +56,9 @@ class Person:
     ties: dict = field(default_factory=dict)     # {name: (feeling from -5 to 5, why)}
     notes: tuple = ()        # whispers and other things only this person knows
     thefts: int = 0          # the truth, for the page. No agent is told
+    ill: str = ""            # fever or plague; see sickness.py
+    ill_nights: int = 0      # how many more nights it lasts
+    plague_safe_until: int = 0
 
     def age(self, day: int) -> int:
         return self.start_age + (day - self.arrived) // DAYS_PER_YEAR
@@ -120,6 +124,8 @@ class Town:
     weather: str = "clear"
     planned: tuple = ()      # ((day, weather), ...) chosen by the clerk. Townspeople must never be told.
     coming: tuple = ()       # ((day, job, name), ...) newcomers called by the clerk. Also secret.
+    plagues: tuple = ()      # days a plague will strike, called by the clerk. Also secret.
+    last_plague: int = 0     # the day one last began
     dead: tuple = ()         # ((name, job, day, cause), ...)
     topics: tuple = ()
     newcomers: int = 0
@@ -276,7 +282,7 @@ def town_from_dict(data: dict) -> Town:
     children = tuple(Child(**{**_known(Child, c), "parents": tuple(c["parents"])}) for c in data.get("children", ()))
     lineage = {name: tuple(parents) for name, parents in data.get("lineage", {}).items()}
     pairs = {key: tuple(tuple(x) if isinstance(x, list) else x for x in data.get(key, ()))
-             for key in ("planned", "coming", "dead", "topics", "gone")}
+             for key in ("planned", "coming", "dead", "topics", "gone", "plagues")}
     law = _known(Law, data["law"])
     law = Law(**{**law, "council": tuple(law.get("council", ())),
                  "posts": {post: tuple(held) for post, held in law.get("posts", {}).items()}})

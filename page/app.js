@@ -11,7 +11,7 @@ const NON_PEOPLE = new Set(["Clerk", "Notice board", "Town"]);
 
 const KINDS = { // kind: [label, look, is it a main event?]
   weather: ["Weather", "news", true], arrival: ["Arrival", "news", true], notice: ["Your announcement", "news", true],
-  warning: ["Warning", "alarm", true], death: ["Death", "alarm", true], law: ["New law", "law", true],
+  warning: ["Warning", "alarm", true], illness: ["Illness", "alarm", true], death: ["Death", "alarm", true], law: ["New law", "law", true],
   result: ["Result", "news", true], count: ["Vote count", "news", true], clerk: ["Opens the meeting", "news", false],
   proposal: ["Proposes a law", "", false], speech: ["Speaks", "", false], trade: ["Trade", "news", false],
   refusal: ["Trade refused", "news", false], work: ["The day's work", "news", true],
@@ -321,6 +321,8 @@ function healthClass(health) {
 function riskNote(person, weather) {
   const flags = [];
   if (person.health <= WEAK) flags.push("Weak");
+  if (person.ill) flags.push(person.ill === "plague" ? "Plague" : "Fever");
+  if ((person.items.timber ?? 0) < 2) flags.push("No fuel to cook");
   if ((person.items.food ?? 0) < 2) flags.push("Low food");
   if (!person.shelter && (weather === "storm" || weather === "frost")) flags.push("Exposed");
   return flags.join(" · ");

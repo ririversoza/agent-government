@@ -2,6 +2,13 @@
 
 from town.weather import season_of
 from town.work import makes
+from town.world import COOKING_TIMBER, FOOD_NEEDED_PER_DAY
+
+FUEL_DAYS = 5        # the common store should hold cooking timber for this many days
+
+
+def _store_is_low(town) -> bool:
+    return town.store.get("timber", 0) < FUEL_DAYS * COOKING_TIMBER * len(town.people)
 
 
 def advice(town, person, jobs):
@@ -11,6 +18,7 @@ def advice(town, person, jobs):
     food = person.items.get("food", 0)
     timber = person.items.get("timber", 0)
     hungry = food < reserve
+    has_food = food >= FOOD_NEEDED_PER_DAY or min(town.store.get("food", 0), person.items.get("coins", 0)) >= FOOD_NEEDED_PER_DAY
     options = []
     for label, (work, _) in jobs.items():
         key = label + " in " + town.weather
@@ -25,16 +33,20 @@ def advice(town, person, jobs):
             if hungry and output:
                 score += 20 + e["fear"] / 8
             reason = "food reserve"
-        if work.kind == "cut timber" and timber < 2:
-            score += 35 if town.weather == "frost" else 6
-            reason = "fuel"
+        if work.kind == "cut timber" and (timber < COOKING_TIMBER * 2 or _store_is_low(town)):
+            score += (35 if town.weather == "frost" else 12) if timber < COOKING_TIMBER * 2 else 0
+            if timber < COOKING_TIMBER:
+                score += makes(person, work.kind, town, town.weather) * 6 + 30 if has_food else 0
+            if _store_is_low(town) and has_food:
+                score += makes(person, work.kind, town, town.weather) * 6
+            reason = "fuel to cook with"
         if work.kind == "shelter" and work.target == person.name:
             score += 40 if town.weather == "storm" else 6
             reason = "protection"
         if work.kind == "heal":
             patient = town.person(work.target)
             b = m["bonds"].get(work.target, {})
-            score += (10 - patient.health) * (
+            score += (10 - patient.health + (6 if patient.ill else 0)) * (
                 4
                 if work.target == person.name
                 else (traits["empathy"] + b.get("affection", 0) - b.get("resentment", 0)) / 35

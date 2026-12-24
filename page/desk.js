@@ -32,7 +32,7 @@ const link=(s,fn)=>btn(s,fn,"link");
 const cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1).replaceAll("_"," "):"—";
 const age=(person,d=data.day)=>(person.start_age??25)+Math.floor((d-person.arrived)/10);
 const person=n=>data.town.people.find(v=>v.name===n);
-const risk=q=>[q.health<=3&&"Critical health",q.health<8&&q.health>3&&"Injured",q.items?.food<2&&"Low food",data.town.weather==="frost"&&q.items?.timber===0&&"No fuel",data.town.weather==="storm"&&!q.shelter&&"Exposed"].filter(Boolean);
+const risk=q=>[q.health<=3&&"Critical health",q.health<8&&q.health>3&&"Injured",q.ill&&(q.ill==="plague"?"Plague":"Fever"),q.items?.food<2&&"Low food",q.items?.timber<2&&"No fuel to cook",data.town.weather==="storm"&&!q.shelter&&"Exposed"].filter(Boolean);
 const num=n=>n??"—";
 const delta=n=>n?txt((n>0?"+":"")+n,n<0?"down":"up"):null;
 function select(label,options,value,fn,id){
@@ -211,7 +211,7 @@ function comparisonDay(d){
  const mode=pref("compare","1");return mode==="custom"?Math.min(d,pref("customDay",0)):Math.max(0,d-(Number(mode)||1));
 }
 
-const important=new Set("warning death birth arrival law verdict trial theft election recall home project pledge alliance ruling".split(" "));
+const important=new Set("warning illness death birth arrival law verdict trial theft election recall home project pledge alliance ruling".split(" "));
 const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",thought:"Thought",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",deal:"Merchant",home:"Household"};
 function phaseRows(events){
  let phase=0;
@@ -247,7 +247,7 @@ function eventRow(e,archive=false,repeat=false){
  const node=div("entry"+(repeat?" repeat":"")+(e.private?" private":""));node.dataset.id=e.id;
  const mark=ib("saved","Bookmark event",()=>{mark.classList.toggle("marked",toggle("saved",e.id));if(state.section==="saved")render(generation)});mark.classList.toggle("marked",saved);
  const open=btn(eventText(e),()=>inspect(e),"bodytext");
- const badge=txt((labels[e.kind]||cap(e.kind))+(e.private?" · Private":""),["warning","death","theft","trial"].includes(e.kind)?"alert-tag":"sub");
+ const badge=txt((labels[e.kind]||cap(e.kind))+(e.private?" · Private":""),["warning","illness","death","theft","trial"].includes(e.kind)?"alert-tag":"sub");
  node.append(resident?portrait(resident,data.day):div("stamp",icon(e.kind==="law"?"laws":e.kind==="theft"?"justice":"town")),
  div("entry-copy",div("byline",resident?link(e.speaker,()=>quick(resident)):el("strong","",e.speaker),badge,txt("","push"),archive?dayLink(e.day):txt(e.at.slice(11,19),"time")),open),mark);
  if(e.kind==="work"&&Array.isArray(e.data)){

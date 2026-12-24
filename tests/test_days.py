@@ -4,8 +4,9 @@ from dataclasses import replace
 from town.danger import find_dangers
 from town.people import starting_town, welcome_newcomers
 from town.weather import DAYS_PER_SEASON, WEATHER, day_luck, plan_weather, season_of, weather_for
+from town.sickness import dawn
 from town.work import REST, Work, live_day, makes, possible_work, trade
-from town.world import STORE, Law
+from town.world import COOKING_TIMBER, STORE, Law
 
 LUCKY = staticmethod(lambda: 1.0)
 
@@ -19,6 +20,10 @@ def town_with(**changes):
 def sensible(person, town, weather):
     """A simple cooperative player used to check that the town can survive."""
     jobs = possible_work(person, town, weather)
+    wood = town.store["timber"] + sum(p.items["timber"] for p in town.people)
+    a_night = COOKING_TIMBER * len(town.people)
+    if (person.items["timber"] < COOKING_TIMBER and town.store["timber"] < a_night) or (person.job == "builder" and wood < 3 * a_night):
+        return Work("cut timber")
     weak = min(town.people, key=lambda p: p.health)
     food = sum(p.items["food"] for p in town.people) + town.store["food"]
     if weak.health <= 5 and Work("heal", weak.name).label(person.name) in jobs:
@@ -38,7 +43,7 @@ def play(days, choose, law, seed=1):
     for day in range(1, days + 1):
         town, _ = welcome_newcomers(town, day)
         weather = weather_for(town, day)
-        town = replace(town, day=day, weather=weather)
+        town, _ = dawn(replace(town, day=day, weather=weather), day)
         warned = {d.name for d in find_dangers(town, weather)}
         town, reports, _ = live_day(town, weather, {p.name: choose(p, town, weather) for p in town.people},
                                     day_luck(seed, day).random)
@@ -52,10 +57,10 @@ def play(days, choose, law, seed=1):
 class Balance(unittest.TestCase):
     SHARING = Law("Wren", "Share", food_share=3, timber_share=2)
 
-    def test_a_cooperative_town_mostly_survives_for_years(self):
+    def test_a_cooperative_town_goes_on_for_years_and_every_death_was_warned(self):
         for seed in range(5):
             _, deaths, unwarned = play(1000, sensible, self.SHARING, seed)
-            self.assertLess(deaths, 15, seed)
+            self.assertLess(deaths, 60, seed)      # cooking takes a third of a tiny town's work, so it is a hard life
             self.assertEqual(unwarned, 0)
 
     def test_a_lazy_town_keeps_dying_but_the_story_goes_on_and_every_death_was_warned(self):
@@ -79,8 +84,12 @@ class Dying(unittest.TestCase):
         after, _, _ = live_day(town_with(shelter=True), "storm", {}, LUCKY)
         self.assertEqual([p.health for p in after.people], [7, 10, 7])
         after, _, _ = live_day(starting_town(), "frost", {}, LUCKY)
-        self.assertEqual([p.health for p in after.people], [8, 10, 8])
-        self.assertEqual(after.person("Odo").items["timber"], 9)
+        self.assertEqual([p.health for p in after.people], [10, 10, 10])       # the cooking fire keeps them warm
+        self.assertEqual(after.person("Odo").items["timber"], 8)
+        after, _, _ = live_day(town_with(items={"food": 0, "timber": 1}), "frost", {}, LUCKY)
+        self.assertEqual((after.person("Odo").health, after.person("Odo").items["timber"]), (8, 0))      # hungry, not cold
+        after, _, _ = live_day(town_with(items={"food": 5, "timber": 0}), "frost", {}, LUCKY)
+        self.assertEqual(after.person("Odo").health, 6)
 
     def test_healing_can_save_a_life(self):
         works = {"Wren": Work("heal", "Odo")}
@@ -135,12 +144,12 @@ class Weather(unittest.TestCase):
 
 class Sharing(unittest.TestCase):
     def test_shares_leave_todays_meal(self):
-        town = replace(town_with(items={"food": 3, "timber": 1}), law=Law("x", "x", food_share=3, timber_share=3))
+        town = replace(town_with(items={"food": 3, "timber": 3}), law=Law("x", "x", food_share=3, timber_share=3))
         _, _, given = live_day(town, "clear", {}, LUCKY)
-        self.assertEqual(given["Odo"], {"food": 1, "timber": 0})
+        self.assertEqual(given["Odo"], {"food": 1, "timber": 1})
 
     def test_a_givers_only_store_turns_others_away(self):
-        hungry = replace(town_with(items={"food": 0, "coins": 9}), store={"food": 9}, law=Law("x", "x", store_for="givers"))
+        hungry = replace(town_with(items={"food": 0, "timber": 2, "coins": 9}), store={"food": 9}, law=Law("x", "x", store_for="givers"))
         self.assertEqual(live_day(hungry, "clear", {}, LUCKY)[0].person("Odo").health, 8)
         giver = hungry.with_person(replace(hungry.person("Odo"), given=1))
         self.assertEqual(live_day(giver, "clear", {}, LUCKY)[0].person("Odo").health, 10)
@@ -149,7 +158,7 @@ class Sharing(unittest.TestCase):
 class Trading(unittest.TestCase):
     def test_swap_gift_and_refusals(self):
         town = trade(starting_town(), "Odo", "Tamsin", {"timber": 3}, {"food": 4})
-        self.assertEqual((town.person("Odo").items["food"], town.person("Tamsin").items["timber"]), (10, 3))
+        self.assertEqual((town.person("Odo").items["food"], town.person("Tamsin").items["timber"]), (10, 7))
         self.assertEqual(trade(town, "Odo", STORE, {"food": 1}, {}).store["food"], 1)
         for give, get, to in (({"food": 99}, {}, "Wren"), ({"food": 1}, {"herbs": 99}, "Wren"), ({"food": -1}, {}, "Wren"),
                               ({"food": 1}, {}, "Ghost"), ({"food": 1}, {}, "Odo"), ({"food": 1}, {"food": 1}, STORE)):
@@ -163,4 +172,6 @@ class Trading(unittest.TestCase):
     def test_burning_your_last_timber_on_a_frost_day_is_pointed_out(self):
         town = town_with(items={"food": 5, "timber": 1})
         self.assertIn("DANGER", possible_work(town.person("Odo"), town, "frost")["make tools"][1])
-        self.assertNotIn("DANGER", possible_work(town.person("Odo"), town, "clear")["make tools"][1])
+        self.assertIn("cooking tonight takes 2", possible_work(town.person("Odo"), town, "clear")["make tools"][1])
+        town = town_with(items={"food": 5, "timber": 3})
+        self.assertNotIn("DANGER", possible_work(town.person("Odo"), town, "frost")["make tools"][1])

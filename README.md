@@ -86,7 +86,7 @@ You can post public announcements on the page or from a terminal.
 
 ## A day
 
-1. **Morning.** New announcements, new people, the weather, and a warning for anyone who could die soon.
+1. **Morning.** New announcements, new people, the weather, anyone who has fallen ill, and a warning for anyone who could die soon.
    Every 5th day the travelling merchant is in town.
    On days 30, 60, 90 and so on, everyone votes on who holds each post.
 2. **Meeting.** The clerk opens with a plain food count. People may propose laws, debate, whisper to one person,
@@ -94,7 +94,7 @@ You can post public announcements on the page or from a terminal.
    the laws the way the current law says.
 3. **Work.** People deal with the merchant if they are here. The work chief, if there is one, may give orders. Each
    person picks one job, may offer a trade, and may steal.
-4. **Night.** Work is paid, the law collects shares, everyone eats their own food or buys from the common store, and the weather hurts whoever is not protected.
+4. **Night.** Work is paid, the law collects shares, everyone cooks and eats their own food or buys from the common store, and illness and the weather hurt whoever is not protected.
 5. **Diary.** The secretary, if there is one, rewrites the town record. Each person writes a diary line and may change
    one line of their own `AGENTS.md`, note how they feel about someone, and pick who to spend the evening with.
 
@@ -103,6 +103,18 @@ You can post public announcements on the page or from a terminal.
 - A flood stops all crops, but people can still forage. Floods only come if you announce one. Announced weather can last
   up to 10 days and start up to 3 days ahead.
 - Announced newcomers can arrive until the town has 14 adults.
+
+## Cooking and sickness
+
+- Each adult's meal burns 2 timber as well as 2 food. Whoever lacks timber buys it from the common store at night, if the
+  store has it and they have the coins. Food with no fire is not eaten. A cooking fire also keeps that person warm in a
+  frost. Children's food costs no extra timber.
+- A fever lasts 3 nights and takes 1 health a night. It does not spread. It is more likely for the weak, and in foul
+  weather without a shelter.
+- A plague lasts 4 nights and takes 2 health a night. It spreads each morning, most of all within a home. Whoever gets
+  over it is safe for 40 days. One begins by chance about once in 60 days, or when you announce one.
+- Anyone ill gets half as much work done. For one herb a doctor cures an illness and anyone else shortens it by 2 nights.
+- People only fall ill in the morning, before the warnings, so nobody dies of it without a warning first.
 
 ## Inner life and learning
 
@@ -194,6 +206,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 |---|---|
 | `town/world.py` | People, items, laws and counting votes |
 | `town/work.py` | Jobs, trades, and what happens each night |
+| `town/sickness.py` | Fevers and plagues |
 | `town/weather.py`, `town/danger.py` | Seasons and weather, and who needs a warning |
 | `town/people.py`, `town/agents_file.py` | Who lives here, newcomers, and each person's `AGENTS.md` |
 | `town/prompts.py` | Everything the agents are told |

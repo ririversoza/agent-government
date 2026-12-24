@@ -220,7 +220,7 @@ class Society(unittest.TestCase):
         t, _, _ = live_day(t, "clear", {"Odo": Work("build school"), "Wren": Work("restore soil")}, lambda: 1)
         self.assertEqual(t.society["projects"]["school"], 60)
         self.assertEqual(t.society["resources"]["soil"], 20)
-        self.assertEqual(t.person("Odo").items["timber"], 8)
+        self.assertEqual(t.person("Odo").items["timber"], 6)       # 2 for the school, 2 to cook
         self.assertEqual(self.s["resources"]["soil"], 0)
 
     def test_maximum_town_prompts(self):
@@ -418,9 +418,9 @@ class Society(unittest.TestCase):
             luck.return_value.randrange.return_value = 0
             t, _, _ = live_day(self.day.town, "clear", {"Odo": Work("research irrigation")}, lambda: 1)
         self.assertIn("irrigation", t.society["discoveries"])
-        self.assertEqual(t.person("Odo").items["timber"], 8)
-        t, _, _ = live_day(t, "clear", {"Odo": Work("build irrigation")}, lambda: 1)
         self.assertEqual(t.person("Odo").items["timber"], 6)
+        t, _, _ = live_day(t, "clear", {"Odo": Work("build irrigation")}, lambda: 1)
+        self.assertEqual(t.person("Odo").items["timber"], 2)
         self.assertGreater(makes(p, "farm", t, "clear"), base)
 
     def test_unrelated_people_cannot_read_others_predictions(self):

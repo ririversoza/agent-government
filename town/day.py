@@ -10,6 +10,7 @@ from town.government import CHANGE, KEEP, holder, may_rally, title_of, with_offi
 from town.market import food_count
 from town.people import call_newcomers, welcome_newcomers
 from town.stories import has_no_proof, proof_fits, talks_past
+from town import sickness
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import REST, live_day, possible_work, trade
 from town.world import (COUNCIL_SIZE, NO_LAW, STORE, count_approvals, deciders, leading_plans, make_law, runoff_winner,
@@ -21,10 +22,10 @@ TOPICS_REMEMBERED = 5
 LONGEST_SPEECH = 700
 DEATH_WORDS = re.compile(
     r"\b(kill(s|ed|ing)?|die[sd]?|dead|deaths?|deadly|perish(es|ed)?"
-    r"|(starvation|hunger|famine|winter|cold|frost|storm|flood)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)"
-    r"|claimed by (the )?(starvation|hunger|famine|winter|cold|frost|storm|flood))\b", re.IGNORECASE)
+    r"|(starvation|hunger|famine|winter|cold|frost|storm|flood|plague|fever|sickness)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)"
+    r"|claimed by (the )?(starvation|hunger|famine|winter|cold|frost|storm|flood|plague|fever|sickness))\b", re.IGNORECASE)
 MOST_HEARD, MOST_PROMPT = 12_000, 24_000     # characters of today's talk, and of everything, so it always fits the model
-NEVER_CUT = ("notice", "weather", "arrival", "warning", "law", "food_count", "merchant", "verdict")     # on a long day these are kept and old talk is dropped
+NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "merchant", "verdict")     # on a long day these are kept and old talk is dropped
 
 
 def words(text: str) -> str:
@@ -152,6 +153,10 @@ class Day:
             self.town, room = call_newcomers(self.town, reply["people_arriving"], job, name, first)
             did.append(f"Brings in {room} new {'person' if room == 1 else 'people'} on day {first}" if room
                        else "Would bring in new people, but the town is full")
+        if reply["plague"] == "yes":
+            start = first + reply["plague_in_days"]
+            self.town = sickness.call_plague(self.town, start)
+            did.append(f"Lets a plague start on day {start}")
         self._private("secret", CLERK, f"{'. '.join(did) or 'Changes nothing'}. Why: {words(reply['why'])}")
 
     # --- morning ----------------------------------------------------------------------------------------
@@ -170,8 +175,18 @@ class Day:
         for person in new:
             self._public("arrival", TOWN, f"{person.name}, a {person.job}, arrives to live in the town.")
             self.changes.append(f"{person.name} the {person.job} arrived")
+        self._fall_ill()
         dealings.merchant_arrives(self)
         self._warn()
+
+    def _fall_ill(self):
+        self.town, struck = sickness.dawn(self.town, self.day)
+        for name in struck:
+            called = sickness.ILLNESSES[self.town.person(name).ill].called
+            self._public("illness", TOWN, f"{name} has woken up ill with {called}.", {"name": name, "illness": self.town.person(name).ill})
+            self.changes.append(f"{name} fell ill with {called}")
+        if struck:
+            self._show()
 
     def _warn(self):
         """Tell everyone who could die soon. Called again after anything that may cut someone off from food.
