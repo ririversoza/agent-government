@@ -11,7 +11,7 @@ from town.market import food_count
 from town.pledges import work_owed_by
 from town.people import call_newcomers, welcome_newcomers
 from town.stories import has_no_proof, proof_fits, talks_past
-from town import day_off, hire, night_market, sickness, supper
+from town import day_off, fires, hire, night_market, projects, sickness, supper, taxes
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import PRODUCT, REST, do_work, live_night, possible_work, trade
 from town.world import STORE, count_approvals, is_day_off, is_market_night, leading_plans, make_law, runoff_winner
@@ -25,7 +25,7 @@ DEATH_WORDS = re.compile(
     r"|(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)?"
     r"|claimed by ((the|a|an) )?(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness))\b", re.IGNORECASE)
 MOST_HEARD, MOST_PROMPT = 12_000, 24_000     # characters of today's talk, and of everything, so it always fits the model
-NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall")     # on a long day these are kept and old talk is dropped
+NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall", "built")     # on a long day these are kept and old talk is dropped
 
 
 def words(text: str) -> str:
@@ -294,7 +294,7 @@ class Day:
         ballots = {}
         voters = self.town.names()
         for name in voters:
-            reply = self._turn(self._as(name), f"Vote in secret, yes or no, on each plan:\n{listed}\nSay yes only to a plan "
+            reply = self._turn(self._as(name), f"Vote in secret, yes or no, on each plan:\n{listed}\n{p.own_plan(name, plans)}Say yes only to a plan "
                                "you prefer to the law you have now. Give a one-sentence reason first.", fields,
                                otherwise=nothing)
             ballots[name] = [reply[f"plan_{i + 1}"] == "yes" for i in range(len(plans))]
@@ -310,7 +310,7 @@ class Day:
                  for i, law in enumerate(plans)]
         if sum(map(len, lines)) > 14000:
             # Keep all terms, dropping repeated explanations of offices.
-            lines = [f"Plan {i+1} by {law.author}, {law.title}. Food {law.food_share}, timber {law.timber_share}, "
+            lines = [f"Plan {i+1} by {law.author}, {law.title}. Food {law.food_share}, timber {law.timber_share}, never from tonight's supper, tax {law.tax}, "
                      f"store {law.store_for}. {law.rule} Posts {law.posts}" for i,law in enumerate(plans)]
         return "\n".join(lines)
 
@@ -452,15 +452,20 @@ class Day:
 
     def _night(self, works):
         self.listening, luck = False, day_luck(self.town.seed, self.day).random
+        standing, coins = set(self.town.society["projects"]), taxes.purse(self.town)
         self.town, *done = do_work(self.town, works, self.town.weather, luck)
         self.stage = supper.AFTER_WORK
         produced, completed = done[2:]
+        taxes.collected(self, coins)
+        for project in [name for name in self.town.society["projects"] if name not in standing]:
+            projects.announce(self, project)
         hire.settle(self, works, completed)
         self._show()
         if is_market_night(self.day):
             night_market.hold(self, done[1])
             self._show()
         first = offices.serve_store(self)
+        taxes.relief(self, first)
         supper.open_market(self, {name: {PRODUCT[works[name].kind]: n} for name, n in produced.items() if n}, first)
         before = self.town
         self.town, reports, given = live_night(self.town, self.town.weather, done, luck, first)
@@ -492,12 +497,14 @@ class Day:
 
     def _remember(self, name):
         """The diary, one edit to their AGENTS.md and a feeling. Returns who they want to spend the evening with."""
-        task, fields = p.night_task(self.night_facts, [n for n in self.town.names() if n != name])
+        task, fields = p.night_task(self.night_facts, self.town, self.town.person(name), self.day)
         reply = self._turn(self._as(name), task, fields)
         if not reply:
             return "nobody"
         dealings.change_feeling(self, name, reply)
         learning.reflect(self.town, self.town.person(name), reply)
+        fires.change(self, name, reply.get("fire", "stay"))
+        projects.spend_evening(self, name, reply)
         page = f"Day {self.day}: {words(reply['diary'])[:250]}"
         self._private("diary", name, words(reply["diary"]))
         person = self.town.person(name)
@@ -533,6 +540,8 @@ class Day:
         phase("Meeting", self.day)
         off = is_day_off(self.day)
         day_off.spend(self) if off else self._meet()
+        self._show()
+        fires.gather(self)
         self._show()
         phase("Work", self.day)
         dealings.open_market(self, self.town.names())

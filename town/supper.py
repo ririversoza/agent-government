@@ -1,4 +1,5 @@
 """Tonight's supper: what each person still lacks, who is told about it, and the market between work and supper."""
+from town import fires
 from town.sickness import looks
 from town.work import PRODUCT, feeders, makes, would_go_hungry
 from town.world import COOKING_TIMBER, FOOD_NEEDED_PER_DAY, listing
@@ -13,9 +14,9 @@ def food_needed(town, name: str) -> int:
 
 
 def shortage(town, name: str) -> dict:
-    """What someone's own goods lack for one night, their children's food included."""
+    """What someone still lacks for one night: food for them and their children, and timber for the fire they cook on."""
     items = town.person(name).items
-    missing = {"food": food_needed(town, name) - items.get("food", 0), "timber": COOKING_TIMBER - items.get("timber", 0)}
+    missing = {"food": food_needed(town, name) - items.get("food", 0), "timber": COOKING_TIMBER - fires.fuel(town, name)}
     return {item: n for item, n in missing.items() if n > 0}
 
 
@@ -24,8 +25,8 @@ def told_to(town, person, stage: str = BEFORE) -> str:
     night = "tomorrow" if stage == OVER else "tonight"
     missing = shortage(town, person.name)
     if not missing:
-        return f"You have enough of your own for supper {night}. "
-    lacking = f"For supper {night} YOU ARE STILL SHORT OF {listing(missing)}. Without both food and fuel you do not eat. "
+        return f"You have {'food, and your fire has enough timber,' if len(fires.around(town, person.name)) > 1 else 'enough of your own'} for supper {night}. "
+    lacking = f"For supper {night} YOU ARE STILL SHORT OF {listing(missing)}{' for the fire you share' if 'timber' in missing and len(fires.around(town, person.name)) > 1 else ''}. Without both food and fuel you do not eat. "
     if stage == AFTER_WORK:
         return lacking + "Work is over, so what the common store cannot sell you must come from a neighbour. "
     # food is sold one piece at a time, but timber only if there is enough for a fire
@@ -46,7 +47,9 @@ def patients(town) -> dict:
 
 def needs(town) -> str:
     """Everyone's urgent needs, said out loud. Empty if there are none."""
-    short = [f"{p.name} needs {listing(shortage(town, p.name))}" for p in town.people if shortage(town, p.name)]
+    alone = [name for name in town.names() if len(fires.around(town, name)) == 1]
+    lacks = {name: {k: n for k, n in shortage(town, name).items() if k == "food" or name in alone} for name in town.names()}
+    short = [f"{name} needs {listing(missing)}" for name, missing in lacks.items() if missing] + fires.needs_timber(town)
     sick = [f"{name} is {how}" for name, how in patients(town).items()]
     return " ".join(filter(None, [f"Still short for supper tonight: {'; '.join(short)}." if short else "",
                                   f"In need of care: {'; '.join(sick)}." if sick else ""]))
@@ -62,8 +65,9 @@ def is_fair_refusal(town, name: str, ordered: str, chosen: str) -> bool:
 
 
 def _someone_has_spare(town, name: str, missing: dict) -> bool:
-    return any(p.items.get(item, 0) > (food_needed(town, p.name) if item == "food" else COOKING_TIMBER)
-               for p in town.people if p.name != name for item in missing)
+    def spare(p, item):
+        return p.items.get(item, 0) > food_needed(town, p.name) if item == "food" else p.items.get(item, 0) and fires.fuel(town, p.name) > COOKING_TIMBER
+    return any(spare(p, item) for p in town.people if p.name != name for item in missing)
 
 
 def open_market(day, brought: dict, first: tuple = ()):
@@ -75,7 +79,8 @@ def open_market(day, brought: dict, first: tuple = ()):
             missing = shortage(day.town, name)
             if name in gave_up or name not in would_go_hungry(day.town, first) or not _someone_has_spare(day.town, name, missing):
                 continue
-            others = [n for n in day.town.names() if n != name and n not in turned_down.get(name, ())]
+            mates = fires.around(day.town, name) if "food" not in missing else (name,)       # their timber is already counted
+            others = [n for n in day.town.names() if n not in mates and n not in turned_down.get(name, ())]
             if not others:
                 continue
             task, fields = p.supper_task(day.town.person(name), missing, others, brought, turned_down.get(name, ()))

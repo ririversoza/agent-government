@@ -1,56 +1,37 @@
-"""Harvest costs and collective investment. Project durability is in days."""
+"""Harvest costs, and a day's work for the land or for the whole town. How long buildings stand is in days."""
+from dataclasses import replace
 
+from town import projects
 from town.mind import shift
-from town.weather import day_luck
 
 STOCK = {"farm": "soil", "forage": "wildlife", "cut timber": "forest", "gather herbs": "water"}
 WEAR, REGROWTH = 8, 4        # wear if the whole town works one stock: about half the town can work it for ever
 MEAL = 2                     # tired land never takes a worker's own food for the day
-PROJECTS = {
-    "irrigation": "farm",
-    "granary": "farm",
-    "school": "teaching",
-    "workshop": "make tools",
-    "bank": "management",
-    "preservation": "gather herbs",
-    "reinforcement": "shelter",
-}
+MAINTAIN = 40
 
 
 def available(town, person):
     if not town.society:
         return []
-    jobs = [("restore " + key, "replenishes the resource by 20") for key in town.society["resources"]]
+    jobs = [("restore " + key, "replenishes the resource by 20") for key in town.society["resources"]] + projects.jobs(town)
     if person.items.get("timber", 0) >= 2:
-        for project, skill in PROJECTS.items():
-            if project in town.society["projects"]:
-                jobs.append(("maintain " + project, "2 timber, extends life by 40 days"))
-            elif project in town.society["discoveries"]:
-                jobs.append(("build " + project, "2 timber, lasts 60 days"))
-            else:
-                jobs.append(("research " + project, f"2 timber, experiment improves with {skill} skill"))
+        jobs += [("maintain " + name, f"2 timber, the {projects.called(name)} stands {MAINTAIN} days longer") for name in town.society["projects"]]
     return jobs
 
 
 def execute(town, person, kind):
-    from copy import deepcopy
-    from dataclasses import replace
-
-    s = deepcopy({k: v for k, v in town.society.items() if k in ("projects", "discoveries", "resources")})
+    """Returns (town, note, change in the worker's goods)."""
     verb, key = kind.split()
+    if verb == "build":
+        town, _, help, finished = projects.add(town, person.name, key, 0, projects.DAY_OF_HELP)
+        return town, f"gave {help} help to the {projects.called(key)}" + (" and finished it" if finished else ""), {}
+    s = town.society
     if verb == "restore":
-        shift(s["resources"], **{key: 20})
-        note = "restored " + key
-    elif verb == "research":
-        skill = town.society["minds"][person.name]["skills"][PROJECTS[key]]
-        success = day_luck(town.seed, town.day, kind + person.name).randrange(100) < 40 + skill // 2
-        if success:
-            s["discoveries"][key] = dict(day=town.day, by=person.name)
-        note = ("discovered " if success else "failed to discover ") + key
-    else:
-        s["projects"][key] = min(120, s["projects"].get(key, 20) + 40)
-        note = verb + " " + key
-    return replace(town, society={**town.society, **s}), note, {} if verb == "restore" else {"timber": -2}
+        resources = dict(s["resources"])
+        shift(resources, **{key: 20})
+        return replace(town, society={**s, "resources": resources}), "restored " + key, {}
+    standing = {**s["projects"], key: min(projects.LONGEST, s["projects"][key] + MAINTAIN)}
+    return replace(town, society={**s, "projects": standing}), "maintained the " + projects.called(key), {"timber": -2}
 
 
 def adjust(town, person, kind, base):
@@ -60,16 +41,16 @@ def adjust(town, person, kind, base):
     m = s["minds"].get(person.name)
     if not m:
         return base
-    projects = s["projects"]
+    built = s["projects"]
     bonus = m["skills"][kind] // 45
     if kind in STOCK:
         stock = s["resources"][STOCK[kind]]
         bonus -= (stock < 45) + (stock < 20)
     if kind == "farm":
-        bonus += int(person.name in s["land"]) + int("irrigation" in projects)
-        bonus -= int(s["resources"]["water"] < 25 and "irrigation" not in projects)
+        bonus += int(person.name in s["land"]) + int("irrigation" in built)
+        bonus -= int(s["resources"]["water"] < 25 and "irrigation" not in built)
     if kind == "make tools":
-        bonus += int("workshop" in projects)
+        bonus += int("workshop" in built)
     if kind in STOCK and any(v == "cooperate" and person.name in k.split("|") for k, v in s["alliances"].items()):
         bonus += 1
     made = max(0, base + bonus - int(m["needs"].get("energy", 100) < 15))

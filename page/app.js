@@ -25,7 +25,7 @@ const KINDS = { // kind: [label, look, is it a main event?]
   theft: ["Theft", "alarm", true], truth: ["The truth", "private", true], accusation: ["Accusation", "alarm", true],
   trial: ["Trial", "alarm", true], verdict: ["Verdict", "law", true], whisper: ["Whisper", "private", true],
   feeling: ["Change of heart", "private", false], evening: ["Evening", "private", false], home: ["New home", "law", true],
-  birth: ["Birth", "law", true], pledge: ["Agreement", "news", true], project: ["Public works", "news", true],
+  birth: ["Birth", "law", true], pledge: ["Agreement", "news", true], project: ["Public works", "news", true], built: ["Building finished", "news", true], fire: ["Cooking fire", "news", false], tax: ["Town tax", "news", false],
   alliance: ["Civic life", "news", true], culture: ["Tradition", "news", true],
   agents_file: ["Edits their AGENTS.md", "private", true], trouble: ["Small problem", "private", false],
 };
@@ -613,7 +613,8 @@ function showLaw(law, people, town) {
     const today = town.day % ELECTION_EVERY === 0 && "voted_on" in town && town.voted_on !== town.day;
     add("Next election", today ? "Today, for every post" : `Day ${(Math.floor(town.day / ELECTION_EVERY) + 1) * ELECTION_EVERY}, for every post`);
   }
-  add("Daily share", `Up to ${law.food_share} food and ${law.timber_share} timber each`);
+  add("Daily share", `Up to ${law.food_share} food and ${law.timber_share} timber each, after tonight's supper`);
+  add("Tax", `${law.tax ?? 0} of the 2 coins from a day's work`);
   add("Common store", law.store_for === "anyone" ? "Anyone may buy from it" : "Only people who have given to it may buy from it");
   if (law.rule) add("Promise, kept only by honour", law.rule);
   if (town.chronicle) add(`Official town record · ${town.chronicle_by}, day ${town.chronicle_day}`, town.chronicle);
@@ -700,7 +701,7 @@ function renderLawHistory(payload) {
     const storePolicy = law.store_for === "givers" ? "givers only" : "anyone may buy";
     const termsBits = [
       lawMethodText(law),
-      `share up to ${law.food_share} food / ${law.timber_share} timber`,
+      `share up to ${law.food_share} food / ${law.timber_share} timber, tax ${law.tax ?? 0}`,
       `store: ${storePolicy}`,
     ];
     if (offices) termsBits.push(offices);

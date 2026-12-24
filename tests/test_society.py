@@ -215,12 +215,10 @@ class Society(unittest.TestCase):
         baseline = makes(p, "farm", t, "clear")
         self.s["resources"]["soil"] = 0
         self.assertEqual(makes(p, "farm", t, "clear"), baseline - 2)
-        self.assertNotIn("build school", possible_work(t.person("Odo"), t, "clear"))
-        self.s["discoveries"]["school"] = {"day": 1, "by": "Odo"}
         t, _, _ = live_day(t, "clear", {"Odo": Work("build school"), "Wren": Work("restore soil")}, lambda: 1)
-        self.assertEqual(t.society["projects"]["school"], 60)
+        self.assertEqual(t.society["sites"]["school"]["help"], 4)
         self.assertEqual(t.society["resources"]["soil"], 20)
-        self.assertEqual(t.person("Odo").items["timber"], 6)       # 2 for the school, 2 to cook
+        self.assertEqual(t.person("Odo").items["timber"], 8)       # a day of help costs no timber, cooking takes 2
         self.assertEqual(self.s["resources"]["soil"], 0)
 
     def test_maximum_town_prompts(self):
@@ -412,15 +410,7 @@ class Society(unittest.TestCase):
         self.m["skills"]["heal"] = 45
         self.act("Tamsin", "change job", skill="heal")
         self.assertEqual(self.day.town.person("Tamsin").job, "doctor")
-        from unittest.mock import patch
-
-        with patch("town.environment.day_luck") as luck:
-            luck.return_value.randrange.return_value = 0
-            t, _, _ = live_day(self.day.town, "clear", {"Odo": Work("research irrigation")}, lambda: 1)
-        self.assertIn("irrigation", t.society["discoveries"])
-        self.assertEqual(t.person("Odo").items["timber"], 6)
-        t, _, _ = live_day(t, "clear", {"Odo": Work("build irrigation")}, lambda: 1)
-        self.assertEqual(t.person("Odo").items["timber"], 2)
+        t = replace(self.day.town, society={**self.day.town.society, "projects": {"irrigation": 60}})
         self.assertGreater(makes(p, "farm", t, "clear"), base)
 
     def test_unrelated_people_cannot_read_others_predictions(self):

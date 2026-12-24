@@ -11,6 +11,8 @@ FULL_HEALTH = 10
 FOOD_NEEDED_PER_DAY = 2
 COOKING_TIMBER = 2           # burned to cook one adult's meal; without it they cannot eat
 MAX_SHARE = 3
+MAX_TAX = 2             # coins from one day's wage
+UNTAXED = 4             # everyone keeps this many coins first: the price of a supper and its fuel
 MAX_FIELDS = 3
 SMALLEST_TOWN = 3
 MOST_PEOPLE = 20             # a limit of the model, not of the town: more would not fit in one prompt
@@ -77,6 +79,7 @@ class Law:
     leader: str | None = None        # elected, and kept when the law changes. Never part of a plan
     food_share: int = 0
     timber_share: int = 0
+    tax: int = 1                    # coins of each day's wage. Even a town without laws has this one
     store_for: str = "anyone"
     rule: str = ""
     day: int = 0
@@ -84,7 +87,7 @@ class Law:
 
     def terms(self) -> tuple:
         """What the law does, ignoring its name and author."""
-        return (self.food_share, self.timber_share, self.store_for, self.rule,
+        return (self.food_share, self.timber_share, self.tax, self.store_for, self.rule,
                 {post: held[0] for post, held in self.posts.items()})
 
     def describe(self, alive: list) -> str:
@@ -93,8 +96,9 @@ class Law:
                 for post, what in POSTS.items() if post in self.posts for name, title in [self.posts[post]]]
         offices = f" {'. '.join(held)}." if held else ""
         extra = f' Promise: "{self.rule}"' if self.rule else ""
-        return (f"{MAJORITY} Each person gives up to {self.food_share} food and "
-                f"{self.timber_share} timber a day to the common store. {STORE_RULES[self.store_for].capitalize()}.{offices}{extra}")
+        share = (f"Each person gives up to {self.food_share} food and {self.timber_share} timber a day to the common store, but only from what they have left after setting aside tonight's supper and its timber."
+                 if self.food_share or self.timber_share else "Nobody has to give food or timber.")
+        return (f"{MAJORITY} {share} The tax is {self.tax} of the {WAGE} coins from a day's work, but nobody pays it who has {UNTAXED} coins or fewer. {STORE_RULES[self.store_for].capitalize()}.{offices}{extra}")
 
 
 NO_LAW = Law("nobody", "No law yet")
@@ -200,7 +204,10 @@ def make_law(author: str, reply: dict, day: int) -> Law:
     for key in ("food_share", "timber_share"):
         if type(reply.get(key)) is not int or not 0 <= reply[key] <= MAX_SHARE:
             raise ValueError(f"{key} must be a whole number from 0 to {MAX_SHARE}")
-    return Law(author, title[:60], food_share=reply["food_share"], timber_share=reply["timber_share"], store_for=store_for,
+    tax = reply.get("tax", 1)
+    if type(tax) is not int or not 0 <= tax <= MAX_TAX:
+        raise ValueError(f"tax must be a whole number from 0 to {MAX_TAX}")
+    return Law(author, title[:60], tax=tax, food_share=reply["food_share"], timber_share=reply["timber_share"], store_for=store_for,
                rule="" if rule.lower() in ("none", "no", "") else rule[:200], day=day)
 
 

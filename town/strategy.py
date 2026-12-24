@@ -1,5 +1,6 @@
 """Contextual work advice. The model can take the recommendation or choose another job."""
 
+from town import fires, supper
 from town.pledges import work_owed_by
 from town.weather import season_of
 from town.work import makes
@@ -9,7 +10,8 @@ FUEL_DAYS = 5        # the common store should hold cooking timber for this many
 
 
 def _store_is_low(town) -> bool:
-    return town.store.get("timber", 0) < FUEL_DAYS * COOKING_TIMBER * len(town.people)
+    """Only a town that asks people for timber is trying to keep some in its store."""
+    return town.law.timber_share > 0 and town.store.get("timber", 0) < FUEL_DAYS * COOKING_TIMBER * len(fires.every_fire(town))
 
 
 def advice(town, person, jobs):
@@ -17,7 +19,7 @@ def advice(town, person, jobs):
     e, traits = m["emotions"], m["traits"]
     reserve = m["reserve"] + 2 * (season_of(town.day) in ("autumn", "winter")) + FOOD_NEEDED_PER_DAY * is_day_off(town.day + 1)
     food = person.items.get("food", 0)
-    timber = person.items.get("timber", 0)
+    timber = fires.fuel(town, person.name)
     hungry = food < reserve
     has_food = food >= FOOD_NEEDED_PER_DAY or min(town.store.get("food", 0), person.items.get("coins", 0)) >= FOOD_NEEDED_PER_DAY
     options = []
@@ -63,6 +65,9 @@ def advice(town, person, jobs):
         if work.kind.startswith("restore "):
             score += (45 - town.society["resources"][work.kind.split()[1]]) / 3
             reason = "depletion"
+        if work.kind.startswith("build ") and not hungry and timber >= COOKING_TIMBER * 2 and not supper.shortage(town, person.name):
+            score += 14 + 8 * (work.kind.split()[1] in town.society.get("sites", {}))
+            reason = "you have enough for now, and a town building helps everyone"
         if not observed and not hungry:
             score += traits["curiosity"] / 30
         options.append((score, label, reason, round(confidence * 100), observed))

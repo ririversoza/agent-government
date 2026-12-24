@@ -5,7 +5,7 @@ Each function takes the running `Day` and uses its `_turn`, `_public` and `_priv
 from collections import Counter
 from dataclasses import replace
 
-from town import prompts as p
+from town import prompts as p, taxes
 from town.government import (after_recall, first_round, hold_election, holder, in_power, leader_needed, posts_to_fill,
                              rally_strength, second_round, title_of)
 from town.weather import day_luck
@@ -147,6 +147,7 @@ def give_orders(day) -> dict:
     reply = day._turn(day._as(chief), task, fields)
     if not reply:
         return {}
+    taxes.decide(day, chief, reply["spend_tax"])
     orders = {}
     for i in range(p.MOST_ORDERS):
         name = reply[f"person_{i + 1}"]

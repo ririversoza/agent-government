@@ -146,12 +146,25 @@ when someone is ill or close to death. Elections and the merchant still come on 
 - Each adult's meal burns 2 timber as well as 2 food. Whoever lacks timber buys it from the common store at night, if the
   store has it and they have the coins. Food with no fire is not eaten. A cooking fire also keeps that person warm in a
   frost. Children's food costs no extra timber.
+- Up to four adults can share one cooking fire, which burns 2 timber a night in all. Each morning whoever cooks alone may
+  ask one person, who may refuse. The timber comes first from whoever has put in least. Anyone can leave in the evening,
+  and the person whose fire it is can send others away. **Households** shows who shares and what each has put in.
 - A fever lasts 3 nights and takes 1 health a night. It does not spread. It is more likely for the weak, and in foul
   weather without a shelter.
 - A plague lasts 4 nights and takes 2 health a night. It spreads each morning, most of all within a home. Whoever gets
   over it is safe for 40 days. One begins by chance about once in 60 days, or when you announce one.
 - Anyone ill gets half as much work done. For one herb a doctor cures an illness and anyone else shortens it by 2 nights.
 - People only fall ill in the morning, before the warnings, so nobody dies of it without a warning first.
+
+## Town buildings and the tax
+
+- A building needs 8 timber and 8 help, from anyone together. After supper anyone may add timber or an evening's help (1, or
+  2 on a day off). A whole day's work gives 4 help. It then stands for 60 days and can be repaired. Everyone is told what
+  each building does, and nobody has to build. **Institutions** shows the progress and who helped.
+- 1 of the 2 coins from each day's work goes to the town. Nobody who has 4 coins or fewer pays it, and it never takes goods or
+  savings. A town starts with this tax, and a law can set it to 0, 1 or 2.
+- The leader decides what it pays for: people who help with town buildings, supper for those who are short, or nothing yet.
+- A law can also collect food or timber, but only what someone has left after setting aside that night's supper.
 
 ## Inner life and learning
 
@@ -174,7 +187,7 @@ See [How residents learn](SOCIETY.md) for actions, rules, limits and reproducibl
 
 ## Coins and the merchant
 
-- Any day of work except rest earns 2 coins. New coins come only from work, the merchant and the few that newcomers bring.
+- Any day of work except rest earns 2 coins before tax. New coins come only from work, the merchant and the few that newcomers bring.
 - The common store sells food and timber for 1 coin each. Nothing in it is free. The coins stay in the store.
 - The merchant comes every 5 days. Anyone with coins or goods can deal. If there is a storekeeper, they can also deal
   for the common store, for example by selling spare timber to buy food.
@@ -254,6 +267,9 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
 | `town/night_market.py` | Stalls, haggling and talk every 3rd evening |
 | `town/day_off.py` | What people do on a day off |
+| `town/fires.py` | Shared cooking fires: who cooks with whom, and whose timber is burned |
+| `town/projects.py` | Town buildings: what each is for, and what people add to them |
+| `town/taxes.py` | The tax on a day's wage, and what the leader has it pay for |
 | `town/supper.py` | What each person lacks for supper, and asking neighbours before it |
 | `town/hire.py`, `town/pledges.py` | Contracts for work, and what people have promised in words |
 | `town/family.py`, `town/ties.py` | Homes, children and old age; friends and grudges |

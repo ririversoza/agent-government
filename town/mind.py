@@ -386,6 +386,8 @@ def observe(town, day, kind, speaker, text, data):
         "pledge",
         "culture",
         "project",
+        "built",
+        "fire",
         "alliance",
         "trial",
         "deal",
@@ -436,6 +438,8 @@ def observe(town, day, kind, speaker, text, data):
             shift(standing(m, speaker), generosity=7, popularity=3)
             if p.name not in text:
                 react(m, day, speaker, envy=m["traits"]["materialism"] // 17)
+        if kind == "project" and " adds " in text:
+            shift(standing(m, speaker), generosity=5, popularity=2)
         if kind == "refusal" and text.startswith(p.name + " offered"):
             react(m, day, speaker, frustration=13, shame=6)
         if kind == "home" and p.name not in text.split(".")[0]:

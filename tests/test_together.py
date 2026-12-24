@@ -1,0 +1,186 @@
+"""Things people do together: shared cooking fires, town buildings and the tax."""
+import unittest
+from dataclasses import replace
+
+from tests.fake_model import FakeModel
+from tests.test_day import DayTests, only
+from tests.test_needs import owning
+from town import fires, projects, prompts, supper, taxes
+from town.danger import find_dangers
+from town.day import Day
+from town.people import starting_town
+from town.record import Record
+from town.work import Work, do_work, live_day, possible_work, would_go_hungry
+from town.world import NO_LAW, Law, make_law
+
+FED = {"food": 9, "timber": 9, "coins": 9}
+COLD = {"food": 9}
+
+
+def with_society(town, **society):
+    return replace(town, society={**town.society, **society})
+
+
+def sharing(town, *members):
+    for guest in members[1:]:
+        town = fires.join(town, guest, members[0])
+    return town
+
+
+class SharedFires(unittest.TestCase):
+    def setUp(self):
+        self.town = sharing(owning(replace(starting_town(), store={}), Odo={"food": 9, "timber": 2}, Wren=COLD, Tamsin=COLD), "Odo", "Wren", "Tamsin")
+
+    def test_one_fire_feeds_everyone_around_it(self):
+        after, reports, _ = live_day(self.town, "clear", {}, lambda: 1)
+        self.assertEqual([r.ate for r in reports], [2, 2, 2])
+        self.assertEqual(after.person("Odo").items["timber"], 0)
+        self.assertEqual(would_go_hungry(sharing(replace(self.town, society={}), "Odo", "Wren")), ["Tamsin"])
+
+    def test_whoever_has_put_in_least_pays_first(self):
+        town = owning(self.town, Odo=FED, Wren=FED, Tamsin=FED)
+        for _ in range(3):
+            town, _, _ = live_day(town, "clear", {}, lambda: 1)
+        self.assertEqual([town.person(n).items["timber"] for n in ("Odo", "Wren", "Tamsin")], [7, 7, 7])
+        self.assertIn("Odo 2, you 2, Tamsin 2", fires.told_to(town, "Wren"))
+
+    def test_the_timber_is_counted_together(self):
+        self.assertEqual(supper.shortage(self.town, "Wren"), {})
+        short = owning(self.town, Odo={"food": 9, "timber": 1})
+        self.assertEqual(supper.shortage(short, "Wren"), {"timber": 1})
+        self.assertEqual(supper.needs(short), "Still short for supper tonight: the fire of Odo and Wren and Tamsin needs 1 timber.")
+
+    def test_fuel_for_a_shared_fire_is_bought_once(self):
+        town = replace(owning(self.town, Odo=COLD, Wren={"food": 9, "coins": 5}), store={"timber": 5})
+        after, reports, _ = live_day(town, "clear", {}, lambda: 1)
+        self.assertEqual((after.store["timber"], after.person("Wren").items["coins"], [r.ate for r in reports]), (3, 3, [2, 2, 2]))
+
+    def test_a_lit_fire_warms_even_those_with_nothing_to_eat(self):
+        town = owning(self.town, Tamsin={})
+        _, reports, _ = live_day(town, "frost", {}, lambda: 1)
+        self.assertEqual({r.name: (r.ate, r.weather_harm) for r in reports}["Tamsin"], (0, 0))
+
+    def test_the_dead_leave_the_fire(self):
+        gone = replace(self.town, people=tuple(p for p in self.town.people if p.name != "Odo"))
+        self.assertEqual(fires.around(gone, "Wren"), ("Wren", "Tamsin"))
+        self.assertEqual(fires.every_fire(replace(gone, people=gone.people[:1])), [(gone.people[0].name,)])
+
+    def test_danger_counts_the_fire_as_it_really_is(self):
+        town = sharing(Day(replace(self.town, society={}), Record(":memory:"), FakeModel()).town, "Odo", "Wren")
+        weak = town.with_person(replace(town.person("Wren"), health=1))
+        self.assertEqual([d.today for d in find_dangers(weak, "clear") if d.name == "Wren"], [False])       # tomorrow the wood is gone
+        spent = find_dangers(weak, "clear", {"Odo": Work("make tools")})
+        self.assertEqual([(d.today, d.needs_timber) for d in spent if d.name == "Wren"], [(True, True)])
+
+    def test_using_up_the_fires_timber_is_warned_about(self):
+        town = sharing(Day(replace(self.town, society={}), Record(":memory:"), FakeModel()).town, "Odo", "Wren")
+        jobs = possible_work(town.person("Odo"), town, "clear")
+        self.assertIn("leaves everyone at your fire 1 timber", jobs["make tools"][1])
+
+
+class AskingToShare(DayTests):
+    def test_someone_asks_and_is_let_in(self):
+        after = self.live(model=FakeModel(cook_with=only("Wren", "Odo", "nobody"), accept="yes"))
+        self.assertEqual(fires.around(after, "Wren"), ("Odo", "Wren"))
+        self.assertIn("Wren now cooks on one fire with Odo", self.events("fire")[0]["text"])
+
+    def test_the_host_may_say_no(self):
+        after = self.live(model=FakeModel(cook_with=only("Wren", "Odo", "nobody"), accept="no"))
+        self.assertEqual(fires.around(after, "Wren"), ("Wren",))
+        self.assertIn("Odo refused", self.events("fire")[0]["text"])
+
+    def test_a_fire_has_room_for_four(self):
+        model = FakeModel(cook_with=lambda role, prompt: "nobody", accept="yes")
+        town = starting_town(people=6)
+        names = town.names()
+        full = sharing(town, *names[:4])
+        self.live(full, model)
+        asked = [role for role, prompt in model.seen if "cook_with:" in prompt]
+        self.assertEqual(len(asked), 2)
+
+    def test_only_the_host_can_send_others_away(self):
+        town = sharing(starting_town(), "Odo", "Wren", "Tamsin")
+        self.assertEqual(fires.choices(town, "Wren"), ["stay", "cook alone"])
+        after = self.live(town, FakeModel(fire=only("Odo", "send Wren away", "stay")))
+        self.assertEqual(fires.around(after, "Odo"), ("Odo", "Tamsin"))
+        self.assertIn("sends Wren away", self.events("fire")[-1]["text"])
+
+
+class TownBuildings(DayTests):
+    def test_eight_timber_and_eight_help_from_anyone_make_a_building(self):
+        town = owning(starting_town(), Odo=FED, Wren=FED, Tamsin=FED)
+        town, timber, help, done = projects.add(town, "Odo", "bank", 5, 4)
+        self.assertEqual((timber, help, done, projects.progress(town, "bank")), (5, 4, False, "5 of 8 timber and 4 of 8 help"))
+        town, timber, help, done = projects.add(town, "Wren", "bank", 9, 9)
+        self.assertEqual((timber, help, done), (3, 4, True))
+        self.assertEqual((town.society["projects"], town.society["sites"]), ({"bank": 60}, {}))
+        self.assertEqual(town.person("Wren").items["timber"], 6)
+
+    def test_an_evening_of_help_and_what_the_tax_pays(self):
+        town = replace(owning(starting_town(), Odo=FED, Wren=FED, Tamsin=FED), store={"coins": 9})
+        after = self.live(town, FakeModel(work="rest", project=only("Wren", "bank", "none"), project_timber=2, project_help="yes"))
+        self.assertIn("Wren adds 2 timber and an evening's help to the bank. It has 2 of 8 timber and 1 of 8 help. The tax pays them 3 coins.", self.events("project")[0]["text"])
+        self.assertEqual((after.person("Wren").items["coins"], after.store["coins"]), (12, 6))
+
+    def test_nobody_can_give_timber_they_do_not_have(self):
+        town = owning(starting_town(), Odo=FED, Wren={"food": 9}, Tamsin=FED)
+        self.live(town, FakeModel(work="rest", project=only("Wren", "bank", "none"), project_timber=5))
+        self.assertEqual(self.events("project"), [])
+
+    def test_the_last_help_finishes_it_and_everyone_hears(self):
+        town = with_society(owning(starting_town(), Odo=FED, Wren=FED, Tamsin=FED), projects={}, sites={"bank": {"timber": 8, "help": 6, "by": {"Odo": [8, 6]}, "since": 1}})
+        after = self.live(town, FakeModel(work=only("Tamsin", "build bank", "rest")))
+        self.assertIn("The bank is finished", self.events("built")[0]["text"])
+        self.assertIn("bank", after.society["projects"])
+
+    def test_a_worn_building_can_be_repaired(self):
+        town = with_society(owning(starting_town(), Odo=FED), projects={"bank": 10, "school": 50}, sites={})
+        self.assertIn("bank", projects.open_to_help(town))
+        self.assertNotIn("school", projects.open_to_help(town))
+        town, timber, _, _ = projects.add(town, "Odo", "bank", 3, 1)
+        self.assertEqual((timber, town.society["projects"]["bank"]), (3, 40))
+
+    def test_everyone_is_told_what_buildings_are_for(self):
+        told = prompts.situation(starting_town(), 1)
+        for why in projects.WHY.values():
+            self.assertIn(why, told)
+
+
+class Tax(DayTests):
+    def worked(self, coins, law=NO_LAW):
+        town = replace(owning(starting_town(), Odo={"coins": coins}), law=law, store={})
+        after, *_ = do_work(town, {"Odo": Work("farm")}, "clear", lambda: 1)
+        return after.person("Odo").items["coins"], after.store.get("coins", 0)
+
+    def test_it_takes_a_coin_from_the_wage_but_not_from_the_poor(self):
+        self.assertEqual([self.worked(c) for c in (0, 2, 3, 9)], [(2, 0), (4, 0), (4, 1), (10, 1)])
+        self.assertEqual(self.worked(9, Law("x", "x", tax=0)), (11, 0))
+        self.assertEqual(self.worked(3, Law("x", "x", tax=2)), (4, 1))
+
+    def test_a_law_can_change_it(self):
+        plan = {"title": "Low tax", "food_share": 0, "timber_share": 0, "store_for": "anyone", "rule": "", "tax": 0}
+        self.assertEqual(make_law("Odo", plan, 1).tax, 0)
+        with self.assertRaises(ValueError):
+            make_law("Odo", {**plan, "tax": 3}, 1)
+
+    def test_the_leader_decides_what_it_pays_for(self):
+        town = replace(owning(starting_town(), Odo=FED, Wren=FED, Tamsin=FED), voted_on=1, day=1, law=replace(NO_LAW, leader="Odo"))
+        after = self.live(town, FakeModel(spend_tax=taxes.SUPPER))
+        self.assertEqual(taxes.spending(after), taxes.SUPPER)
+        self.assertIn("Odo decides that the tax now pays for supper", self.events("tax", 2)[0]["text"])
+
+    def test_it_can_help_the_hungry_buy_supper(self):
+        town = with_society(replace(owning(starting_town(), Odo=FED, Wren=COLD, Tamsin=FED), store={"coins": 5}), spending=taxes.SUPPER)
+        self.live(town, FakeModel(work="rest", leader="Odo", spend_tax=taxes.SUPPER))
+        self.assertTrue(any("Wren gets 2 coins" in e["text"] for e in self.events("tax")))
+
+    def test_voters_know_that_supper_is_safe_and_which_plan_is_theirs(self):
+        model = FakeModel(propose=only("Wren", "yes"), timber_share=2)
+        self.live(model=model)
+        ballots = [(role, prompt) for role, prompt in model.seen if "Vote in secret, yes or no" in prompt]
+        self.assertTrue(all("after setting aside tonight's supper" in prompt for _, prompt in ballots))
+        self.assertEqual([role.startswith("You are Wren") for role, prompt in ballots if "You proposed plan 1 yourself" in prompt], [True])
+
+
+if __name__ == "__main__":
+    unittest.main()

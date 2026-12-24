@@ -212,8 +212,8 @@ function comparisonDay(d){
  const mode=pref("compare","1");return mode==="custom"?Math.min(d,pref("customDay",0)):Math.max(0,d-(Number(mode)||1));
 }
 
-const important=new Set("warning illness death birth arrival law verdict trial theft election recall home project pledge alliance ruling".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",stall:"Stall",deal:"Merchant",home:"Household"};
+const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built pledge alliance ruling".split(" "));
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax"};
 function phaseRows(events){
  let phase=0,market=false;
  return events.map(e=>{
@@ -282,7 +282,7 @@ function eventRow(e,archive=false,repeat=false){
   node.children[1].append(workTable(e));
  }
  if(e.thinking)node.children[1].append(div("thinking",el("strong","","Thinking"),...e.thinking.split("\n\n").map(t=>p(t))));
- if(e.kind==="proposal"&&e.data)node.children[1].append(txt("Daily share · "+e.data.food_share+" food, "+e.data.timber_share+" timber"));
+ if(e.kind==="proposal"&&e.data)node.children[1].append(txt("Daily share · "+e.data.food_share+" food, "+e.data.timber_share+" timber · Tax "+(e.data.tax??0)+" of each wage"));
  return node;
 }
 function phaseJump(i){
@@ -474,7 +474,9 @@ async function homes(){
   const kids=data.town.children.filter(c=>c.parents.some(n=>family.some(r=>r.name===n)));
   rows.push(div("inset",family.map(q=>div("person-name-line",portrait(q,data.day),link(q.name,()=>profile(q.name)),txt(cap(q.job)))),p(family.some(q=>q.shelter)?"Sheltered":"No shelter"),...kids.map(c=>p(c.name+" · child"))));
  }
- return div("",div("paper cards",rows),pastTownsfolk(past));
+ const shared=(data.community.fires||[]).map(f=>f.members.filter(n=>person(n))).filter(m=>m.length>1),given=n=>(data.community.fires||[]).find(f=>f.members.includes(n))?.given?.[n]||0;
+ const cooks=shared.map(m=>div("inset",...m.map(n=>div("person-name-line",portrait(person(n),data.day),link(n,()=>profile(n)),txt(given(n)+" timber put in"))),p("One fire, 2 timber a night in all")));
+ return div("",div("paper cards",rows),panel("Shared cooking fires",cooks.length?div("cards",cooks):empty("Everyone cooks alone. Up to four people may share one fire, which burns 2 timber a night in all.")),pastTownsfolk(past));
 }
 function relationships(){
  const t=data.town,names=namesOptions(),box=div("graph"),compare=div("inset"),positions=new Map();
@@ -512,10 +514,16 @@ function relationships(){
  draw();pair();
  return div("",panel("Connections",div("tools inset",layer,select("Display",["Graph","Matrix"],mode,v=>{mode=v;draw()}),select("Focus",[["","Everyone"],...names],"",v=>{focus=v;draw()}),select("Strength",[["0","All strengths"],["2","2+"],["4","4+"]],0,v=>{threshold=+v;draw()}),btn("−",()=>{zoom=Math.max(.6,zoom/1.25);draw()}),btn("+",()=>{zoom=Math.min(4,zoom*1.25);draw()}),btn("Reset",()=>{x=340;y=215;zoom=1;positions.clear();draw()})),box),panel("Compare residents",div("tools inset",a,b),compare));
 }
+function building(b){
+ const helped=Object.entries(b.by).map(([n,[wood,help]])=>n+" ("+[wood&&wood+" timber",help&&help+" help"].filter(Boolean).join(", ")+")").join(", ");
+ const now=b.days_left!=null?"Standing, "+b.days_left+" days left":b.timber!=null?"Being built: "+b.timber+" of "+b.timber_needed+" timber, "+b.help+" of "+b.help_needed+" help":"Not started";
+ return div("inset",el("strong","",cap(b.name)),p(now),p(cap(b.why)+"."),helped?p("Helped by "+helped):null);
+}
 function summary(k){
  const t=data.town,s=data.community;
  if(k==="laws")return panel(t.law.title,details(t.law),more("Compare with day "+comparisonDay(data.day),details(data.previous_law)));
- const fields={resources:{common_store:t.store,food_made:t.food_made,treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{projects:s.projects,discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
+ const fields={resources:{common_store:t.store,food_made:t.food_made,tax:{"Coins from each day's wage":t.law.tax??1,"Pays for":s.spending||"town buildings"},treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
+ if(k==="institutions"&&s.buildings)return div("",panel("Town buildings",div("cards",s.buildings.map(building))),panel("Day "+data.scope,details(fields[k])));
  if(fields[k])return panel("Day "+data.scope,details(fields[k]));
 }
 async function archive(k){

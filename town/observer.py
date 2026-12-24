@@ -2,6 +2,7 @@
 import json
 import re
 
+from town import projects
 from town.record import pack, read_town, unpack
 
 COLLECTIONS = {
@@ -9,9 +10,9 @@ COLLECTIONS = {
     "elections": ("election_call","election","rally","recall","vote","ruling","alliance"),
     "justice": ("theft","accusation","trial","defence","verdict","ruling","truth","vote","speech"),
     "contracts": ("pledge","trade","refusal"),
-    "institutions": ("project","culture","alliance"),
+    "institutions": ("project","built","tax","culture","alliance"),
     "factions": ("alliance","election","rally","recall"),
-    "timeline": ("birth","death","home","arrival","law","election","recall","theft","verdict","trial","pledge","project","culture","alliance","weather","warning","illness"),
+    "timeline": ("birth","death","home","arrival","law","election","recall","theft","verdict","trial","pledge","project","built","fire","culture","alliance","weather","warning","illness"),
 }
 PRIVATE = {"notes","instructions","ties","thefts","mood","connections","items","start_items","given"}
 
@@ -121,6 +122,8 @@ def read(record,params):
             saved_minds=state.get("society",{}).get("minds",{})
             community={k:v for k,v in state.get("society",{}).items() if k not in ("education","minds")}
             community["lineage"]=state.get("lineage",{})
+    if community:
+        community["buildings"]=projects.overview(community)
     if viewer!="*":
         community["treasury"]={}
         community.pop("cases",None)

@@ -33,7 +33,7 @@ separately from a recorded transfer. These observer joins never enter the agent 
   accounts. Matching text can corroborate a claim and different accounts are marked as alternatives.
   The engine does not decide whether arbitrary prose is true.
 - Work success means completing the chosen job, eating fully and avoiding weather injury. A failed experiment may
-  still count as a safely completed workday. Research success is reported separately in the work description.
+  still count as a safely completed workday.
   Production uses actual quantities. Estimates use (successes + 1) / (attempts + 2) when the agent delegates its forecast.
   Negotiation and theft have separate outcome histories by person. Obtaining goods says nothing about escaping detection.
 - The nightly turn can revise a principle, set a measurable or personal goal, abandon a goal, reflect and plan.
@@ -60,7 +60,7 @@ presented to the model. Announcements remain the user’s only intervention in t
 | Enterprise | Mutual cooperative pacts improve harvesting. A plot costs eight coins and increases farm yield. Up to five plots can be held. On death, savings follow family succession or return to the common store. An eligible heir can inherit a plot. |
 | Banking | A working bank accepts deposits. Savings can be taken out even if the bank has worn out. Insurance costs two coins and covers the next 15 days. A sick participant below six health can receive up to four coins from the available pool. No new coins are created by the bank. |
 | Environment | Farming, foraging, logging and herb gathering draw on soil, wildlife, forests and water. Wear depends on the share of the town using a stock, and about half the town can use one for ever. Drought drains water and storms damage projects. Restoration work replenishes a stock by 20. Low stocks and exhaustion reduce production, but a farmer or forager still gets the day's own food if the weather allows it. |
-| Discovery | Research costs two timber and can fail. Skill raises the odds. Construction costs another two timber after discovery. Active projects start at 60 durability. Maintenance adds 40 up to 120. Irrigation supports crops, granaries and preservation reduce spoilage, schools accelerate teaching, workshops aid tools, reinforcement protects shelters, and a bank enables financial services. |
+| Town buildings | Each needs 8 timber and 8 help from anyone together, and stands for 60 days. Late additions repair a worn one by 10 days for each timber, and a day of maintenance adds 40, up to 120. Irrigation supports crops, granaries and preservation reduce spoilage, schools accelerate teaching, workshops aid tools, reinforcement protects shelters, and a bank enables financial services. |
 
 ## Storage and verification
 

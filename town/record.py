@@ -100,9 +100,10 @@ def _diff_laws(prev: dict | None, curr: dict) -> list:
     before_how, after_how = _law_method_label(prev), _law_method_label(curr)
     if before_how != after_how:
         changes.append(f"Decision rule: {before_how} -> {after_how}")
-    for key, label in (("food_share", "Daily food share"), ("timber_share", "Daily timber share")):
-        if prev.get(key, 0) != curr.get(key, 0):
-            changes.append(f"{label}: {prev.get(key, 0)} -> {curr.get(key, 0)}")
+    for key, label in (("food_share", "Daily food share"), ("timber_share", "Daily timber share"), ("tax", "Tax on a day's wage")):
+        before, after = prev.get(key, curr.get(key, 0) if key == "tax" else 0), curr.get(key, 0)
+        if before != after:
+            changes.append(f"{label}: {before} -> {after}")
     if prev.get("store_for") != curr.get("store_for"):
         old_s = STORE_RULES.get(prev.get("store_for", "anyone"), prev.get("store_for", ""))
         new_s = STORE_RULES.get(curr.get("store_for", "anyone"), curr.get("store_for", ""))
@@ -415,7 +416,7 @@ class Record:
             values.extend([like, like])
         if kind:
             kind_groups = {
-                "civic": ("pledge","alliance","project","culture"),
+                "civic": ("pledge","alliance","project","built","fire","tax","culture"),
                 "justice": ("accusation", "trial", "verdict", "theft", "truth"),
                 "governance": ("law", "proposal", "election", "election_call", "rally", "ruling", "recall"),
                 "trade": ("trade", "refusal", "deal", "merchant"),
