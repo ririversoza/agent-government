@@ -28,6 +28,7 @@ const paths={
   saved:"M6 3h12v18l-6-5-6 5z",menu:"M3 6h18M3 12h18M3 18h18",
   edit:"M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4",pause:"M8 5v14M16 5v14",
   play:"M6 4l14 8-14 8z",next:"m9 5 7 7-7 7",prev:"m15 5-7 7 7 7",close:"M5 5l14 14M19 5 5 19",
+  market:"M3 9h18M4 9l2-5h12l2 5M5 9v12M19 9v12M5 15h14M9 9q0 3 3 3t3-3",
   contracts:"M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3",factions:"M5 22V3q4-3 9 0t7 0v11q-3 3-7 0t-9 0",
   institutions:"M2 21h20M4 21V8l8-5 8 5v13M9 21v-7h6v7M3 10h18",
   environment:"M2 20 10 5l4 7 3-5 6 13zM7 11l3 2 3-2",households:"M2 12 8 5l6 7M4 10v10h8V10M12 7l4-4 6 7m-2-2v12h-5",
@@ -74,6 +75,19 @@ function house(x,y,i,built,broken){
     ${built?'':'<path d="M-36-6L-22-26M-28-5l14-20M-33-14l13 2" stroke-width="2"/>'}
     ${broken?'<path d="M5-47l9 6-5 5 15 3" fill="none"/>':''}</g>`;
 }
+function nightMarket(stalls){
+  // Dusk over the whole town, then strings of lanterns and one lit booth for each stall.
+  let out='<rect width="960" height="570" fill="#1c2748" opacity=".5"/><g stroke="#3a2c20" stroke-width="2" fill="none"><path d="M300 330Q390 372 480 330T660 330M300 330v62M480 330v62M660 330v62"/></g>';
+  for(let i=0;i<13;i++){
+    const t=(i%6.5+.25)/6.5,x=300+(i<6.5?0:180)+t*180,y=332+Math.sin(t*Math.PI)*19*(i<6.5?1:-1)+(i<6.5?0:0);
+    out+=`<g transform="translate(${x} ${y})"><circle cy="7" r="19" fill="#ffc865" opacity=".22"/><ellipse cy="7" rx="5.5" ry="7" fill="${i%3?"#ffcf70":"#f08a4b"}" stroke="#8a4b1f"/></g>`;
+  }
+  for(let i=0;i<Math.min(stalls,8);i++){
+    out+=`<g transform="translate(${318+i%4*100} ${i<4?412:478})" stroke="#4a3524" stroke-width="1.5" stroke-linejoin="round"><ellipse cx="22" cy="18" rx="42" ry="24" fill="#ffc865" opacity=".25" stroke="none"/>
+      <path d="M0 0v34M44 0v34" /><path d="M-2 18h48v14h-48z" fill="#a9743f"/><path d="M-6 2 4-16h36l10 18z" fill="${["#bb643a","#4f7a6a","#c79a3d","#7a5a78"][i%4]}"/><path d="M8 18v-5h8v5m6 0v-7h7v7" fill="#f3dca6"/></g>`;
+  }
+  return out;
+}
 export function settlement(data,open,small=false){
   const t=data.town,s=data.community,r=t.environment||s.resources||{};
   const cold=t.weather==="frost"||data.season==="winter", dry=t.weather==="drought";
@@ -116,6 +130,7 @@ export function settlement(data,open,small=false){
     labels.push(name);
   });
   if(data.events.some(e=>e.kind==="merchant"))body+='<path d="M500 380v-38h54v38m-64-38 18-16h39l17 16z" stroke="#634430" fill="#bb643a" stroke-width="3"/>';
+  if(data.events.some(e=>e.kind==="night_market"))body+=nightMarket(data.events.filter(e=>e.kind==="stall").length);
   const root=svg("0 0 960 570",body);
   root.setAttribute("class","settlement");
   root.setAttribute("aria-hidden",String(small));

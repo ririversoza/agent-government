@@ -27,21 +27,24 @@ def _talk(day, name: str):
     if not reply:
         return
     listener = reply["talk_to"]
-    day._public("speech", name, reply["speech"] if listener == EVERYONE else f"(to {listener}) {reply['speech']}")
-    if listener in others:
-        _answer(day, listener, name, day.clean(reply["speech"]))
+    if listener == EVERYONE:
+        day._public("speech", name, reply["speech"])
+    else:
+        converse(day, name, listener, reply["speech"], TALKED)
     day.take_initiative(name, reply)
     if reply["trade_with"] != "nobody" and reply["give_amount"] > 0:
         day._offer(name, reply)
 
 
-def _answer(day, name: str, speaker: str, said: str):
+def converse(day, speaker: str, name: str, said: str, remembered_as: str):
+    """One remark to one person, and their answer. Both remember the talk."""
+    day._public("speech", speaker, f"(to {name}) {said}")
     reply = day._turn(day._as(name), f"{speaker} says to you: {said}\nAnswer them, in under 40 words. Say what you really think, or tell them something new.",
                       {"speech": p.TEXT}, day._own_words(name))
     if reply:
         day._public("speech", name, f"(to {speaker}) {reply['speech']}")
-        mind.company(day.town, name, speaker, TALKED)
-        mind.company(day.town, speaker, name, TALKED)
+        mind.company(day.town, name, speaker, remembered_as)
+        mind.company(day.town, speaker, name, remembered_as)
 
 
 def choose_works(day):

@@ -118,9 +118,16 @@ You can post public announcements on the page or from a terminal.
 3. **Work.** People deal with the merchant if they are here. The work chief, if there is one, may give orders. Each
    person picks one job, may offer a trade, and may steal. Anyone short of food or fuel may turn down an order that would
    leave them hungry, without being blamed for it.
-4. **Night.** Work is paid. Whoever still lacks food or timber for supper may ask a neighbour, for coins, goods or as a gift, and the neighbour may say no. Then the law collects shares, everyone cooks and eats their own food or buys from the common store, and illness and the weather hurt whoever is not protected.
+4. **Night.** Work is paid, and every 3rd evening there is a night market. Whoever still lacks food or timber for supper may ask a neighbour, for coins, goods or as a gift, and the neighbour may say no. Then the law collects shares, everyone cooks and eats their own food or buys from the common store, and illness and the weather hurt whoever is not protected.
 5. **Diary.** The secretary, if there is one, rewrites the town record. Each person writes a diary line and may change
    one line of their own `AGENTS.md`, note how they feel about someone, and pick who to spend the evening with.
+
+## The night market
+
+Every 3rd evening, after work and before supper, the night market opens. Anyone may put out one stall and sell spare goods, a treatment
+or a shelter at their own price. Then everyone may visit two people: to buy at the asking price, to haggle, which the seller may refuse,
+or only to talk. Goods change hands at once. A treatment or a shelter becomes a contract, paid when the work is done. The page has a
+**Night market** section with the stalls, what was sold and what was said, and the town map is lit with lanterns that evening.
 
 ## Days off
 
@@ -245,6 +252,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/prompts.py` | Everything the agents are told |
 | `town/government.py`, `town/offices.py` | Who holds which post, elections and rallies, and the turns of each office |
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
+| `town/night_market.py` | Stalls, haggling and talk every 3rd evening |
 | `town/day_off.py` | What people do on a day off |
 | `town/supper.py` | What each person lacks for supper, and asking neighbours before it |
 | `town/hire.py`, `town/pledges.py` | Contracts for work, and what people have promised in words |

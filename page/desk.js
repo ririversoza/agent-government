@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);
 const sections={
  Town:{overview:"Overview",map:"Settlement",residents:"Residents",households:"Households",relations:"Relationships"},
  Government:{laws:"Current law",elections:"Elections",factions:"Factions",justice:"Justice"},
- Economy:{resources:"Resources",environment:"Environment",contracts:"Contracts",institutions:"Institutions"},
+ Economy:{resources:"Resources",environment:"Environment",market:"Night market",contracts:"Contracts",institutions:"Institutions"},
  Archive:{timeline:"Timeline",statistics:"Statistics",search:"Search",saved:"Bookmarks"},
  Settings:{system:"System"}
 };
@@ -204,7 +204,7 @@ async function refresh(force=false){
   }
   if(fresh||force)await render(stamp);
   else if(state.section==="overview")updateOverview();
-  else if(["map","resources","environment","households","residents"].includes(state.section)&&!$("page").contains(document.activeElement))await render(stamp);
+  else if(["map","resources","environment","households","residents","market"].includes(state.section)&&!$("page").contains(document.activeElement))await render(stamp);
   else if(data.done)toast("Day completed. Reopen this view to refresh the record.");
  }catch(e){if(stamp===generation){revision="";fail(e)}}
 }
@@ -213,16 +213,19 @@ function comparisonDay(d){
 }
 
 const important=new Set("warning illness death birth arrival law verdict trial theft election recall home project pledge alliance ruling".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",deal:"Merchant",home:"Household"};
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",stall:"Stall",deal:"Merchant",home:"Household"};
 function phaseRows(events){
- let phase=0;
+ let phase=0,market=false;
  return events.map(e=>{
+  if(e.kind==="night_market")market=true;
+  const at=market;
+  if(e.kind==="night_market"&&e.data?.open===false)market=false;
   if(["clerk","food_count","needs","day_off"].includes(e.kind))phase=Math.max(phase,1);
   if(["thought","deal","order","trade","refusal","theft","defiance","excused"].includes(e.kind))phase=Math.max(phase,2);
-  if(["serving","work"].includes(e.kind))phase=Math.max(phase,3);
+  if(["serving","work","night_market"].includes(e.kind))phase=Math.max(phase,3);
   if(["diary","chronicle","feeling","agents_file","evening","birth","home"].includes(e.kind))phase=4;
   if(Object.keys(data.phases).length)phase=Math.max(0,...phases.map((k,i)=>data.phases[k]<=e.id?i:0));
-  return {...e,phase};
+  return {...e,phase,market:at};
  });
 }
 function withThinking(events){
@@ -316,12 +319,16 @@ function drawFeed(reset=false){
  const expanded=new Set([...feed.querySelectorAll("details[open]")].map(d=>d.dataset.group));
  for(let i=0;i<visible.length;i++){
   const e=visible[i];
-  if(last?.phase!==e.phase){const sep=div("divider",phases[e.phase]);sep.id="phase"+e.phase;nodes.push(sep)}
+  if(last?.phase!==e.phase||!!last?.market!==e.market){
+   const sep=div("divider",e.market?"Night market":phases[e.phase]);
+   if(last?.phase!==e.phase)sep.id="phase"+e.phase;
+   nodes.push(sep);
+  }
   if(["speech","vote","warning"].includes(e.kind)&&replayIndex===null){
    let end=i+1;
-   while(visible[end]?.kind===e.kind&&visible[end].phase===e.phase)end++;
+   while(visible[end]?.kind===e.kind&&visible[end].phase===e.phase&&visible[end].market===e.market)end++;
    if(end-i>=3){
-    const label={speech:"Meeting discussion",vote:"Ballots",warning:"Warnings"}[e.kind];
+    const label={speech:e.market?"Market talk":"Meeting discussion",vote:"Ballots",warning:"Warnings"}[e.kind];
     const group=more(label+" · "+(end-i),...visible.slice(i,end).map(v=>eventRow(v)));
     group.dataset.group=e.id;group.open=expanded.has(String(e.id));
     nodes.push(group);last=visible[end-1];i=end-1;continue;
@@ -443,6 +450,20 @@ function pastTownsfolk({people:past,total}){
  const button=btn(label(),()=>{list.hidden=!list.hidden;save("past",!list.hidden);button.textContent=label();button.setAttribute("aria-expanded",String(!list.hidden))});
  button.id="past-toggle";button.setAttribute("aria-expanded",String(!list.hidden));
  return el("section","paper",button,list);
+}
+async function nightMarket(){
+ const m=await read("market");
+ const next=(Math.floor(data.day/3)+1)*3;
+ if(!m.day)return empty("No night market yet. They are held every 3rd evening, and the first is on day 3.");
+ const public_=m.rows.filter(e=>!e.private),stalls=public_.filter(e=>e.kind==="stall");
+ const sold=public_.filter(e=>e.kind==="trade"||e.kind==="pledge"),talk=public_.filter(e=>["speech","refusal"].includes(e.kind));
+ const pick=select("Market night",m.days.map(d=>[d,"Day "+d]).reverse(),m.day,d=>go("market",{day:d}));
+ const card=e=>div("inset stall",div("person-name-line",person(e.speaker)?portrait(person(e.speaker),data.day):null,person(e.speaker)?link(e.speaker,()=>profile(e.speaker)):el("strong","",e.speaker)),
+  el("strong","stall-goods",cap(e.data.goods)),txt(e.data.price+" · "+(e.data.left===1?"one buyer":"up to "+e.data.left+" buyers")),p(e.text.slice(e.text.indexOf(". ")+2)));
+ return div("",el("section","paper market-night",div("line",h(m.open?"Open now, day "+m.day:"Day "+m.day),pick),div("figures market-figures",...[[stalls.length,stalls.length===1?"Stall":"Stalls"],[sold.length,sold.length===1?"Sale":"Sales"],["Day "+next,"Next market"]].map(([v,l])=>div("",el("strong","",v),txt(l)))),
+   stalls.length?div("cards",stalls.map(card)):empty(m.open?"Nobody has put out a stall yet.":"Nobody put out a stall.")),
+  panel("Sold",...(sold.length?sold.map(e=>eventRow(e)):[empty("Nothing was sold.")])),
+  panel("Haggling and talk",...(talk.length?talk.map(e=>eventRow(e)):[empty("Nobody stopped to talk.")])));
 }
 async function homes(){
  const past=await read("households");
@@ -567,6 +588,7 @@ async function render(stamp){
   }
  }
  else if(k==="households")page=await homes();
+ else if(k==="market")page=await nightMarket();
  else if(k==="relations")page=relationships();
  else if(k==="map")page=div("paper",settlement(data,o=>o.p?dialog(o.name,...o.home.map(q=>link(q.name,()=>profile(q.name)))):go(o.name==="Common store"?"resources":"institutions")),div("inset",txt("Illustrated settlement · Buildings represent households and projects. Select a roof for details.")));
  else if(k==="statistics")page=await statistics();

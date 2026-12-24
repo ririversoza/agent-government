@@ -7,7 +7,7 @@ from town.world import is_day_off, listing
 DAYS_TO_PAY = 3
 
 
-def _is_open(town, worker: str, customer: str, job: str) -> bool:
+def is_open(town, worker: str, customer: str, job: str) -> bool:
     """Can this still be agreed? Not if there is nothing to do, or it is already promised."""
     return is_needed(town, customer, job) and not any((c["by"], c["to"], c["item"]) == (worker, customer, job) and c["status"] in OPEN
                                                       for c in town.society["contracts"])
@@ -27,17 +27,22 @@ def _agree(day, worker: str, customer: str, job: str, due: int, pay: dict) -> bo
     return True
 
 
+def agree(day, worker: str, customer: str, job: str, days: int, pay: dict) -> bool:
+    """A contract that both sides have already said yes to."""
+    return is_open(day.town, worker, customer, job) and _agree(day, worker, customer, job, _due(day.day, days), pay)
+
+
 def promise(day, worker: str, customer: str, job: str, days: int) -> bool:
-    return _is_open(day.town, worker, customer, job) and _agree(day, worker, customer, job, _due(day.day, days), {})
+    return agree(day, worker, customer, job, days, {})
 
 
 def hire(day, customer: str, worker: str, job: str, days: int, pay: dict) -> bool:
     """The worker answers at once, so nobody is bound by a contract they did not accept."""
-    if not _is_open(day.town, worker, customer, job):
+    if not is_open(day.town, worker, customer, job):
         return False
     due = _due(day.day, days)
-    said = _refusal(day, worker, f"{customer} offers you a contract: {JOBS[job].format(customer)} by day {due}, for {listing(pay)} when it is done. "
-                                 "Everyone will hear if you do not keep it.")
+    said = ask(day, worker, f"{customer} offers you a contract: {JOBS[job].format(customer)} by day {due}, for {listing(pay)} when it is done. "
+                              "Everyone will hear if you do not keep it.")
     if said:
         day._public("refusal", worker, f"{customer} offered {listing(pay)} for a contract to {JOBS[job].format(customer)}. {worker} refused: {said}")
         return False
@@ -46,18 +51,18 @@ def hire(day, customer: str, worker: str, job: str, days: int, pay: dict) -> boo
 
 def sell(day, worker: str, customer: str, job: str, days: int, price: dict) -> bool:
     """The other way round: a doctor or anyone else offers their work for a price, and the customer answers at once."""
-    if not _is_open(day.town, worker, customer, job):
+    if not is_open(day.town, worker, customer, job):
         return False
     due = _due(day.day, days)
-    said = _refusal(day, customer, f"{worker} offers to {JOBS[job].format('you')} by day {due}, and you would pay {listing(price)} when it is done. "
-                                   "Whatever you cannot pay then, you will owe.")
+    said = ask(day, customer, f"{worker} offers to {JOBS[job].format('you')} by day {due}, and you would pay {listing(price)} when it is done. "
+                                "Whatever you cannot pay then, you will owe.")
     if said:
         day._public("refusal", customer, f"{worker} offered to {JOBS[job].format(customer)} for {listing(price)}. {customer} refused: {said}")
         return False
     return _agree(day, worker, customer, job, due, price)
 
 
-def _refusal(day, name: str, offer: str) -> str:
+def ask(day, name: str, offer: str) -> str:
     """Put an offer to someone. Returns "" if they accept, or what they say as they refuse."""
     reply = day._turn(day._as(name), f"{offer} Do you accept? Give a short answer to them.",
                       {"speech": p.TEXT, "accept": p.YES_NO}, otherwise={"speech": "", "accept": "no"})

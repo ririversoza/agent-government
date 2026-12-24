@@ -11,10 +11,10 @@ from town.market import food_count
 from town.pledges import work_owed_by
 from town.people import call_newcomers, welcome_newcomers
 from town.stories import has_no_proof, proof_fits, talks_past
-from town import day_off, hire, sickness, supper
+from town import day_off, hire, night_market, sickness, supper
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import PRODUCT, REST, do_work, live_night, possible_work, trade
-from town.world import STORE, count_approvals, is_day_off, leading_plans, make_law, runoff_winner
+from town.world import STORE, count_approvals, is_day_off, is_market_night, leading_plans, make_law, runoff_winner
 
 CLERK, BOARD, TOWN = "Clerk", "Notice board", "Town"
 DIARY_PAGES, PAGES_TO_FOLD = 10, 5
@@ -25,7 +25,7 @@ DEATH_WORDS = re.compile(
     r"|(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)?"
     r"|claimed by ((the|a|an) )?(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness))\b", re.IGNORECASE)
 MOST_HEARD, MOST_PROMPT = 12_000, 24_000     # characters of today's talk, and of everything, so it always fits the model
-NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict")     # on a long day these are kept and old talk is dropped
+NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall")     # on a long day these are kept and old talk is dropped
 
 
 def words(text: str) -> str:
@@ -457,6 +457,9 @@ class Day:
         produced, completed = done[2:]
         hire.settle(self, works, completed)
         self._show()
+        if is_market_night(self.day):
+            night_market.hold(self)
+            self._show()
         first = offices.serve_store(self)
         supper.open_market(self, {name: {PRODUCT[works[name].kind]: n} for name, n in produced.items() if n}, first)
         before = self.town
