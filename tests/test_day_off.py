@@ -47,6 +47,23 @@ class DayOff(DayTests):
         self.spend(town.with_person(replace(town.person("Odo"), health=2)), work="rest")
         self.assertEqual({e["speaker"] for e in self.events("thought", 7)}, {"Wren"})
 
+    def test_the_ill_may_treat_themselves(self):
+        town = owning(starting_town(), Odo=RICH, Wren={**RICH, "herbs": 1}, Tamsin=RICH)
+        self.spend(town.with_person(replace(town.person("Wren"), health=2)), work="rest")
+        self.assertEqual({e["speaker"] for e in self.events("thought", 7)}, {"Wren"})
+
+    def test_a_choice_that_endangers_someone_brings_a_warning(self):
+        town = owning(replace(starting_town(), store={"food": 9}), Odo={"timber": 2, "coins": 9}, Wren=RICH, Tamsin=RICH)
+        self.spend(town.with_person(replace(town.person("Odo"), health=2)), work=only("Odo", "make tools", "rest"), ask="nobody")
+        kinds = [e["kind"] for e in self.record.events_of(7)]
+        self.assertIn("warning", kinds[kinds.index("thought"):])
+
+    def test_a_talk_is_not_remembered_as_an_evening(self):
+        after = self.spend(talk_to=only("Odo", "Wren", "everyone"))
+        told = str(after.society["minds"]["Wren"]["memories"])
+        self.assertIn("Talked on our day off with Odo", told)
+        self.assertNotIn("Spent the evening", told)
+
     def test_people_know_beforehand(self):
         self.assertIn("bring in food and timber for it beforehand", prompts.situation(starting_town(), 5))
         self.assertNotIn("beforehand", prompts.situation(starting_town(), 3))

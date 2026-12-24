@@ -533,7 +533,8 @@ class Day:
         self._show()
         phase("Work", self.day)
         dealings.open_market(self, self.town.names())
-        self.works = day_off.works(self) if off else {}
+        if off:
+            day_off.choose_works(self)
         orders = {} if off else offices.give_orders(self)
         for name in () if off else self.town.names():
             self.works = {**self.works, name: self._choose_work(name, orders.get(name) if holder(self.town, "leader") else None)}

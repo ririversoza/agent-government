@@ -2,6 +2,7 @@
 from town import mind, prompts as p, supper
 from town.work import REST
 
+TALKED = "Talked on our day off with"
 ROUNDS = 2              # how often each person starts a conversation
 CLERK, TOWN, EVERYONE = "Clerk", "Town", "everyone"
 
@@ -39,15 +40,15 @@ def _answer(day, name: str, speaker: str, said: str):
                       {"speech": p.TEXT}, day._own_words(name))
     if reply:
         day._public("speech", name, f"(to {speaker}) {reply['speech']}")
-        mind.company(day.town, name, speaker)
-        mind.company(day.town, speaker, name)
+        mind.company(day.town, name, speaker, TALKED)
+        mind.company(day.town, speaker, name, TALKED)
 
 
-def works(day) -> dict:
+def choose_works(day):
     """Nobody has to work, but nobody should die of a holiday: whoever lacks supper, or could treat someone who badly needs it, may."""
-    chosen = {}
     for name in day.town.names():
-        badly_off = [n for n, how in supper.patients(day.town).items() if n != name and how != "weak"]
+        badly_off = any(how != "weak" for how in supper.patients(day.town).values())
         may_work = supper.shortage(day.town, name) or day.town.person(name).items.get("herbs", 0) and badly_off
-        chosen[name] = day._choose_work(name) if may_work else REST
-    return chosen
+        day.works = {**day.works, name: day._choose_work(name) if may_work else REST}
+        if may_work:
+            day._warn()        # a job can use up the timber someone needs tonight

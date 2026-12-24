@@ -2,37 +2,47 @@
 from town import civic, prompts as p
 from town.pledges import JOBS, OPEN, is_needed
 from town.work import trade
-from town.world import listing
+from town.world import is_day_off, listing
 
 DAYS_TO_PAY = 3
 
 
-def _agree(day, worker: str, customer: str, job: str, days: int, pay: dict) -> bool:
+def _is_open(town, worker: str, customer: str, job: str) -> bool:
+    """Can this still be agreed? Not if there is nothing to do, or it is already promised."""
+    return is_needed(town, customer, job) and not any((c["by"], c["to"], c["item"]) == (worker, customer, job) and c["status"] in OPEN
+                                                      for c in town.society["contracts"])
+
+
+def _due(today: int, days: int) -> int:
+    """The last day for the work. Nobody has to work on a day off, so it is never one of those."""
+    return today + days + is_day_off(today + days)
+
+
+def _agree(day, worker: str, customer: str, job: str, due: int, pay: dict) -> bool:
     contracts = day.town.society["contracts"]
-    if not is_needed(day.town, customer, job) or any((c["by"], c["to"], c["item"]) == (worker, customer, job) and c["status"] in OPEN for c in contracts):
-        return False
     contract = dict(id=f"{day.day}.{len(contracts) + 1}", by=worker, to=customer, item=job, left=1, amount=1, day=day.day,
-                    due=day.day + days, status="open", origin="work", pay=pay)
+                    due=due, status="open", origin="work", pay=pay)
     contracts.append(contract)
     civic.announce(day, contract, "Promised")
     return True
 
 
 def promise(day, worker: str, customer: str, job: str, days: int) -> bool:
-    return _agree(day, worker, customer, job, days, {})
+    return _is_open(day.town, worker, customer, job) and _agree(day, worker, customer, job, _due(day.day, days), {})
 
 
 def hire(day, customer: str, worker: str, job: str, days: int, pay: dict) -> bool:
     """The worker answers at once, so nobody is bound by a contract they did not accept."""
-    if not is_needed(day.town, customer, job):
+    if not _is_open(day.town, worker, customer, job):
         return False
-    asked = f"{customer} offers you a contract: {JOBS[job].format(customer)} by day {day.day + days}, for {listing(pay)} when it is done."
+    due = _due(day.day, days)
+    asked = f"{customer} offers you a contract: {JOBS[job].format(customer)} by day {due}, for {listing(pay)} when it is done."
     reply = day._turn(day._as(worker), f"{asked} Everyone will hear if you do not keep it. Do you accept? Give a short answer to them.",
                       {"speech": p.TEXT, "accept": p.YES_NO}, otherwise={"speech": "(no answer)", "accept": "no"})
     if reply["accept"] != "yes":
         day._public("refusal", worker, f"{customer} offered {listing(pay)} for a contract to {JOBS[job].format(customer)}. {worker} refused: {day.clean(reply['speech'])}")
         return False
-    return _agree(day, worker, customer, job, days, pay)
+    return _agree(day, worker, customer, job, due, pay)
 
 
 def settle(day, works: dict, completed: set):

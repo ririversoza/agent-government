@@ -284,7 +284,7 @@ def dawn(town):
         update_needs(town, p)
 
 
-def company(town, a, b):
+def company(town, a, b, what="Spent the evening with"):
     m = town.society["minds"][a]
     tie = bond(m, b)
     tie["contact"] = m["last_company"] = town.day
@@ -309,7 +309,7 @@ def company(town, a, b):
         loyalty=6,
         sadness=-8,
     )
-    remember(m, town.day, "companionship", f"Spent the evening with {b}.", b, 42)
+    remember(m, town.day, "companionship", f"{what} {b}.", b, 42)
 
 
 def change(town, name, other, delta, why):

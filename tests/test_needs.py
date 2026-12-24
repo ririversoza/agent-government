@@ -185,6 +185,18 @@ class ContractsForWork(DayTests):
         self.assertEqual(self.contracts(day)[0]["status"], "paid")
         self.assertEqual([day.town.person(n).items["coins"] for n in ("Odo", "Wren")], [9, 1])
 
+    def test_work_is_never_due_on_a_day_off(self):
+        day = self.begin()
+        day.day = 6
+        hire.promise(day, "Odo", "Wren", "shelter", 1)
+        self.assertEqual(self.contracts(day)[0]["due"], 8)
+
+    def test_nobody_is_asked_to_accept_what_they_already_promised(self):
+        day = self.begin()
+        hire.promise(day, "Odo", "Wren", "shelter", 3)
+        self.assertFalse(hire.hire(day, "Wren", "Odo", "shelter", 3, {"coins": 4}))
+        self.assertEqual(self.model.seen, [])
+
     def test_the_worker_may_say_no(self):
         day = self.begin()
         day.ask = FakeModel(accept="no")
