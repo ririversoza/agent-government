@@ -164,6 +164,8 @@ when someone is ill or close to death. Elections and the merchant still come on 
 - 1 of the 2 coins from each day's work goes to the town. Nobody who has 4 coins or fewer pays it, and it never takes goods or
   savings. A town starts with this tax, and a law can set it to 0, 1 or 2.
 - The leader decides what it pays for: people who help with town buildings, supper for those who are short, or nothing yet.
+- Anyone can appeal for food at the meeting, or in the morning of a day off. If at least 2 people ask on the same day and the town has more than 10 coins, it
+  spends 10, and every adult with less than 5 food gets 2 at once.
 - A law can also collect food or timber, but only what someone has left after setting aside that night's supper.
 
 ## Inner life and learning

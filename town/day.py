@@ -25,7 +25,7 @@ DEATH_WORDS = re.compile(
     r"|(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)?"
     r"|claimed by ((the|a|an) )?(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness))\b", re.IGNORECASE)
 MOST_HEARD, MOST_PROMPT = 12_000, 24_000     # characters of today's talk, and of everything, so it always fits the model
-NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall", "built")     # on a long day these are kept and old talk is dropped
+NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall", "built", "appeal")     # on a long day these are kept and old talk is dropped
 
 
 def words(text: str) -> str:
@@ -246,12 +246,14 @@ class Day:
         return law
 
     def _debate(self, name):
-        """One speech, with what this person does alongside it. Returns {"rally": yes?, "accuse": (who, charge, proof) or None}."""
+        """One speech, with what this person does alongside it. Returns {"rally": yes?, "appeal": yes?, "accuse": (who, charge, proof) or None}."""
         more, choices = p.private_choices(self.town, name, self.day)
         task, fields = p.debate_task(name) + more, {"speech": p.TEXT, **choices}
         asked = may_rally(self.town, self.day) and name != self.town.law.leader
         if asked:
             task, fields = task + p.rally_choice(self.town), {**fields, "rally": p.YES_NO}
+        if taxes.with_little_food(self.town):
+            task, fields = task + p.appeal_choice(self.town), {**fields, "appeal": p.YES_NO}
         replies, usable = [], [{"speech": "(says nothing)"}]
 
         def check(reply):       # a speech that cannot be used must not cost someone their rally, accusation or whisper
@@ -271,7 +273,7 @@ class Day:
         if "whisper" not in mixed_up:
             dealings.whisper(self, name, said.get("whisper_to"), said.get("whisper", ""))
         accused = "nobody" if "accusation" in mixed_up else self._accused(said)
-        return {"rally": asked and said.get("rally") == "yes", "accuse": (accused, said["charge"], said["proof"]) if accused != "nobody" else None}
+        return {"rally": asked and said.get("rally") == "yes", "appeal": said.get("appeal") == "yes", "accuse": (accused, said["charge"], said["proof"]) if accused != "nobody" else None}
 
     def _accused(self, said: dict) -> str:
         """Who a reply accuses. Nobody if they say themselves that they have no proof; how good any other proof is, the town must judge."""
@@ -337,6 +339,7 @@ class Day:
         order = [*in_power(self.town), *(name for name in order if name not in in_power(self.town))]
         plans = [law for law in map(self._propose, order) if law]
         said = {name: self._debate(name) for name in order}
+        taxes.hear_appeal(self, [name for name in order if said[name]["appeal"]])
         offices.hear_rally(self, [name for name in order if said[name]["rally"]])
         convicted = dealings.hold_trial(self, [(name, *said[name]["accuse"]) for name in order if said[name]["accuse"]])
         plans = dealings.clean_plans(plans, convicted)

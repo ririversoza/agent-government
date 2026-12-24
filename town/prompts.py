@@ -195,6 +195,10 @@ def rally_choice(town) -> str:
             "rally to the clerk, who can call a vote to remove them. Otherwise no.")
 
 
+def appeal_choice(town) -> str:
+    return f" appeal: yes to ask the town for food, otherwise no. {taxes.appeal_rules(town)}"
+
+
 def ruling_task(town, rallied: list, rulers: str) -> tuple:
     return (f"{len(rallied)} of {len(town.people)} people ({', '.join(rallied)}) rally to you against {rulers}, calling it "
             "tyranny. Judge only by the facts above. Tyranny means using power for oneself while others suffer, or silencing "

@@ -1,5 +1,5 @@
 """The day off: no meeting, no orders and no work. People talk, trade, make promises and plan."""
-from town import mind, prompts as p, supper
+from town import mind, prompts as p, supper, taxes
 from town.work import REST
 
 TALKED = "Talked on our day off with"
@@ -15,17 +15,22 @@ def spend(day):
     day.changes.append("a day off")
     names = day.town.names()
     shift = day.day // len(names) % len(names)      # not always the same person first
-    for _ in range(ROUNDS):
-        for name in names[shift:] + names[:shift]:
+    order = names[shift:] + names[:shift]
+    taxes.hear_appeal(day, [name for name in order if _talk(day, name, may_appeal=True)])
+    for _ in range(ROUNDS - 1):
+        for name in order:
             _talk(day, name)
 
 
-def _talk(day, name: str):
+def _talk(day, name: str, may_appeal: bool = False) -> bool:
+    """One person starts a conversation. Returns whether they also appeal to the town for food."""
     others = [n for n in day.town.names() if n != name]
     task, fields = p.free_time_task(day.town.person(name), others)
+    if may_appeal and taxes.with_little_food(day.town):
+        task, fields = task + p.appeal_choice(day.town), {**fields, "appeal": p.YES_NO}
     reply = day._turn(day._as(name), task, fields, day._own_words(name))
     if not reply:
-        return
+        return False
     listener = reply["talk_to"]
     if listener == EVERYONE:
         day._public("speech", name, reply["speech"])
@@ -34,6 +39,7 @@ def _talk(day, name: str):
     day.take_initiative(name, reply)
     if reply["trade_with"] != "nobody" and reply["give_amount"] > 0:
         day._offer(name, reply)
+    return reply.get("appeal") == "yes"
 
 
 def converse(day, speaker: str, name: str, said: str, remembered_as: str):

@@ -213,8 +213,8 @@ function comparisonDay(d){
  const mode=pref("compare","1");return mode==="custom"?Math.min(d,pref("customDay",0)):Math.max(0,d-(Number(mode)||1));
 }
 
-const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built pledge alliance ruling".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax"};
+const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling".split(" "));
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Food appeal"};
 function phaseRows(events){
  let phase=0,market=false;
  return events.map(e=>{

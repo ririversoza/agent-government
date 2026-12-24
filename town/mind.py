@@ -387,6 +387,7 @@ def observe(town, day, kind, speaker, text, data):
         "culture",
         "project",
         "built",
+        "appeal",
         "fire",
         "alliance",
         "trial",

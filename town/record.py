@@ -416,7 +416,7 @@ class Record:
             values.extend([like, like])
         if kind:
             kind_groups = {
-                "civic": ("pledge","alliance","project","built","fire","tax","culture"),
+                "civic": ("pledge","alliance","project","built","fire","tax","appeal","culture"),
                 "justice": ("accusation", "trial", "verdict", "theft", "truth"),
                 "governance": ("law", "proposal", "election", "election_call", "rally", "ruling", "recall"),
                 "trade": ("trade", "refusal", "deal", "merchant"),

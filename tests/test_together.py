@@ -182,5 +182,35 @@ class Tax(DayTests):
         self.assertEqual([role.startswith("You are Wren") for role, prompt in ballots if "You proposed plan 1 yourself" in prompt], [True])
 
 
+class Appeal(DayTests):
+    def appeal(self, coins, *asking, food=1):
+        town = replace(owning(starting_town(), Odo={"food": 5}, Wren={"food": 4}, Tamsin={"food": food}), store={"coins": coins})
+        day = Day(town, self.record, FakeModel())
+        taxes.hear_appeal(day, list(asking))
+        return [day.town.person(n).items["food"] for n in ("Odo", "Wren", "Tamsin")], day.town.store["coins"]
+
+    def test_two_people_and_more_than_ten_coins_feed_everyone_with_little(self):
+        self.assertEqual(self.appeal(11, "Wren", "Odo"), ([5, 6, 3], 1))
+        self.assertEqual(self.appeal(10, "Wren", "Odo"), ([5, 4, 1], 10))
+        self.assertEqual(self.appeal(30, "Wren"), ([5, 4, 1], 30))
+        self.assertEqual(self.appeal(30), ([5, 4, 1], 30))
+
+    def test_people_ask_at_the_meeting_and_everyone_hears(self):
+        town = replace(owning(starting_town(), Odo=FED, Wren=COLD, Tamsin={"timber": 9}), store={"coins": 20})
+        self.live(town, FakeModel(work="rest", appeal=only("Tamsin", "yes", "no")))
+        self.assertIn("At least 2 people must ask", self.events("appeal")[0]["text"])
+
+    def test_people_can_also_ask_on_a_day_off(self):
+        town = replace(owning(starting_town(), Odo=FED, Wren=COLD, Tamsin={"timber": 9}), store={"coins": 20}, day=6)
+        self.live(town, FakeModel(appeal=only("Odo", "no", "yes")))
+        self.assertEqual(self.events("day_off", 7)[0]["speaker"], "Clerk")
+        self.assertEqual([e["text"].endswith("It has 10 coins left.") for e in self.events("appeal", 7)], [True])
+
+    def test_nobody_is_asked_when_everyone_has_enough(self):
+        model = FakeModel(appeal="yes")
+        self.live(owning(starting_town(), Odo=FED, Wren=FED, Tamsin=FED), model)
+        self.assertFalse(any("appeal: yes" in prompt for _, prompt in model.seen))
+
+
 if __name__ == "__main__":
     unittest.main()
