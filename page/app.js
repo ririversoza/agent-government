@@ -98,7 +98,7 @@ function phaseFor(kind, current) {
   let next = Math.max(0, current);
   if (kind === "food_count" || kind === "clerk") next = Math.max(next, 1);
   else if (["deal", "order", "thought", "trade", "refusal", "theft", "defiance"].includes(kind)) next = Math.max(next, 2);
-  else if (kind === "serving" || kind === "work") next = Math.max(next, 3);
+  else if (kind === "serving" || kind === "work" || kind === "night_market") next = Math.max(next, 3);
   else if (["chronicle", "feeling", "diary", "agents_file", "evening", "home", "birth"].includes(kind)) next = Math.max(next, 4);
   return next;
 }

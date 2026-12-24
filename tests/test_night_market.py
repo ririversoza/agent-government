@@ -20,14 +20,14 @@ class NightMarket(DayTests):
 
     def visit(self, goods="food", **more):
         """Odo has a stall, and Wren visits it."""
-        return dict(sell=only("Odo", goods, "nothing"), amount=2, price=3, price_in="coins", how_many=2, visit=only("Wren", "Odo", "nobody"), **more)
+        return dict({"sell": only("Odo", goods, "nothing"), "amount": 2, "price": 3, "price_in": "coins", "how_many": 2}, visit=only("Wren", "Odo", "nobody"), **more)
 
     def items(self, town, name):
         return town.person(name).items
 
     def test_it_is_every_third_evening(self):
         self.assertEqual([d for d in range(1, 10) if is_market_night(d)], [3, 6, 9])
-        self.assertIn("Tonight is the night market", prompts.situation(starting_town(), 3))
+        self.assertIn("This evening is the night market", prompts.situation(starting_town(), 3))
         self.assertIn("next on day 6", prompts.situation(starting_town(), 4))
         self.hold(day=4)
         self.assertEqual(self.events("night_market", 4), [])
@@ -40,11 +40,33 @@ class NightMarket(DayTests):
         self.assertEqual(self.items(after, "Wren")["coins"], RICH["coins"] - 6)
         self.assertEqual(self.events("night_market", 3)[-1]["data"], {"open": False, "sales": 2})
 
-    def test_a_stall_never_sells_more_than_it_has(self):
-        town = owning(starting_town(), Odo={"food": 3, "timber": 2}, Wren=RICH, Tamsin=RICH)
-        self.hold(town, **self.visit(do="buy"))
-        self.assertEqual(self.events("stall", 3)[0]["data"]["left"], 1)
-        self.assertEqual(len([e for e in self.events("trade", 3) if "stall" in e["text"]]), 1)
+    def test_a_stall_cannot_offer_more_than_its_owner_has(self):
+        self.hold(owning(starting_town(), Odo={"food": 3, "timber": 2}, Wren=RICH, Tamsin=RICH), **self.visit(do="buy"))
+        self.assertEqual(self.events("stall", 3), [])
+
+    def test_words_at_a_stall_are_not_remembered_as_facts(self):
+        after = self.hold(**self.visit(do="buy", speech=lambda role, prompt: f"This gives me joy {len(prompt)}"))
+        self.assertNotIn("joy", self.events("trade", 3)[0]["text"])
+        self.assertFalse(any("joy" in m["text"] and m.get("source") == "public record" for m in after.society["minds"]["Tamsin"]["memories"]))
+
+    def test_nobody_buys_a_treatment_they_will_not_need(self):
+        town = owning(starting_town(), Odo={**RICH, "herbs": 1}, Wren=RICH, Tamsin=RICH)
+        after = self.hold(town.with_person(replace(town.person("Wren"), health=9)), **self.visit("a treatment", do="buy"))
+        self.assertEqual(after.society["contracts"], [])
+
+    def test_work_can_only_be_promised_by_someone_free_to_do_it(self):
+        town = owning(starting_town(), Odo={**RICH, "herbs": 3}, Wren=RICH, Tamsin=RICH)
+        town = replace(town, people=tuple(replace(q, health=5) for q in town.people))
+        after = self.hold(town, **{**self.visit("a treatment", do="buy"), "visit": lambda role, prompt: "nobody" if role.startswith("You are Odo") else "Odo"})
+        self.assertEqual(len(after.society["contracts"]), 1)
+
+    def test_nobody_is_crowded_by_people_who_only_talk(self):
+        self.hold(visit=lambda role, prompt: "nobody" if role.startswith("You are Odo") or "Odo already had" in prompt else "Odo", do="chat")
+        self.assertEqual(len([e for e in self.events("speech", 3) if e["text"].startswith("(to Odo)")]), 2)
+
+    def test_after_supper_the_next_market_is_the_one_that_counts(self):
+        self.assertIn("next on day 6", prompts.situation(starting_town(), 3, "over"))
+        self.assertNotIn("bring in today", prompts.situation(starting_town(), 21))
 
     def test_haggling_is_up_to_the_seller(self):
         self.hold(**self.visit(do="haggle", offer=1, accept="no"))
@@ -82,7 +104,7 @@ class NightMarket(DayTests):
         shown = observer.read(self.record, {"section": ["market"], "day": ["3"]})
         kinds = [e["kind"] for e in shown["rows"]]
         self.assertEqual((shown["day"], shown["days"], shown["open"], kinds[0], kinds[-1]), (3, [3], False, "night_market", "night_market"))
-        self.assertEqual(set(kinds), {"night_market", "stall", "trade"})
+        self.assertEqual(set(kinds), {"night_market", "stall", "trade", "speech"})
 
 
 if __name__ == "__main__":

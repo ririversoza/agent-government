@@ -458,7 +458,7 @@ class Day:
         hire.settle(self, works, completed)
         self._show()
         if is_market_night(self.day):
-            night_market.hold(self)
+            night_market.hold(self, done[1])
             self._show()
         first = offices.serve_store(self)
         supper.open_market(self, {name: {PRODUCT[works[name].kind]: n} for name, n in produced.items() if n}, first)

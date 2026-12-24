@@ -58,7 +58,7 @@ def _merchant(day: int) -> str:
             f"A travelling merchant comes every {MERCHANT_EVERY} days, next on day {next_visit(day)}. {PRICES}")
 
 
-def situation(town, day: int) -> str:
+def situation(town, day: int, stage: str = supper.BEFORE) -> str:
     """Public facts that anyone in the square could see."""
     law = town.law.describe(town.names()) if town.law.day else ("There is no law yet. Nobody has to share, and to make a law, "
                                                     "more than half must say yes.")
@@ -72,7 +72,7 @@ def situation(town, day: int) -> str:
     return (f"It is day {day}, {season_of(day)}. Weather today: {WEATHER[town.weather]}. "
             f"The common store holds {listing(town.store)}. "
             f"People: {', '.join(f'{p.name} the {p.job} (age {p.age(day)}, {looks(p)}, {'has a' if p.shelter else 'no'} shelter)' for p in town.people)}. "
-            f"{_homes(town, day)} {_merchant(day)} {_days_off(day)} {_market_nights(day)} "
+            f"{_homes(town, day)} {_merchant(day)} {_days_off(day)} {_market_nights(day, stage)} "
             f"The law: {law}" + (f" Recently died: {dead}." if dead else " Nobody has died in this town.") +
             (f" Banished: {', '.join(name for name, _ in town.gone[-3:])}." if town.gone else "") + record)
 
@@ -94,7 +94,7 @@ def person_role(person, town, day: int, stage: str = supper.BEFORE) -> str:
     return (f"You are {person.name}, the {person.job} in a tiny town that governs itself. You are {person.age(day)} years old.\n"
             f"{f'Your nature, which you cannot change: {nature}{chr(10)}' if nature else ''}"
             f"Your own AGENTS.md, the instructions you wrote for yourself and follow:\n{numbered(person.instructions)}\n\n"
-            f"{situation(town, day)}\n"
+            f"{situation(town, day, stage)}\n"
             f"Only you know what you own: {listing(person.items)}. Your health is {person.health} of {FULL_HEALTH} and "
             f"you have {'a' if person.shelter else 'no'} shelter. Everyone eats {FOOD_NEEDED_PER_DAY} food a day, and cooking your meal burns {COOKING_TIMBER} timber. Without timber you cannot eat. "
             f"{'The cooking fire also keeps you warm in the frost. ' if town.weather == 'frost' else ''}"
@@ -394,34 +394,36 @@ def _days_off(day: int) -> str:
     return coming + (" People still eat that day, so bring in food and timber for it beforehand." if left <= 2 else "")
 
 
-def _market_nights(day: int) -> str:
-    if is_market_night(day):
-        return ("Tonight is the night market. After work, anyone may put out a stall and sell spare goods, a treatment or a shelter at their own price, "
-                "so what you bring in beyond your own needs can earn you something.")
-    return f"Every {MARKET_EVERY} days there is a night market after work, next on day {(day // MARKET_EVERY + 1) * MARKET_EVERY}."
+def _market_nights(day: int, stage: str) -> str:
+    if not is_market_night(day) or stage == supper.OVER:
+        return f"Every {MARKET_EVERY} days there is a night market after work, next on day {(day // MARKET_EVERY + 1) * MARKET_EVERY}."
+    tonight = "This evening is the night market, where anyone may put out a stall and sell spare goods, a treatment or a shelter at their own price."
+    return tonight if is_day_off(day) or stage == supper.AFTER_WORK else f"{tonight} So what you bring in today beyond your own needs can earn you something."
 
 
 def stall_task(town, person, goods: list, nothing: str) -> tuple:
     """What someone sells tonight, if anything."""
-    spare = {"food": person.items.get("food", 0) - supper.food_needed(town, person.name), "timber": person.items.get("timber", 0) - COOKING_TIMBER}
+    spare = {"food": person.items.get("food", 0) - supper.food_needed(town, person.name) - town.law.food_share,
+             "timber": person.items.get("timber", 0) - COOKING_TIMBER - town.law.timber_share}
     spare = {item: n for item, n in spare.items() if n > 0}
-    task = (f"Work is over and the night market is opening. You have {listing(person.items)}. After supper tonight you would have {listing(spare) if spare else 'no food or timber'} to spare. "
+    task = (f"The night market is opening. You have {listing(person.items)}. After supper tonight{' and what the law collects' if town.law.food_share or town.law.timber_share else ''} you would have {listing(spare) if spare else 'no food or timber'} to spare. "
             f"You may put out one stall. sell: what you sell, or {nothing} if you only want to look around. amount: how much of it one buyer gets. "
-            "price and price_in: what they pay you for that, usually coins. how_many: how many buyers you have enough for. A treatment is healing one person "
+            "price and price_in: what they pay you for that, usually coins. how_many: how many buyers you have enough for. A treatment or a shelter can be sold once. A treatment is healing one person "
             "on the next working day for 1 herb, and a shelter is building one within 3 days; you are paid when the work is done, and everyone hears if you do not do it. "
             "Set your own price: what is it worth to others, and what do you want tonight? speech: what you call out to people passing by, in your own way, in under 25 words.")
     return task, {"sell": choice([nothing, *goods]), "amount": whole(1, 20), "price": whole(1, 40), "price_in": choice(["coins", *(i for i in ITEMS if i != "coins")]),
                   "how_many": whole(1, 10), "speech": TEXT}
 
 
-def browse_task(town, person, stalls: dict, others: list, ways: tuple) -> tuple:
+def browse_task(town, person, stalls: dict, others: list, busy: list, ways: tuple) -> tuple:
     """One visit at the night market."""
     chat, buy, haggle = ways
     listed = "\n".join(f"- {name}: {offer}" for name, offer in stalls.items()) or "- nobody has anything left to sell"
     task = (f"You are at the night market. The stalls with something left:\n{listed}\n\nYou have {listing(person.items)}. {supper.told_to(town, person, supper.AFTER_WORK)}"
-            f"visit: one person, or nobody to go home. do: {buy} at the asking price, {haggle}, where they may say no, or {chat}, about anything you like, with anyone, stall or not. "
+            f"{f'{" and ".join(busy)} already had plenty of company tonight. ' if busy else ''}visit: one person, or nobody to go home. do: {buy} at the asking price, {haggle}, where they may say no, or {chat}, about anything you like, with anyone, stall or not. "
             "offer: if you haggle, how much you would pay instead, in what they ask for. A treatment or a shelter is paid for when the work is done, and what you cannot pay then you will owe. "
-            "You do not have to buy. speech: what you say to them, in under 35 words. Sound like yourself, and do not repeat what was already said.")
+            "You do not have to buy, but food and timber keep for tomorrow, tools help with work and herbs heal. This is an evening out, not a meeting: leave laws, posts, orders and who refused what "
+            "for another day. Joke, flirt, gossip, tell a story, admire or mock what is on sale, or ask about someone's life. speech: what you say to them, in under 35 words. Sound like yourself, and do not repeat what was already said.")
     return task, {"visit": choice(["nobody", *others]), "do": choice(ways), "offer": whole(0, 40), "speech": TEXT}
 
 

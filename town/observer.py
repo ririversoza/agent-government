@@ -82,15 +82,16 @@ def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,of
 
 
 def market(record,viewer,day):
-    """The latest night market up to `day`: everything between its opening and its closing, and the days of all markets so far."""
-    marks=record._rows("SELECT id,day,data FROM events WHERE kind='night_market' AND day<=? ORDER BY id",(day,))
+    """The latest night market up to `day`: everything between its opening and its closing, and the days of every market."""
+    marks=record._rows("SELECT id,day FROM events WHERE kind='night_market' ORDER BY id")
     days=sorted({m["day"] for m in marks})
-    if not days:
-        return dict(day=None,days=[],rows=[],open=False)
-    ids=[m["id"] for m in marks if m["day"]==days[-1]]
+    shown=max((d for d in days if d<=day),default=None)
+    if shown is None:
+        return dict(day=None,days=days,rows=[],open=False)
+    ids=[m["id"] for m in marks if m["day"]==shown]
     closed=len(ids)>1
-    rows=[e for e in events(record,viewer,days[-1],first=days[-1],limit=-1)[::-1] if e["id"]>=ids[0] and (not closed or e["id"]<=ids[-1])]
-    return dict(day=days[-1],days=days,rows=rows,open=not closed)
+    rows=[e for e in events(record,viewer,shown,first=shown,limit=-1)[::-1] if e["id"]>=ids[0] and (not closed or e["id"]<=ids[-1])]
+    return dict(day=shown,days=days,rows=rows,open=not closed)
 
 
 def read(record,params):
