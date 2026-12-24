@@ -37,7 +37,7 @@ a,.link{color:var(--accent)}
 .nav-item[aria-current] .ico{color:#efd59b}
 #mobile{display:none}
 #screen{margin-left:var(--rail)}
-#controls,#heading,.line,.tools,.foot,#dates,.pair,.person-intro,.person-name-line,.byline,.quantity,.workline{display:flex;align-items:center;gap:10px}
+#controls,#heading,.line,.tools,.foot,#dates,.pair,.person-intro,.person-name-line,.byline,.quantity{display:flex;align-items:center;gap:10px}
 #controls{background:var(--surface);position:sticky;top:0;z-index:4;border-bottom:1px solid var(--border);padding:11px clamp(14px,2.4vw,40px)}
 #section{font-weight:600}
 #palette{border-left:1px solid var(--border);border-radius:0;width:44px}
@@ -86,8 +86,10 @@ h2{font-size:23px}
 .repeat>.portrait,.repeat>.stamp{visibility:hidden}
 .down,.alert-tag{color:var(--alarm);font-size:13px}
 .up{color:var(--good);font-size:13px}
-.workline{font-size:14px;margin-top:6px}
-.who{width:80px}
+.work-table{margin-top:8px}
+.work-table table{white-space:normal;overflow-wrap:normal}
+.work-table :is(td,th){padding:8px 12px 8px 0;vertical-align:top;background:none}
+.work-table :is(td,th):last-child{padding-right:0;white-space:nowrap}
 #new{position:absolute;bottom:54px;left:35%}
 .foot{padding:11px var(--pad);border-top:1px solid var(--border)}
 .splitter{position:absolute;width:70px;height:10px;padding:0;bottom:-16px;left:48%;opacity:.45}
@@ -159,6 +161,7 @@ dialog input[type=search]{width:100%}
  .entry{grid-template-columns:30px minmax(0,1fr) 24px;gap:8px}
  .entry .portrait,.stamp{width:30px;height:32px}
  .entry .ib{width:24px}
+ .entry .work-table{margin-inline:-40px -34px}
  .index{display:none}
  .byline .push{display:none}.byline .time{margin-left:auto}
  body{--pad:13px}

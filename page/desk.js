@@ -239,6 +239,20 @@ function eventText(e){
  if(e.data&&typeof e.data==="object"&&!Array.isArray(e.data))return Object.entries(e.data).map(([k,v])=>cap(k)+" · "+v).join(", ")+" — "+e.text;
  return (Array.isArray(e.data)?e.data.map((v,i)=>"Plan "+(i+1)+" "+(v?"yes":"no")).join(", "):e.data)+" · "+e.text;
 }
+function workTable(e){
+ // One line per person comes first, in the same order as the numbers. Then come the gifts to the store.
+ const lines=e.text.split("\n"),gifts=lines.slice(e.data.length);
+ const rows=e.data.map((r,i)=>{
+  const rest=(lines[i]||"").slice(r.name.length+r.did.length+3).split(". Health ")[0];
+  const [,work,got]=r.did.match(/^(?:chose to )?(.*?)(?: and got (.+))?$/);
+  const gift=gifts.find(g=>g.startsWith(r.name+" gave "));
+  return [el("strong","",r.name),div("",cap(work),got&&txt(" +"+got,"up"),gift&&div("sub",cap(gift.slice(r.name.length+1)).replace(" common store."," store"))),
+   txt(cap(rest||r.ate+" food"),r.hunger_harm||r.weather_harm||r.sick_harm?"down":""),div("quantity",r.died?"Died":r.health+"/10",delta(r.change))];
+ });
+ const others=gifts.filter(g=>!e.data.some(r=>g.startsWith(r.name+" gave ")));
+ return div("work-table",table(["Name","Work","Meal","Health"],rows),...others.map(g=>p(g)));
+}
+const eventBody=e=>e.kind==="work"&&Array.isArray(e.data)?workTable(e):p(eventText(e));
 function related(e){
  const nearby=data.events.filter(v=>v.id!==e.id);
  const group=["law","count","result","proposal","vote","speech","clerk"];
@@ -247,10 +261,10 @@ function related(e){
  return nearby.filter(v=>v.speaker===e.speaker||v.text.includes(e.speaker));
 }
 function inspect(e){
- const box=dialog(labels[e.kind]||cap(e.kind),txt("Day "+e.day+" · "+e.speaker+(e.private?" · Private":"")),p(eventText(e)));
+ const box=dialog(labels[e.kind]||cap(e.kind),txt("Day "+e.day+" · "+e.speaker+(e.private?" · Private":"")),eventBody(e));
  if(person(e.speaker))box.append(link("Open decisions",()=>profile(e.speaker,"choices")));
  if(e.day!==data.day){box.append(link("View this day",()=>jump(e.day)));return}
- const links=related(e);if(links.length)box.append(h("Related activity that day"),...links.map(a=>div("note",txt(a.speaker+" · "+cap(a.kind)),p(eventText(a)))));
+ const links=related(e);if(links.length)box.append(h("Related activity that day"),...links.map(a=>div("note",txt(a.speaker+" · "+cap(a.kind)),eventBody(a))));
 }
 function eventRow(e,archive=false,repeat=false){
  const resident=person(e.speaker),saved=listPref("saved").includes(e.id);
@@ -262,8 +276,7 @@ function eventRow(e,archive=false,repeat=false){
  div("entry-copy",div("byline",resident?link(e.speaker,()=>quick(resident)):el("strong","",e.speaker),badge,txt("","push"),archive?dayLink(e.day):txt(e.at.slice(11,19),"time")),open),mark);
  if(e.kind==="work"&&Array.isArray(e.data)){
   open.textContent=e.data.length+" work reports · "+e.data.filter(r=>r.change<0).length+" residents lost health";
-  const summary=e.text.split("\n").slice(e.data.length);
-  node.children[1].append(...e.data.map(r=>div("workline",txt(r.name,"who"),txt(r.ate+" food · "+r.health+"/10 health"),delta(r.change))),...summary.map(s=>p(s)));
+  node.children[1].append(workTable(e));
  }
  if(e.thinking)node.children[1].append(div("thinking",el("strong","","Thinking"),...e.thinking.split("\n\n").map(t=>p(t))));
  if(e.kind==="proposal"&&e.data)node.children[1].append(txt("Daily share · "+e.data.food_share+" food, "+e.data.timber_share+" timber"));
