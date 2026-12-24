@@ -44,6 +44,17 @@ class NightMarket(DayTests):
         self.hold(owning(starting_town(), Odo={"food": 3, "timber": 2}, Wren=RICH, Tamsin=RICH), **self.visit(do="buy"))
         self.assertEqual(self.events("stall", 3), [])
 
+    def test_nobody_pays_with_the_timber_that_cooks_their_supper(self):
+        town = owning(starting_town(), Odo=RICH, Wren={"food": 4, "timber": 2}, Tamsin=RICH)
+        after = self.hold(town, **{**self.visit(do="buy"), "price_in": "timber", "price": 2})
+        self.assertEqual(self.events("trade", 3), [])
+        self.assertEqual({r["name"]: r["ate"] for r in self.events("work", 3)[0]["data"]}["Wren"], 2)
+
+    def test_nobody_sells_their_own_supper(self):
+        town = owning(starting_town(), Odo={"food": 4, "timber": 3}, Wren=RICH, Tamsin=RICH)
+        self.hold(town, **self.visit(do="buy"))
+        self.assertEqual(self.events("stall", 3), [])
+
     def test_words_at_a_stall_are_not_remembered_as_facts(self):
         after = self.hold(**self.visit(do="buy", speech=lambda role, prompt: f"This gives me joy {len(prompt)}"))
         self.assertNotIn("joy", self.events("trade", 3)[0]["text"])

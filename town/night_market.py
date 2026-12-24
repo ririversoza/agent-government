@@ -60,6 +60,15 @@ def _wants(town, seller: str, customer: str, goods: str, unwell: set) -> bool:
     return hire.is_open(town, seller, customer, JOB_SOLD[goods]) and (goods != TREATMENT or customer in unwell)
 
 
+def _spoils_supper(town, name: str, give: dict, get: dict) -> bool:
+    """Would this swap leave someone who has tonight's supper without it?"""
+    if supper.shortage(town, name):
+        return False
+    person = town.person(name)
+    after = {item: person.items.get(item, 0) - give.get(item, 0) + get.get(item, 0) for item in {*person.items, *give, *get}}
+    return bool(supper.shortage(town.with_person(replace(person, items=after)), name))
+
+
 def _able(town, name: str, goods: str) -> bool:
     """Can they still do the work they sell? They need the herb or the timber, and one job a day leaves no room for two promises."""
     person = town.person(name)
@@ -89,6 +98,9 @@ def _set_up(day, name: str, unwell: set):
             raise ValueError("the price must be in something other than what you sell")
         if goods not in JOB_SOLD and reply["amount"] * reply["how_many"] > owned:       # cutting it down for them would tell everyone what they own
             raise ValueError(f"amount times how_many is more than the {listing({goods: owned})} you have")
+        n = reply["how_many"]
+        if goods not in JOB_SOLD and _spoils_supper(day.town, name, {goods: reply["amount"] * n}, {reply["price_in"]: reply["price"] * n}):
+            raise ValueError("selling that much would leave you without the food or cooking timber for your own supper tonight, so sell less or something else")
         return day._own_words(name)(reply)
 
     reply = day._turn(day._as(name), task, fields, check)
@@ -113,7 +125,8 @@ def _is_open(town, stall, customer: str, unwell: set) -> bool:
         return False
     if stall.goods in JOB_SOLD:
         return _able(town, stall.seller, stall.goods) and _wants(town, stall.seller, customer, stall.goods, unwell)
-    return town.person(stall.seller).items.get(stall.goods, 0) >= stall.amount
+    has_it = town.person(stall.seller).items.get(stall.goods, 0) >= stall.amount
+    return has_it and not _spoils_supper(town, stall.seller, {stall.goods: stall.amount}, {stall.price_in: stall.price})
 
 
 def _browse(day, name: str, stalls: dict, unwell: set, chats: dict):
@@ -158,6 +171,8 @@ def _check_purchase(town, person, stall, reply: dict):
         raise ValueError(f"you do not have {listing({stall.price_in: price})}")
     if price < 1:
         raise ValueError("offer at least 1, or chat instead")
+    if stall.goods not in JOB_SOLD and _spoils_supper(town, person.name, {stall.price_in: price}, {stall.goods: stall.amount}):
+        raise ValueError(f"you need your {stall.price_in} for your own supper tonight, so paying with it would leave you hungry")
 
 
 def _buy(day, buyer: str, stall: Stall, said: str) -> bool:
