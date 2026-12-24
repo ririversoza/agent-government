@@ -255,7 +255,20 @@ def _known(cls, data: dict) -> dict:
     return {k: v for k, v in data.items() if k in names}
 
 
+OLD_JOBS = {"healer": "doctor"}      # jobs that have been renamed since some towns were saved
+
+
+def with_new_jobs(data: dict) -> dict:
+    """A saved town, or one saved day of it, with today's names for the jobs. What people said is left alone."""
+    def new(job):
+        return OLD_JOBS.get(job, job)
+    lists = {key: [{**one, "job": new(one["job"])} for one in data[key]] for key in ("people", "children") if key in data}
+    rows = {key: [[row[0], new(row[1]), *row[2:]] for row in data[key]] for key in ("dead", "coming") if key in data}
+    return {**data, **lists, **rows}
+
+
 def town_from_dict(data: dict) -> Town:
+    data = with_new_jobs(data)
     people = tuple(Person(**{"start_age": _age_for_old_file(data, p), **_known(Person, p),
                        "diary": tuple(p.get("diary", ())),
                        "instructions": tuple(p["instructions"]), "notes": tuple(p.get("notes", ())),

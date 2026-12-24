@@ -10,7 +10,7 @@ from pathlib import Path
 
 from town.agents_file import write_files
 from town.work import DayReport
-from town.world import POSTS, STORE_RULES, town_from_dict, town_to_dict
+from town.world import POSTS, STORE_RULES, town_from_dict, town_to_dict, with_new_jobs
 
 DB_PATH = Path(__file__).parent.parent / "data" / "government.db"
 MAX_NOTICE_LENGTH = 500
@@ -71,6 +71,11 @@ def pack(data) -> bytes:
 def unpack(saved):
     """Towns saved before samples were packed have them as plain text."""
     return json.loads(zlib.decompress(saved) if isinstance(saved, bytes) else saved)
+
+
+def read_town(saved: str) -> dict:
+    """A town as it was saved, for the page."""
+    return with_new_jobs(json.loads(saved))
 
 
 def _escape_like(text: str) -> str:
@@ -253,7 +258,7 @@ class Record:
 
     def day(self, number: int | None = None) -> dict | None:
         rows = self._rows("SELECT * FROM days WHERE day = COALESCE(?, (SELECT MAX(day) FROM days))", (number,))
-        return {**rows[0], "town": json.loads(rows[0]["town"])} if rows else None
+        return {**rows[0], "town": read_town(rows[0]["town"])} if rows else None
 
     def last_day(self) -> int:
         return self.db.execute("SELECT COALESCE(MAX(day), 0) FROM days").fetchone()[0]
@@ -301,7 +306,7 @@ class Record:
         saved = self.db.execute("SELECT town FROM state").fetchone()
         today = self.day()
         # the saved town knows everyone up to the last finished day; today's snapshot adds any since
-        towns = [town for town in (saved and json.loads(saved["town"]), today and today["town"]) if town]
+        towns = [town for town in (saved and read_town(saved["town"]), today and today["town"]) if town]
         left = {name: (name, day, "banished", self._charge(name, day)) for town in towns for name, day in town.get("gone", ())}
         left |= {name: (name, day, "died", cause) for town in towns for name, _, day, cause in town["dead"]}
         newest = sorted((one for one in left.values() if until is None or one[1] <= until), key=lambda one: one[1])[::-1]
@@ -333,7 +338,7 @@ class Record:
         rows = self._rows("SELECT day, town FROM days WHERE done = 1 AND (day % ? = 0 OR day = ?) ORDER BY day", (step, last))
         result = []
         for row in rows:
-            town = json.loads(row["town"])
+            town = read_town(row["town"])
             result.append({"day": row["day"], "store": town["store"],
                            "people": {p["name"]: {**p["items"], "health": p["health"]} for p in town["people"]}})
         return result
@@ -342,7 +347,7 @@ class Record:
         """All residents ever known to this town: living, deceased, and banished."""
         saved_row = self.db.execute("SELECT town FROM state").fetchone()
         today_row = self.day()
-        saved = json.loads(saved_row["town"]) if saved_row else None
+        saved = read_town(saved_row["town"]) if saved_row else None
         latest = today_row["town"] if today_row else saved
         if not latest:
             return []
@@ -439,7 +444,7 @@ class Record:
         sql = "SELECT day, town FROM days" + (" WHERE day <= ?" if before_day is not None else "") + " ORDER BY day DESC"
         params = (before_day,) if before_day is not None else ()
         for row in self._rows(sql, params):
-            town = json.loads(row["town"])
+            town = read_town(row["town"])
             for person in town.get("people", ()):
                 if person["name"] == name:
                     return {"day": row["day"], "person": person, "town": town}
@@ -508,7 +513,7 @@ class Record:
             return None
         saved_row = self.db.execute("SELECT town FROM state").fetchone()
         today_row = self.day()
-        saved = json.loads(saved_row["town"]) if saved_row else None
+        saved = read_town(saved_row["town"]) if saved_row else None
         latest = today_row["town"] if today_row else saved
         if not latest:
             return None

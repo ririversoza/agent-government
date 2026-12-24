@@ -65,11 +65,11 @@ def _base_yield(person, kind, town, weather):
     if kind == "cut timber":
         return (4 if person.job == "builder" else 2) + tool - (1 if weather == "storm" else 0)
     if kind == "gather herbs":
-        return max(0, (3 if person.job == "healer" else 1) - (1 if weather == "frost" else 0))
+        return max(0, (3 if person.job == "doctor" else 1) - (1 if weather == "frost" else 0))
     if kind == "make tools":
         return 2 if person.job == "builder" else 1
     if kind == "heal":
-        return 4 if person.job == "healer" else 2
+        return 4 if person.job == "doctor" else 2
     raise ValueError(f"no such work: {kind}")
 
 

@@ -2,7 +2,7 @@
 import json
 import re
 
-from town.record import pack, unpack
+from town.record import pack, read_town, unpack
 
 COLLECTIONS = {
     "laws": ("law", "proposal", "result","count","vote"),
@@ -101,7 +101,7 @@ def read(record,params):
     if not community and scope==record.finished_day():
         row=db.execute("SELECT town FROM state").fetchone()
         if row:
-            state=json.loads(row[0])
+            state=read_town(row[0])
             saved_minds=state.get("society",{}).get("minds",{})
             community={k:v for k,v in state.get("society",{}).items() if k not in ("education","minds")}
             community["lineage"]=state.get("lineage",{})
@@ -157,7 +157,7 @@ def read(record,params):
         rows=[]
         start=number("start",max(0,day-90))
         for d,data in db.execute("SELECT day,town FROM days WHERE day BETWEEN ? AND ? ORDER BY day",(start,day)):
-            t=json.loads(data)
+            t=read_town(data)
             rows.append(dict(day=d,store=t["store"],people={p["name"]:dict(visible(p,viewer).get("items",{}),health=p["health"]) for p in t["people"]},resources=t.get("environment",{})))
         return dict(series=rows,markers=events(record,viewer,day,first=start,kinds=COLLECTIONS["timeline"]))
     if section in COLLECTIONS or section=="search":

@@ -28,7 +28,7 @@ def sensible(person, town, weather):
             if work.kind in ("shelter", "improve the fields"):
                 return work
         return Work("cut timber")
-    if person.job == "healer" and food > 14 and person.items["herbs"] < 4:
+    if person.job == "doctor" and food > 14 and person.items["herbs"] < 4:
         return Work("gather herbs")
     return max((Work("farm"), Work("forage")), key=lambda w: int(jobs[w.label(person.name)][1].split()[1]))
 

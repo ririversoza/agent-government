@@ -411,7 +411,7 @@ class Society(unittest.TestCase):
         self.assertGreater(makes(p, "farm", self.day.town, "clear"), base)
         self.m["skills"]["heal"] = 45
         self.act("Tamsin", "change job", skill="heal")
-        self.assertEqual(self.day.town.person("Tamsin").job, "healer")
+        self.assertEqual(self.day.town.person("Tamsin").job, "doctor")
         from unittest.mock import patch
 
         with patch("town.environment.day_luck") as luck:

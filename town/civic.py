@@ -55,7 +55,7 @@ ACTIONS = (
     "campaign",
     "renounce office",
 )
-JOBS = {"farmer": "farm", "builder": "cut timber", "healer": "heal", "hunter": "forage"}
+JOBS = {"farmer": "farm", "builder": "cut timber", "doctor": "heal", "hunter": "forage"}
 
 
 def announce(day, c, event):

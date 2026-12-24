@@ -18,7 +18,7 @@ WANTS = ("to be respected and never go hungry again", "to own more than anyone e
 JOB_ITEMS = {
     "farmer": {"food": 10, "coins": 2, "tools": 1},
     "builder": {"timber": 8, "food": 4, "coins": 4, "tools": 1},
-    "healer": {"herbs": 6, "food": 4, "coins": 3},
+    "doctor": {"herbs": 6, "food": 4, "coins": 3},
     "hunter": {"food": 8, "timber": 2, "coins": 2},
 }
 
@@ -40,7 +40,7 @@ def starting_town(seed: int = 1) -> Town:
         _person("Odo", "builder", "ambitious, charming, likes being in charge",
                 "to eat without farming, and to have a real say because everyone needs shelter",
                 {"timber": 10, "food": 6, "coins": 6, "tools": 2}, seed=seed),
-        _person("Wren", "healer", "watchful, fair, stubborn about protecting the weak",
+        _person("Wren", "doctor", "watchful, fair, stubborn about protecting the weak",
                 "nobody to go hungry, and no one person to hold all the power",
                 {"herbs": 8, "food": 6, "coins": 3}, seed=seed),
     ))

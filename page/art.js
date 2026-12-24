@@ -41,7 +41,7 @@ export function portrait(p,day){
   const n=seed(p.name),age=(p.start_age??25)+Math.floor((day-p.arrived)/10);
   const skin=["#ebc199","#b87d59","#d9a077","#935b42","#e5b18a"][n%5];
   const hair=age>60?"#a59d8b":["#433126","#6b4431","#262a27","#aa673c","#594338"][(n>>5&15)%5];
-  const coat=({healer:"#456560",builder:"#985036",farmer:"#6c6a3f",hunter:"#394c58"})[p.job]||"#505653";
+  const coat=({doctor:"#456560",builder:"#985036",farmer:"#6c6a3f",hunter:"#394c58"})[p.job]||"#505653";
   const long=n%3===1, beard=n%4===0, curl=n%2;
   const face=p.mood==="anger"||p.mood==="sadness"||p.health<6?41:46;
   const el=svg("0 0 64 66",`<rect width="64" height="66" fill="#dfd7c6"/>

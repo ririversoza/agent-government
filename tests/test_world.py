@@ -60,7 +60,7 @@ class Saving(unittest.TestCase):
         for day in range(1, 30):
             town, new = welcome_newcomers(replace(town, people=()), day)
             self.assertEqual(len(town.people), SMALLEST_TOWN)
-            self.assertEqual({p.job for p in new}, {"farmer", "builder", "healer"})
+            self.assertEqual({p.job for p in new}, {"farmer", "builder", "doctor"})
             self.assertFalse(seen & {p.name for p in new})
             seen |= {p.name for p in new}
         self.assertEqual(welcome_newcomers(starting_town(), 1), (starting_town(), []))

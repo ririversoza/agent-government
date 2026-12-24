@@ -17,7 +17,7 @@ from town.loop import TownLoop
 from town.people import starting_town
 from town.record import Record
 from town.web import TownServer
-from town.world import Law
+from town.world import Child, Law
 
 
 def until(ready, seconds=10):
@@ -64,13 +64,27 @@ class PastTownsfolk(Base):
         self.assertEqual([person[k] for k in ("name", "job", "arrived", "day", "fate", "cause")],
                          ["Odo", town.person("Odo").job, 0, 1, "banished", "2 of 2 say Odo is guilty of theft"])
 
+    def test_a_town_saved_with_healers_now_has_doctors(self):
+        old = replace(starting_town(), day=1, coming=((9, "healer", ""),), dead=(("Bo", "healer", 1, "hunger"),),
+                      children=(Child("Ada", 1, ("Wren", "Odo"), "healer"),))
+        old = old.with_person(replace(old.person("Wren"), job="healer", diary=("I am the healer.",)))
+        self.record.load_town(lambda: old)
+        self.record.show_day(old, "spring")
+        town = self.record.load_town(None)
+        self.assertEqual((town.person("Wren").job, town.children[0].job, town.dead[0][1], town.coming[0][1]), ("doctor",) * 4)
+        self.assertEqual(town.person("Wren").diary, ("I am the healer.",))      # nobody's words are rewritten
+        jobs = [p["job"] for p in self.record.day()["town"]["people"]]
+        self.assertEqual(sorted(jobs), ["builder", "doctor", "farmer"])
+        self.assertEqual(self.record.past_townsfolk()["people"][0]["job"], "doctor")
+        self.assertIn("doctor", {j.job for j in Day(town, self.record, FakeModel()).live().people})
+
     def test_a_death_shows_before_the_day_is_over_and_long_lists_are_cut(self):
-        town = replace(starting_town(), day=4, dead=(("Ann", "hunter", 3, "the storm"), ("Bo", "healer", 4, "hunger")))
+        town = replace(starting_town(), day=4, dead=(("Ann", "hunter", 3, "the storm"), ("Bo", "doctor", 4, "hunger")))
         self.record.load_town(lambda: replace(town, dead=town.dead[:1]))
         self.record.show_day(town, "spring")
         found = self.record.past_townsfolk(limit=1)
         self.assertEqual((found["total"], [p["name"] for p in found["people"]]), (2, ["Bo"]))
-        self.record.show_day(replace(town, dead=tuple((f"P{i}", "healer", 4, "hunger") for i in range(6))), "spring")
+        self.record.show_day(replace(town, dead=tuple((f"P{i}", "doctor", 4, "hunger") for i in range(6))), "spring")
         self.assertEqual(self.record.past_townsfolk()["total"], 7)
 
 
