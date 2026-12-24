@@ -4,6 +4,7 @@ Each function takes the running `Day` and uses its `_turn`, `_public` and `_priv
 """
 from dataclasses import replace
 
+from town import strategy, mind, learning
 from town import prompts as p
 from town.family import children_born, grow_old, grown_up, spend_evening
 from town.government import holder
@@ -55,15 +56,25 @@ def open_market(day, order: list):
 
 # --- stealing and trials --------------------------------------------------------------------------------
 
-def theft(day, thief: str, victim: str, item: str):
+def theft(day, thief: str, victim: str, item: str, chance=-1):
     luck = day_luck(day.town.seed, day.day, f"theft by {thief}").random
     day.town, amount, witness = steal(day.town, thief, victim, item, luck)
+    strategy.risk(day.town.society["minds"][thief], day.day, "take goods", chance, bool(amount), victim)["chain"] = f"theft:{day.day}:{thief}"
     if not amount:
         return
+    m = day.town.society["minds"][thief]
+    mind.react(m, day.day, victim, guilt=m["values"]["honesty"]//3, anxiety=15, greed=10)
+    mind.shift(m["traits"], honesty=-2, materialism=1)
+    learning.record(m, day.day, "theft", f"Took {amount} {item} from {victim}", target=victim, chain=f"theft:{day.day}:{thief}")
+    mind.remember(m, day.day, "theft", f"I stole {amount} {item} from {victim}", victim, 91)
+    if witness:
+        mind.claim(day.town.society["minds"][witness], day.day, witness,
+                   f"I saw {thief} take {amount} {item} from {victim}", thief, "witness")
     day.town = replace(day.town, last_theft=day.day)
     loot, whose = listing({item: amount}), "the common store" if victim == STORE else victim
     day._private("truth", thief, f"{thief} secretly took {loot} from {whose}. " +
-                 (f"{witness} saw it." if witness else "Nobody saw it."))
+                 (f"{witness} saw it." if witness else "Nobody saw it."),
+                 {"victim": victim, "item": item, "amount": amount, "witness": witness})
     day._public("theft", TOWN, f"{loot} is missing from {whose}. Someone must have taken it.")
     day.changes.append(f"{loot} was stolen from {whose}")
     _note(day, thief, f"I secretly took {loot} from {whose}.")
@@ -87,6 +98,7 @@ def hold_trial(day, accusations: list) -> str | None:
         day._public("ruling", CLERK, f"Only one person accuses {accused}, so there is no trial today.")
         return None
     day.town = replace(day.town, tried={**day.town.tried, accused: day.day})
+    day.ballot_chain = f"trial:{day.day}:{accused}"
     day._public("trial", CLERK, f"{accused} is on trial for {charge}, accused by {accuser}. {accused} may answer first.")
     defence = day._turn(day._as(accused), p.defence_task(accuser, charge), {"speech": p.TEXT},
                         otherwise={"speech": "(says nothing)"})
@@ -136,6 +148,7 @@ def whisper(day, name: str, to: str, text: str):
     text = tidy(text)[:LONGEST_WHISPER]
     if to not in day.town.names() or to == name or not text:
         return
+    mind.claim(day.town.society["minds"][to], day.day, name, text, name)
     day._private("whisper", name, f"To {to}: {text}", to)
     _note(day, to, f"{name} whispered to me: '{text}'")
     _note(day, name, f"I whispered to {to}: '{text}'")
@@ -154,21 +167,44 @@ def change_feeling(day, name: str, reply: dict):
 
 def evening(day, picks: dict):
     """What follows from who spent the evening with whom. Nobody is told the rules behind it."""
+    previous = {p.name:p.partner for p in day.town.people}
     day.town, pairs, new_homes = spend_evening(day.town, picks)
+    for name, other in picks.items():
+        if other in day.town.names() and name != other and picks.get(other) != name:
+            m = day.town.society["minds"][name]
+            mind.react(m, day.day, other, loneliness=6, sadness=4)
+            mind.remember(m, day.day, "invitation", f"I wanted to spend time with {other}. We did not meet.", other, 38)
     for a, b in pairs:
         day._private("evening", TOWN, f"{a} and {b} spend the evening together.")
         for one, other in ((a, b), (b, a)):
+            mind.company(day.town, one, other)
+            learning.record(day.town.society["minds"][one],day.day,"evening","Spent time with " + other,target=other,
+                            chain="home:" + "|".join((a,b)))
             person = day.town.person(one)
             if person.diary:        # they both know how the evening went; what follows from it, they must find out
                 page = f"{person.diary[-1]} I spent the evening with {other}."
                 day.town = day.town.with_person(replace(person, diary=(*person.diary[:-1], page)))
     for a, b, left in new_homes:
+        for old in left:
+            other = previous[old]
+            for one,two in ((old,other), (other,old)):
+                m = day.town.society["minds"][one]
+                mind.bond(m,two).update(former=True)
+                mind.react(m,day.day,two,grief=20,sadness=30,jealousy=15)
+        for one,two in ((a,b),(b,a)):
+            m = day.town.society["minds"][one]
+            mind.bond(m,two)["former"] = False
+            learning.record(m,day.day,"household","Moved in with " + two, target=two, chain="home:"+"|".join((a,b)))
+            mind.react(m,day.day,two,love=20,happiness=20)
         gone = f" {' and '.join(left)} now live{'s' if len(left) == 1 else ''} alone." if left else ""
         day._public("home", TOWN, f"{a} and {b} now share a home.{gone}")
         day.changes.append(f"{a} and {b} moved in together")
     day.town, born = children_born(day.town, pairs, day_luck(day.town.seed, day.day, "births"), free_name)
     for child in born:
         day._public("birth", TOWN, f"A child is born to {' and '.join(child.parents)}. Their name is {child.name}.")
+        for parent in child.parents:
+            learning.record(day.town.society["minds"][parent],day.day,"birth",child.name + " was born",
+                            chain="home:"+"|".join(sorted(child.parents)))
         day.changes.append(f"{child.name} was born to {' and '.join(child.parents)}")
 
 

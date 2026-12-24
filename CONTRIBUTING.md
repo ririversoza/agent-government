@@ -24,7 +24,8 @@ town, so your own is safe:
 - **Agents never learn who writes the announcements,** and people outside the town can only post announcements.
 - **Families are found out, not explained.** No prompt may tell agents about homes, children or ageing.
 - **Nobody dies of hunger or weather without a warning first.**
-- **Nothing leaves the computer.** Agents get no internet or file access, and the page listens on 127.0.0.1 only.
+- **Nothing leaves the computer unless its owner chooses a cloud model.** The local model is the default. Agents get no
+  internet or file access, and the page listens on 127.0.0.1 only.
 - **Saved towns still open.** If you add a field, give it a default so older towns keep working.
 
 ## Style

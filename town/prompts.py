@@ -3,6 +3,7 @@
 SECRET: only `clerk_secret_role` may mention that the clerk controls weather and arrivals.
 Nothing a townsperson sees, and nothing the clerk says in public, may be built from it.
 """
+from town import civic, learning, mind
 from town.agents_file import EDITS, LONGEST_LINE, MOST_LINES, numbered
 from town.family import partner_of
 from town.government import CHANGE, KEEP, NONE, duties, in_power, next_election
@@ -142,7 +143,7 @@ def proposal_task(town) -> tuple:
             f"If yes, fill in the whole new law. method, how future laws are decided: "
             f"{'; '.join(f'{k} = {v}' for k, v in METHODS.items())}. leader: a name only if method is leader, otherwise "
             f"nobody. food_share and timber_share: 0 to {MAX_SHARE}, the most each person must give the common store each "
-            f"day. store_for: {'; '.join(f'{k} = {v}' for k, v in STORE_RULES.items())}. rule: one promise in your own "
+            f"day. store_for: {'; '.join(f'{k} = {v}' for k, v in STORE_RULES.items())}. rule: for an enforceable pledge by you use exactly give 3 food to Common store in 5 days (vary quantity 1-20, item, recipient and days 1-30), or one promise in your own "
             "words that everyone must keep, or none. "
             f"offices: a council or officials. {KEEP} = leave them as they are, {CHANGE} = you name them next, "
             f"{NONE} = nobody holds a post. There can be a work chief who orders people to farm, a storekeeper who decides who "
@@ -299,6 +300,13 @@ def work_task(jobs: dict, person, town, others: list) -> tuple:
     fields = {"thought": TEXT, "work": choice(jobs), "trade_with": choice(["nobody", *others]),
               "give_item": choice(owned), "give_amount": whole(0, 20), "get_item": choice(ITEMS), "get_amount": whole(0, 20),
               "steal_from": choice(["nobody", *others]), "steal_item": choice(ITEMS)}
+    task += (" Predict chance 0-100 of completing work, eating fully and avoiding injury (-1 uses past rates). "
+             "Optional initiative uses with_person, resource, quantity (1-20), within (1-30 days), skill and topic_detail. "
+             "For a loan match the request. Pay or extend a specific resource debt. Paid training offers coins. "
+             "Use topic_detail for a named party, custom, appeal grounds or private advice. Ally and cooperate require mutual choice. "
+             "Admire privately. Mediate with_person and the person in topic_detail. Job change needs 40 skill. A plot costs 8 coins. Insurance costs 2 for 15 days. Use none when unsure. Predict trade_chance for acceptance and theft_chance for obtaining goods, -1 if unsure.")
+    fields.update(trade_chance=whole(-1,100), theft_chance=whole(-1,100), chance=whole(-1,100), initiative=choice(civic.ACTIONS), with_person=choice(["nobody", *others]),
+                  resource=choice(ITEMS), quantity=whole(1,20), within=whole(1,30), skill=choice(mind.SKILLS), topic_detail=TEXT)
     return task, fields
 
 
@@ -311,7 +319,14 @@ def night_task(facts: str, others: list) -> tuple:
             f"{LONGEST_LINE} characters, or empty. It can hold at most {MOST_LINES} lines.\n"
             "about, feeling and why: if today changed how you feel about someone, who, how, and the reason in under 12 words; "
             "otherwise nobody and no change. evening_with: who you would like to spend this evening with, or nobody.")
-    return task, {"diary": TEXT, "edit": choice(EDITS), "line": whole(0, MOST_LINES), "text": TEXT,
+    task += (" Review in one sentence what surprised you, how you felt, who helped or hurt, your values and progress. "
+             "Give one tentative lesson or none and a plan for tomorrow. Keep, abandon or set a goal, "
+             "with priority 1-100, motive and horizon. For repair trust identify the person in about. For personal, name an ambition in your own words. Rate progress on your personal ambition 0-100 in self_assessment (0 if none).")
+    task += (" Pick one value that today's events reinforced or challenged, or none. "
+             "Only describe what you know. Mark guesses as uncertain. Keep each reply field under 25 words.")
+    return task, {"ambition": TEXT, "self_assessment":whole(0,100), "principle": choice(["none", *mind.VALUES]), "reconsider": choice(["unchanged","reinforced","challenged"]),
+                  "review": TEXT, "lesson": TEXT, "tomorrow": TEXT, "goal": choice(learning.GOALS),
+                  "priority": whole(1,100), "motive": TEXT, "horizon": choice(learning.HORIZONS), "diary": TEXT, "edit": choice(EDITS), "line": whole(0, MOST_LINES), "text": TEXT,
                   "about": choice(["nobody", *others]), "feeling": choice(FEELINGS), "why": TEXT,
                   "evening_with": choice(["nobody", *others])}
 

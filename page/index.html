@@ -4,96 +4,282 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agent government</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@400;500;600;700&display=swap">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header>
-    <div>
-      <p class="kicker">Agent government</p>
-      <h1 id="top" tabindex="-1"><span id="day-name">Day 0</span>, <span id="weather" class="glow">starting</span>.</h1>
-      <p id="headline" class="soft"></p>
+  <header class="masthead">
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="brand">Agent government</span>
+        <span id="model-info" class="meta-item" hidden></span>
+      </div>
+      <div class="topbar-right">
+        <div class="status-group">
+          <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+          <p id="status" class="status" role="status"></p>
+          <p id="backup" class="meta-item"></p>
+        </div>
+        <button id="pause" class="btn btn-primary" type="button">Pause</button>
+      </div>
     </div>
-    <div class="controls">
-      <div><p id="status" class="status" role="status"></p><p id="backup" class="soft"></p></div>
-      <button id="pause" class="pill">Pause</button>
+
+    <div class="hero">
+      <h1 id="top" tabindex="-1"><span id="day-name">Day 0</span><span class="hero-sep">, </span><span id="weather">starting</span><span id="season" class="hero-season"></span></h1>
+      <p id="headline" class="headline"></p>
     </div>
   </header>
 
-  <p id="recap-news-flash" class="hidden" role="status"></p>
-  <section id="recap" class="card recap" aria-labelledby="recap-title" hidden>
-    <div class="card-head">
-      <div><p class="kicker">While you were away</p><h2 id="recap-title"></h2></div>
-      <button id="recap-close" class="small">Got it</button>
+  <p id="recap-news-flash" class="sr-only" role="status"></p>
+  <section id="recap" class="panel recap" aria-labelledby="recap-title" hidden>
+    <div class="panel-head">
+      <div>
+        <h2 id="recap-title">While you were away</h2>
+        <p id="recap-counts" class="muted"></p>
+      </div>
+      <button id="recap-close" class="btn" type="button">Dismiss</button>
     </div>
-    <p id="recap-counts"></p>
-    <p id="recap-fight" class="fight"></p>
+    <p id="recap-fight" class="fight" hidden></p>
     <ol id="recap-news" class="history"></ol>
   </section>
 
   <section id="dangers" class="dangers" aria-label="Warnings today" hidden></section>
 
-  <main>
-    <section class="card feed-card" aria-labelledby="feed-title">
-      <div class="card-head">
-        <h2 id="feed-title">The day so far</h2>
-        <nav class="days" aria-label="Choose a day">
-          <button id="earlier" class="small" aria-label="Day before">Earlier</button>
-          <button id="later" class="small" aria-label="Day after">Later</button>
-          <button id="latest" class="small">Live</button>
+  <main class="workspace">
+    <section class="panel feed-panel" aria-labelledby="feed-title">
+      <div class="panel-head">
+        <div class="title-group">
+          <h2 id="feed-title">The day so far</h2>
+          <span id="feed-meta" class="meta-item"></span>
+        </div>
+        <nav class="day-nav" aria-label="Choose a day">
+          <button id="earlier" class="btn" type="button" title="Previous day ([)" aria-label="Day before">Earlier</button>
+          <label class="sr-only" for="day-select">Jump to day</label>
+          <select id="day-select" class="select day-select" aria-label="Jump to day"></select>
+          <button id="later" class="btn" type="button" title="Next day (])" aria-label="Day after">Later</button>
+          <button id="latest" class="btn" type="button" title="Jump to live day (L)">Live</button>
         </nav>
       </div>
-      <fieldset class="filters">
-        <legend class="hidden">What to show</legend>
-        <label><input type="radio" name="show" value="all" checked> Everything</label>
-        <label><input type="radio" name="show" value="public"> Public only</label>
-        <label><input type="radio" name="show" value="main"> Main events</label>
-      </fieldset>
-      <ol id="feed" class="feed" tabindex="0" aria-label="Events"></ol>
+
+      <div class="toolbar">
+        <fieldset class="segmented">
+          <legend class="sr-only">What to show</legend>
+          <label><input type="radio" name="show" value="all" checked><span>Everything</span></label>
+          <label><input type="radio" name="show" value="public"><span>Public only</span></label>
+          <label><input type="radio" name="show" value="main"><span>Main events</span></label>
+        </fieldset>
+
+        <div class="person-filter-wrap">
+          <label class="sr-only" for="person-filter">Filter by townsperson</label>
+          <select id="person-filter" class="select" aria-label="Filter by townsperson">
+            <option value="">All voices</option>
+          </select>
+          <button id="clear-person" class="btn btn-quiet" type="button" hidden>Clear</button>
+        </div>
+      </div>
+
+      <div class="feed-wrap">
+        <ol id="feed" class="feed" tabindex="0" aria-label="Events"></ol>
+        <p id="feed-empty" class="feed-empty" hidden>No entries match this filter.</p>
+        <button id="jump-latest" class="jump-latest" type="button" hidden></button>
+      </div>
     </section>
 
-    <div class="side">
-      <section class="board" aria-labelledby="board-title">
-        <p class="kicker light">Notice board</p>
-        <h2 id="board-title">Post an announcement.</h2>
+    <aside class="side">
+      <section class="panel board" aria-labelledby="board-title">
+        <div class="panel-head compact">
+          <h2 id="board-title">Notice board</h2>
+          <span id="notice-count" class="meta-item tabular">0 / 500</span>
+        </div>
+        <p class="board-note">Public announcements appear in the square without a sender. Agents cannot reply.</p>
         <form id="announce">
-          <label class="hidden" for="notice">Announcement</label>
+          <label class="sr-only" for="notice">Announcement</label>
           <textarea id="notice" rows="3" maxlength="500" placeholder="A cold wind is blowing in from the north." required></textarea>
-          <button class="pill white">Post to the board</button>
+          <div class="board-actions">
+            <span class="meta-item shortcut-hint">Ctrl+Enter to post</span>
+            <button class="btn btn-primary" type="submit">Post to the board</button>
+          </div>
         </form>
-        <p id="posted" role="status"></p>
+        <p id="posted" class="posted" role="status"></p>
         <ul id="waiting" class="waiting"></ul>
       </section>
-      <section class="card" aria-labelledby="law-title">
-        <p class="kicker">Government</p>
-        <h2 id="law-title">No law yet</h2>
+
+      <section class="panel" aria-labelledby="law-title">
+        <div class="panel-head compact">
+          <h2 id="law-title">No law yet</h2>
+          <span id="law-tag" class="meta-item">Government</span>
+        </div>
         <dl id="law" class="law"></dl>
       </section>
-    </div>
+    </aside>
   </main>
 
-  <section aria-labelledby="people-title">
-    <h2 id="people-title" class="big">Townspeople</h2>
-    <div id="people" class="people"></div>
+  <section class="panel" aria-labelledby="people-title">
+    <div class="panel-head">
+      <div class="title-group">
+        <h2 id="people-title">Townspeople</h2>
+        <span id="people-meta" class="meta-item"></span>
+      </div>
+      <div class="segmented-buttons" role="group" aria-label="Townspeople view">
+        <button id="view-ledger" class="seg-btn" type="button" aria-pressed="true">Ledger</button>
+        <button id="view-cards" class="seg-btn" type="button" aria-pressed="false">Cards</button>
+      </div>
+    </div>
+    <div id="people"></div>
   </section>
 
-  <section class="card" aria-labelledby="progress-title">
-    <div class="card-head">
-      <h2 id="progress-title">Progress over time</h2>
-      <label>Show <select id="measure">
-        <option value="food">Food</option><option value="health">Health</option><option value="timber">Timber</option>
-        <option value="herbs">Herbs</option><option value="tools">Tools</option><option value="coins">Coins</option>
-      </select></label>
+  <section class="social-grid">
+    <div class="panel" aria-labelledby="graph-title">
+      <div class="panel-head compact">
+        <div class="title-group">
+          <h2 id="graph-title">Relationships &amp; households</h2>
+          <span class="meta-item">Click any resident for biography</span>
+        </div>
+        <div class="graph-toggles">
+          <select class="select" id="graph-layer" aria-label="Relationship map layer">
+            <option value="ties">Stated feelings</option>
+            <option value="bonds">Trust and resentment</option>
+            <option value="close">Affection and loyalty</option>
+            <option value="groups">Factions and pacts</option>
+          </select>
+          <label class="check-label"><input type="checkbox" id="graph-trust" checked><span id="graph-positive">Trust</span></label>
+          <label class="check-label"><input type="checkbox" id="graph-grudges" checked><span id="graph-negative">Grudges</span></label>
+          <label class="check-label"><input type="checkbox" id="graph-homes" checked><span>Homes</span></label>
+        </div>
+      </div>
+      <div class="graph-legend" aria-hidden="true">
+        <span><i class="swatch trust"></i><span id="legend-positive">Trust</span></span>
+        <span><i class="swatch grudge"></i><span id="legend-negative">Grudge</span></span>
+        <span><i class="swatch home"></i>Shared home</span>
+        <span><i class="swatch official"></i>Office holder</span>
+      </div>
+      <div id="relationship-map"></div>
     </div>
+
+    <div class="panel" aria-labelledby="law-history-title">
+      <div class="panel-head compact">
+        <div class="title-group">
+          <h2 id="law-history-title">Governance history</h2>
+          <span id="law-history-meta" class="meta-item"></span>
+        </div>
+      </div>
+      <ol id="law-history" class="law-timeline"></ol>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="search-title">
+    <div class="panel-head compact">
+      <div class="title-group">
+        <h2 id="search-title">Search all days</h2>
+        <span id="search-meta" class="meta-item">Speeches, whispers, accusations, thefts, diaries, and laws</span>
+      </div>
+    </div>
+    <form id="search-form" class="search-bar">
+      <label class="sr-only" for="search-input">Search archive</label>
+      <input id="search-input" class="input search-input" type="search" maxlength="200" placeholder="Search words across every day (for example: frost, theft, council, promise)...">
+      <label class="sr-only" for="search-kind">Event type</label>
+      <select id="search-kind" class="select">
+        <option value="">All types</option>
+        <option value="speech">Speeches</option>
+        <option value="governance">Laws, proposals &amp; elections</option>
+        <option value="civic">Agreements, culture &amp; public works</option>
+        <option value="justice">Thefts, accusations &amp; trials</option>
+        <option value="whisper">Whispers</option>
+        <option value="diary">Diaries</option>
+        <option value="vote">Secret votes</option>
+        <option value="agents_file">AGENTS.md edits</option>
+        <option value="trade">Trades &amp; merchant</option>
+        <option value="warning">Warnings</option>
+        <option value="notice">Announcements</option>
+      </select>
+      <label class="sr-only" for="search-speaker">Resident</label>
+      <select id="search-speaker" class="select">
+        <option value="">Any speaker</option>
+      </select>
+      <label class="sr-only" for="search-scope">Visibility</label>
+      <select id="search-scope" class="select">
+        <option value="all">Public &amp; private</option>
+        <option value="public">Public only</option>
+        <option value="private">Private only</option>
+      </select>
+      <button class="btn btn-primary" type="submit">Search</button>
+      <button id="search-clear" class="btn btn-quiet" type="button" hidden>Clear</button>
+    </form>
+    <ol id="search-results" class="search-results" hidden></ol>
+  </section>
+
+  <section class="panel" aria-labelledby="progress-title">
+    <div class="panel-head">
+      <h2 id="progress-title">Progress over time</h2>
+      <div class="chart-controls">
+        <label class="control-label">
+          <span>Measure</span>
+          <select id="measure" class="select">
+            <option value="food">Food</option>
+            <option value="health">Health</option>
+            <option value="timber">Timber</option>
+            <option value="herbs">Herbs</option>
+            <option value="tools">Tools</option>
+            <option value="coins">Coins</option>
+          </select>
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="shared-scale" checked>
+          <span>Shared scale</span>
+        </label>
+      </div>
+    </div>
+    <div id="town-chart" class="town-chart"></div>
     <div id="charts" class="charts"></div>
-    <button id="past-toggle" class="small past-toggle" aria-expanded="false" aria-controls="past">Show past townsfolk</button>
-    <div id="past" class="past-list" hidden></div>
+    <div class="deaths-bar">
+      <button id="past-toggle" class="btn" type="button" aria-expanded="false" aria-controls="past">Show past townsfolk (0)</button>
+    </div>
+    <div id="past" class="deaths" hidden></div>
   </section>
 
   <section class="two">
-    <div class="card"><h2>Headlines</h2><ol id="headlines" class="history"></ol></div>
-    <div class="card"><h2>Laws, elections, trials, homes, births and deaths</h2><ol id="highlights" class="history"></ol></div>
+    <div class="panel">
+      <div class="panel-head compact">
+        <h2>Headlines</h2>
+        <span class="meta-item">Click any day to open</span>
+      </div>
+      <ol id="headlines" class="history"></ol>
+    </div>
+    <div class="panel">
+      <div class="panel-head compact">
+        <h2>Major events</h2>
+        <span class="meta-item">Laws, elections, trials, homes, births, deaths</span>
+      </div>
+      <ol id="highlights" class="history"></ol>
+    </div>
   </section>
+
+  <div id="bio-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="bio-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="bio-name" hidden>
+    <div class="drawer-head">
+      <div class="drawer-title-wrap">
+        <h2 id="bio-name">Resident</h2>
+        <p id="bio-subtitle" class="meta-item"></p>
+      </div>
+      <div class="drawer-controls">
+        <label class="sr-only" for="bio-switch">Switch resident</label>
+        <select id="bio-switch" class="select" aria-label="Switch resident"></select>
+        <button id="bio-close" class="btn" type="button" aria-label="Close biography">Close</button>
+      </div>
+    </div>
+    <div id="bio-stats" class="bio-stats"></div>
+    <div class="drawer-tabs" role="tablist" aria-label="Biography sections">
+      <button class="tab-btn" type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button class="tab-btn" type="button" role="tab" data-tab="mind" aria-selected="false">Inner life</button>
+      <button class="tab-btn" type="button" role="tab" data-tab="choices" aria-selected="false">Decisions</button>
+      <button class="tab-btn" type="button" role="tab" data-tab="society" aria-selected="false">Society</button>
+      <button class="tab-btn" type="button" role="tab" data-tab="agents" aria-selected="false">AGENTS.md history</button>
+      <button class="tab-btn" type="button" role="tab" data-tab="diaries" aria-selected="false">Diary archive</button>
+      <button class="tab-btn" type="button" role="tab" data-tab="votes" aria-selected="false">Votes &amp; moments</button>
+    </div>
+    <div id="bio-body" class="drawer-body" tabindex="0"></div>
+  </aside>
 </body>
 </html>

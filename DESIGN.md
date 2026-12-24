@@ -15,19 +15,21 @@
   empty until the next election or a new law. With a dead leader or council, the whole town decides.
 - **The clerk cannot remove anyone.** It can only call a vote. Losing power leaves the rest of the law as it was.
 - **What agents write cannot pass for a fact.** Speeches are one line, promises and the town record cannot close their
-  own quotation marks, and a post cannot be called "leader", "clerk" or someone's name.
+  own quotation marks, campaign words and the names of groups and customs are always quoted, and a post cannot be called "leader", "clerk" or someone's name.
 - **A day counts only when it is finished.** Luck depends only on the town and the day number, so replaying a day
   gives the same dice. The agents may still say different things.
 - **Announcements wait at night.** One posted after work ends is read the next morning, so everyone hears it.
 - **Memory is limited on purpose.** Recent diary pages are kept and older ones are folded into a short life story,
-  so prompts still fit the model after hundreds of days.
+  and the agent recalls up to four ranked experiences. The observer archive retains the daily records.
 - **The town never dies out.** It is topped up to 3 people, and newcomers stop at 14. Children of the town have no such limit,
   apart from a technical one of 20 people and children together, because more would not fit in the model's memory.
 - **Code knows the truth, the town does not.** Code records who stole and shows it only to you. The town has to judge by
   what people saw and said, so it can convict the innocent.
-- **Families are found out, not explained.** The agents are asked only who they want to spend the evening with. No prompt
+- **Families are found out, not explained.** The agents choose who to spend time with. No prompt
   explains homes, children or ageing. Everyone in town is an adult, so only adults can share a home. Children are not
   agents until they are 18.
+- **Land wears out by the share of the town working it,** not the number of people, so a bigger town does not starve just
+  by being bigger. Tired land gives less, but never less than a worker's own food for the day in weather that allows it.
 - **Coins come from work.** Paying for each day of work means anyone who works can afford to eat, as long as there is food to
   buy. The merchant buys for less than they sell, so nobody can get rich by trading in circles.
 - **A prompt always fits.** The day's talk is cut to the room that is left after what a person knows and is asked.
@@ -44,8 +46,10 @@
 - Code checks that the proof is about the person accused, and that a whisper does not talk about its own listener as
   someone else (`town/stories.py`). A mixed-up reply is asked for once more, then only that part is dropped and noted as
   trouble. Code never checks if the proof is true, so people can still lie.
-- Code does not check whether promises in laws are kept. It is up to the town to notice and accuse someone.
+- Structured delivery pledges are checked automatically. The town interprets free-form promises and decides whether to accuse anyone.
 - Backups are on the same disk as the town, so they do not protect against losing the Mac.
 - More people make longer days, because they take turns on one model.
-- The security scan flags the model address, the file paths and the weather dice. Checked by hand: the address is
-  fixed to this Mac, the page serves a fixed list of files, `--db` is typed by you, and the dice protect nothing.
+- With a cloud model the town's words leave the computer. That has to be chosen, never happens by default, and a key is only
+  sent over https and never follows a redirect.
+- The security scan flags the model address, the file paths and the weather dice. Checked by hand: the local address must be
+  on this computer, the page serves a fixed list of files, `--db` is typed by you, and the dice protect nothing.

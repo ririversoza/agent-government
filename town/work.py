@@ -1,6 +1,7 @@
 """What people can do in a day, and what the day then does to them."""
 from dataclasses import dataclass, replace
 
+from town import environment
 from town.world import (FOOD_NEEDED_PER_DAY, FULL_HEALTH, MAX_FIELDS, STORE, STORE_PRICE, WAGE, Law, Person, Town, add_items,
                         bury)
 
@@ -41,6 +42,8 @@ class DayReport:
     health: int = 0
     change: int = 0
     died: bool = False
+    produced: int = 0
+    completed: bool = True
 
     def text(self) -> str:
         meal = "ate well" if self.ate == FOOD_NEEDED_PER_DAY else "ate only half a meal" if self.ate else "had nothing to eat"
@@ -50,6 +53,10 @@ class DayReport:
 
 def makes(person: Person, kind: str, town: Town, weather: str) -> int:
     """How much one day of this work brings in."""
+    return environment.adjust(town, person, kind, _base_yield(person, kind, town, weather))
+
+
+def _base_yield(person, kind, town, weather):
     tool = 1 if person.items.get("tools", 0) else 0
     if kind == "farm":
         return max(0, (6 if person.job == "farmer" else 3) + town.fields + tool + FARM_WEATHER[weather])
@@ -66,7 +73,7 @@ def makes(person: Person, kind: str, town: Town, weather: str) -> int:
     raise ValueError(f"no such work: {kind}")
 
 
-USES_TIMBER = ("make tools", "improve the fields", "shelter")
+USES_TIMBER = ("make tools", "improve the fields", "shelter", *(verb + " " + project for project in environment.PROJECTS for verb in ("research","maintain","build")))
 PRODUCT = {"farm": "food", "forage": "food", "cut timber": "timber", "gather herbs": "herbs", "make tools": "tools"}
 
 
@@ -89,17 +96,18 @@ def possible_work(person: Person, town: Town, weather: str) -> dict:
     if herbs >= 1:
         jobs += [(Work("heal", p.name), f"uses 1 herb, gives {p.name} {makes(person, 'heal', town, weather)} health")
                  for p in town.people if p.health < FULL_HEALTH]
+    jobs.extend((Work(k), desc) for k, desc in environment.available(town, person))
     jobs.append((REST, "gives you 1 extra health"))
     if weather == "frost":
-        uses = {"make tools": 1, "improve the fields": FIELD_COST, "shelter": shelter_cost(person)}
+        uses = {**dict.fromkeys(USES_TIMBER, 2), "make tools": 1, "improve the fields": FIELD_COST, "shelter": shelter_cost(person)}
         jobs = [(work, gives + "; DANGER: leaves you no timber of your own to burn in tonight's frost"
                  if work.kind in uses and timber - uses[work.kind] < 1 else gives) for work, gives in jobs]
     return {work.label(person.name): (work, gives) for work, gives in jobs}
 
 
 def _do_work(town: Town, works: dict, weather: str, luck) -> tuple:
-    """Apply everyone's work. Returns the town, what each person did, and healing received."""
-    did, healing, made = {}, {}, 0
+    """Return town, descriptions, healing, output quantities and names who completed work."""
+    did, healing, made, produced, completed = {}, {}, 0, {}, set()
     for name in town.names():
         person, work = town.person(name), works.get(name)
         if work is None:
@@ -109,14 +117,16 @@ def _do_work(town: Town, works: dict, weather: str, luck) -> tuple:
         if work.label(name) not in allowed:
             did[name] = f"could not {work.told(name)} after all, and rested"
             work = REST
+        else:
+            completed.add(name)
         change, note = {}, ""
         if work.kind in PRODUCT:
-            amount = makes(person, work.kind, town, weather)
+            amount = produced[name] = makes(person, work.kind, town, weather)
             change = {PRODUCT[work.kind]: amount}
             note = f"chose to {work.told(name)} and got {amount} {PRODUCT[work.kind]}"
             if work.kind == "make tools":
                 change = {**change, "timber": -1}
-            elif work.kind in ("farm", "cut timber") and person.items.get("tools", 0) and luck() < TOOL_BREAKS:
+            elif work.kind in ("farm", "cut timber") and person.items.get("tools", 0) and luck() < TOOL_BREAKS / (2 if "workshop" in town.society.get("projects", {}) else 1):
                 change = {**change, "tools": -1}
                 note += ", but a tool broke"
         elif work.kind == "improve the fields":
@@ -129,13 +139,16 @@ def _do_work(town: Town, works: dict, weather: str, luck) -> tuple:
             healing = {**healing, work.target: healing.get(work.target, 0) + makes(person, "heal", town, weather)}
         elif work.kind == "rest":
             healing = {**healing, name: healing.get(name, 0) + 1}
+        else:
+            town, note, change = environment.execute(town, person, work.kind)
+            note = f"chose to {work.kind} and {note}"
         made += change.get("food", 0)
         if work.kind != "rest":
             change = {**change, "coins": WAGE}
         person = town.person(name)
         town = town.with_person(replace(person, items=add_items(person.items, change)))
         did.setdefault(name, note or f"chose to {work.told(name)}")
-    return replace(town, food_made=made), did, healing
+    return replace(town, food_made=made), did, healing, produced, completed
 
 
 def _mouths(town: Town, name: str) -> int:
@@ -176,7 +189,7 @@ def _may_use_store(town: Town) -> list:
 
 def store_queue(town: Town, weather: str, works: dict, luck) -> tuple:
     """Who will need the store tonight, looking ahead without changing anything. Returns ({name: food needed}, food there)."""
-    town, _, _ = _do_work(town, works, weather, luck)
+    town, *_ = _do_work(town, works, weather, luck)
     town, _ = _collect(town, town.law)
     town = _feed_children(town)
     needs = {p.name: min(FOOD_NEEDED_PER_DAY - p.items.get("food", 0), p.items.get("coins", 0) // STORE_PRICE)
@@ -217,14 +230,14 @@ def _spoil(town: Town) -> Town:
     """Big heaps of food rot a little each night, so nobody can hoard for ever."""
     def rot(items, keeps):
         return add_items(items, {"food": -((max(0, items.get("food", 0) - keeps) + 3) // 4)})
-    return replace(town, store=rot(town.store, STORE_FOOD_THAT_KEEPS),
-                   people=tuple(replace(p, items=rot(p.items, FOOD_THAT_KEEPS)) for p in town.people))
+    return replace(town, store=rot(town.store, STORE_FOOD_THAT_KEEPS + 40 * ("granary" in town.society.get("projects", {}))),
+                   people=tuple(replace(p, items=rot(p.items, FOOD_THAT_KEEPS + 15 * ("preservation" in town.society.get("projects", {})))) for p in town.people))
 
 
 def live_day(town: Town, weather: str, works: dict, luck, first: tuple = ()) -> tuple:
     """Work, share, eat, face the weather. `luck()` gives numbers from 0 to 1. `first` eat first from the store. Returns (town, reports, gifts)."""
     start = {p.name: p.health for p in town.people}
-    town, did, healing = _do_work(town, works, weather, luck)
+    town, did, healing, produced, completed = _do_work(town, works, weather, luck)
     town, given = _collect(town, town.law)
     town = _feed_children(town)
     town, ate = _use(town, "food", FOOD_NEEDED_PER_DAY, first)
@@ -239,9 +252,10 @@ def live_day(town: Town, weather: str, works: dict, luck, first: tuple = ()) -> 
         harm += FROST_HARM if weather == "frost" and not burned[name] else 0
         mending = 0 if hunger or harm else 1
         health = max(0, min(FULL_HEALTH, person.health - hunger - harm + mending + healing.get(name, 0)))
-        lost = person.shelter and weather == "storm" and luck() < STORM_BREAKS_SHELTER
+        lost = person.shelter and weather == "storm" and luck() < STORM_BREAKS_SHELTER / (3 if "reinforcement" in town.society.get("projects", {}) else 1)
         note = did[name] + (", and the storm broke their shelter" if lost else "")
-        reports.append(DayReport(name, note, ate[name], hunger, harm, health, health - start[name], health == 0))
+        reports.append(DayReport(name, note, ate[name], hunger, harm, health, health - start[name], health == 0,
+                                 produced.get(name, 0), name in completed))
         if health:
             living.append(replace(person, health=health, shelter=person.shelter and not lost))
         else:

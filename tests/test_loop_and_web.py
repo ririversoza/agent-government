@@ -156,7 +156,7 @@ class Web(Base):
     def setUp(self):
         super().setUp()
         self.record.load_town(starting_town)
-        self.server = TownServer(0, TownLoop(self.open_record), self.open_record)
+        self.server = TownServer(0, TownLoop(self.open_record, model_label="Azure Foundry · test"), self.open_record)
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -180,8 +180,52 @@ class Web(Base):
         after = day["events"][0]["id"]
         self.assertEqual(json.loads(self.call("GET", f"/api/day?day=0&after={after}")[1])["events"], [])
         self.assertEqual(self.call("GET", "/api/day?day=99")[0], 404)
-        self.assertEqual({self.call("GET", p)[0] for p in ("/", "/app.js", "/chart.js", "/style.css", "/api/live", "/api/progress")}, {200})
+        self.assertEqual({self.call("GET", p)[0] for p in ("/", "/app.js", "/chart.js", "/graph.js", "/style.css", "/favicon.svg", "/api/live", "/api/progress")}, {200})
+        self.assertEqual(json.loads(self.call("GET", "/api/live")[1])["model"], "Azure Foundry · test")
         self.assertEqual({self.call("GET", p)[0] for p in ("/run.py", "/../run.py", "/data/t.db")}, {404})
+
+    def test_laws_search_and_person_biography_endpoints(self):
+        first_law = {"author": "Odo", "title": "First Pact", "method": "majority", "leader": None,
+                     "food_share": 1, "timber_share": 0, "store_for": "anyone", "rule": "Help each other.",
+                     "day": 1, "council": [], "council_name": "", "posts": {}}
+        second_law = {"author": "Wren", "title": "Winter Council", "method": "council", "leader": None,
+                      "food_share": 2, "timber_share": 1, "store_for": "givers", "rule": "",
+                      "day": 4, "council": ["Odo", "Wren"], "council_name": "Elders",
+                      "posts": {"storekeeper": ["Wren", "Keeper"]}}
+        self.record.event(1, "law", "Clerk", "First Pact passed.", first_law)
+        self.record.event(2, "speech", "Odo", "We must save 100% of our timber.")
+        self.record.event(2, "whisper", "Odo", "To Wren: watch the store.", "Wren", private=True)
+        self.record.event(2, "diary", "Odo", "Stored extra food before frost.", private=True)
+        self.record.event(2, "agents_file", "Odo", 'Added: "Check food every morning."', private=True)
+        self.record.event(3, "vote", "Odo", "I support this.", [True], private=True)
+        self.record.event(3, "election", "Clerk", "Elected. Keeper: Wren.")
+        self.record.event(4, "law", "Clerk", "Winter Council passed.", second_law)
+
+        status, body = self.call("GET", "/api/laws")
+        laws = json.loads(body)["laws"]
+        self.assertEqual((status, len(laws), laws[0]["active"], laws[0]["law"]["title"]), (200, 2, True, "Winter Council"))
+        self.assertEqual(laws[1]["duration"], 3)
+        self.assertEqual(len(laws[1]["milestones"]), 1)
+        self.assertTrue(any("Daily food share: 1 -> 2" in c for c in laws[0]["changes"]))
+        self.assertTrue(any("Office created: Keeper (Wren)" in c for c in laws[0]["changes"]))
+
+        status, body = self.call("GET", "/api/search?q=100%25&scope=public")
+        found = json.loads(body)
+        self.assertEqual((status, found["total"], found["matches"][0]["speaker"]), (200, 1, "Odo"))
+        self.assertEqual(json.loads(self.call("GET", "/api/search?kind=whisper&scope=private")[1])["total"], 1)
+
+        status, body = self.call("GET", "/api/person?name=Odo")
+        bio = json.loads(body)
+        self.assertEqual((status, bio["name"], bio["status"]), (200, "Odo", "living"))
+        self.assertEqual((len(bio["diaries"]), len(bio["edits"]), len(bio["votes"])), (1, 1, 1))
+        self.assertEqual(bio["stats"]["laws_passed"], 1)
+        self.assertEqual(self.call("GET", "/api/person?name=NobodyHere")[0], 404)
+
+        dead_town = replace(starting_town(), day=5, dead=(("Odo", "builder", 5, "hunger"),))
+        self.record.show_day(dead_town.without("Odo"), "spring")
+        status, body = self.call("GET", "/api/person?name=Odo")
+        dead_bio = json.loads(body)
+        self.assertEqual((status, dead_bio["status"], dead_bio["ended_day"], dead_bio["cause"]), (200, "dead", 5, "hunger"))
 
     def test_announce_and_pause(self):
         self.assertEqual(self.call("POST", "/api/announce", {"text": " Rain  soon "})[0], 200)

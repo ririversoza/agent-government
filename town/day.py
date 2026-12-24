@@ -2,7 +2,7 @@
 import re
 from dataclasses import asdict, replace
 
-from town import dealings, offices, prompts as p
+from town import strategy, consequences, civic, environment, learning, mind, dealings, offices, prompts as p
 from town.agents_file import edit_lines
 from town.brain import BadReply
 from town.danger import find_dangers
@@ -37,13 +37,14 @@ class Day:
 
     def __init__(self, town, record, ask):
         self.day = town.day + 1
-        self.town, self.record, self.ask = town, record, ask
+        self.town, self.record, self.ask = mind.prepare(town), record, ask
         self.heard = ()          # what everyone in the square has seen or heard today
         self.vital = frozenset()     # where in `heard` the news that must reach everyone is
         self.changes = []        # facts for the clerk's headline
         self.morning = True
         self.listening = True    # nobody reads the board at night, so late news waits for the morning
         self.warned = set()
+        self.ballot_chain = None
         self.works = {}          # {name: the job they have chosen today}
         self.night_facts = ""
         self.died = []           # [(person, day, cause)], so their AGENTS.md can be kept
@@ -60,6 +61,8 @@ class Day:
     # --- talking and listening -------------------------------------------------------------------------
 
     def _public(self, kind, speaker, text, data=None):
+        consequences.public(self, kind, speaker, text, data)
+        mind.observe(self.town, self.day, kind, speaker, text, data)
         self.record.event(self.day, kind, speaker, text, data)
         if kind in NEVER_CUT:
             self.vital |= {len(self.heard)}
@@ -78,6 +81,9 @@ class Day:
 
     def _private(self, kind, speaker, text, data=None):
         """Saved for the page only. Never added to `heard`, so no agent can see it."""
+        if kind == "vote" and speaker in self.town.society["minds"]:
+            learning.record(self.town.society["minds"][speaker], self.day, "private ballot",
+                            f"{data} · {text}", chain=self.ballot_chain)
         self.record.event(self.day, kind, speaker, text, data, private=True)
 
     def _read_board(self):
@@ -91,7 +97,13 @@ class Day:
             self._read_board()
         try:
             who = role()
-            room = min(MOST_HEARD, MOST_PROMPT - len(who) - len(task))
+            if hasattr(role, "resident"):
+                extra = learning.context(self.town, role.resident, task)
+                who += ("\n" + extra)[:max(0, MOST_PROMPT - len(who) - len(task) - 1500)]
+            if len(who) + len(task) + 20 > MOST_PROMPT:
+                # Preserve the full ballot and task. Compress older personal context first.
+                who = who[:max(0, MOST_PROMPT - len(task) - 20)]
+            room = min(MOST_HEARD, MOST_PROMPT - len(who) - len(task) - 20)
             return self.ask(who, f"Today so far:\n{self._so_far(room)}\n\n{task}", fields, check)
         except BadReply as error:
             self._private("trouble", TOWN, f"An agent's reply could not be used, so it was skipped ({error}).")
@@ -109,7 +121,10 @@ class Day:
         return check
 
     def _as(self, name):
-        return lambda: p.person_role(self.town.person(name), self.town, self.day)
+        def role():
+            return p.person_role(self.town.person(name), self.town, self.day)
+        role.resident = name
+        return role
 
     def _as_clerk(self):
         return p.clerk_public_role(self.town, self.day)
@@ -146,6 +161,8 @@ class Day:
         dealings.pass_the_years(self)
         self.town, new = welcome_newcomers(self.town, self.day)
         self.town = replace(self.town, weather=weather_for(self.town, self.day), day=self.day)
+        mind.dawn(self.town)
+        civic.settle(self)
         self.morning = False
         self._show()
         self._public("weather", TOWN, f"Day {self.day}, {season_of(self.day)}. The weather is {WEATHER[self.town.weather]}.",
@@ -269,7 +286,14 @@ class Day:
         return self._runoff(plans, best, voters) if len(best) > 1 else best[0] if best else None
 
     def _listed(self, plans):
-        return "\n".join(f'Plan {i + 1} by {law.author}, "{law.title}": {law.describe(self.town.names())}' for i, law in enumerate(plans))
+        lines = [f'Plan {i + 1} by {law.author}, "{law.title}": {law.describe(self.town.names())}'
+                 for i, law in enumerate(plans)]
+        if sum(map(len, lines)) > 14000:
+            # Keep all terms, dropping repeated explanations of offices and voting methods.
+            lines = [f"Plan {i+1} by {law.author}, {law.title}. {law.method} {law.leader or ''} "
+                     f"{law.council_name} {', '.join(law.council)}. Food {law.food_share}, timber {law.timber_share}, "
+                     f"store {law.store_for}. {law.rule} Posts {law.posts}" for i,law in enumerate(plans)]
+        return "\n".join(lines)
 
     def _leader_decides(self, plans):
         options = [f"plan {i + 1}" for i in range(len(plans))] + ["keep the law"]
@@ -309,6 +333,7 @@ class Day:
         plans = dealings.clean_plans(self, plans, convicted)
         if not plans:
             return
+        self.ballot_chain = f"law:{self.day}"
         winner = self._vote(plans)
         if winner is None:
             old = "There is still no law." if self.town.law == NO_LAW else f'"{self.town.law.title}" stays.'
@@ -318,6 +343,7 @@ class Day:
         self.town = replace(self.town, law=plans[winner])
         self._public("law", CLERK, f'New law, "{self.town.law.title}" by {self.town.law.author}. '
                      f"{self.town.law.describe(self.town.names())}", asdict(self.town.law))
+        civic.enact(self)
         self.changes.append(f'new law "{self.town.law.title}" by {self.town.law.author}')
         self._warn()
 
@@ -328,6 +354,8 @@ class Day:
         jobs = possible_work(person, self.town, self.town.weather)
         others = [n for n in self.town.names() if n != name] + [STORE]
         task, fields = p.work_task(jobs, person, self.town, others)
+        recommended, why = strategy.advice(self.town, person, jobs)
+        task += f" Your experience suggests {recommended} ({why}). Choose this or any other valid job."
         chief = holder(self.town, "work_chief")
         if order:
             task += p.order_received(chief, title_of(self.town.law, "work_chief"), order)
@@ -335,11 +363,20 @@ class Day:
         reply = self._turn(self._as(name), task, fields)
         if reply is None:
             return REST
+        m = self.town.society["minds"][name]
+        learning.predict(m, self.day, reply["work"], reply.get("chance",-1), words(reply["thought"]), self.town.weather)
+        m["forecast"]["suggested"] = recommended
+        if reply.get("initiative", "none") != "none":
+            before = len(m.get("decisions", []))
+            civic.act(self, name, reply)
+            if before == len(m.get("decisions", [])):
+                learning.record(m, self.day, reply["initiative"], "No change. Check resources, counterpart and terms.")
+                mind.remember(m, self.day, "attempt", f"{reply['initiative']} did not go through.", reply["with_person"], 46)
         self._private("thought", name, f"{words(reply['thought'])} (Plans to {reply['work'].replace('your own', 'their own').replace('yourself', 'themself')}.)")
         if reply["trade_with"] != "nobody" and reply["give_amount"] > 0:
             self._offer(name, reply)
         if reply["steal_from"] != "nobody":
-            dealings.theft(self, name, reply["steal_from"], reply["steal_item"])
+            dealings.theft(self, name, reply["steal_from"], reply["steal_item"], reply.get("theft_chance", -1))
         work = jobs[reply["work"]][0]
         if order:
             offices.answer_order(self, name, order, work, reply["answer"])
@@ -350,6 +387,7 @@ class Day:
         give = {offer["give_item"]: offer["give_amount"]}
         get = {offer["get_item"]: offer["get_amount"]} if offer["get_amount"] > 0 else {}
         if get and taker == STORE:      # buying happens at night, so do not take their goods for nothing
+            strategy.risk(self.town.society["minds"][giver], self.day, "trade", -1, False, taker)
             self._private("trouble", giver, "Tried to buy from the common store now. Buying happens at night, so nothing changed hands.")
             return
         if set(give) & set(get):
@@ -357,10 +395,12 @@ class Day:
         try:
             after = trade(self.town, giver, taker, give, get)
         except ValueError:
+            strategy.risk(self.town.society["minds"][giver], self.day, "trade", offer.get("trade_chance",-1), False, taker)
             self._private("trouble", giver, f"Wanted to swap {p.listing(give)} for {p.listing(get)} with {taker}, but "
                           "one of them does not have that much.")
             return
         if not get:
+            consequences.transfers(self, giver, taker, give, get, True)
             self.town = after
             self._public("trade", giver, f"{giver} gives {p.listing(give)} to {taker}.")
             if taker != STORE:
@@ -371,7 +411,11 @@ class Day:
                            "Give a short answer to them.", {"speech": p.TEXT, "accept": p.YES_NO},
                            otherwise={"speech": "(no answer)", "accept": "no"})
         yes = reply["accept"] == "yes"
-        if yes:         # trade again on the town as it is now: a notice read meanwhile may have changed the clerk's plans
+        m = self.town.society["minds"][giver]
+        strategy.risk(m, self.day, "trade", offer.get("trade_chance",-1), yes, taker)["chain"] = f"trade:{self.day}:{giver}"
+        consequences.transfers(self, giver, taker, give, get, yes)
+        if yes:
+            mind.practice(m, "trade", self.day)
             self.town = trade(self.town, giver, taker, give, get)
         self._public("trade" if yes else "refusal", taker,
                      f"{giver} offered {p.listing(give)} for {p.listing(get)}. {taker} "
@@ -384,6 +428,9 @@ class Day:
         first = offices.serve_store(self, works)
         self.town, reports, given = live_day(self.town, self.town.weather, works,
                                               day_luck(self.town.seed, self.day).random, first)
+        learning.outcomes(self.town, works, reports)
+        consequences.effects(self.town, reports, given)
+        environment.cycle(self.town, reports, works)
         facts = [report.text() for report in reports]
         facts += [f"{name} gave {p.listing(gift)} to the common store." for name, gift in given.items()]
         self._public("work", TOWN, "\n".join(facts), [asdict(r) for r in reports])
@@ -413,6 +460,7 @@ class Day:
         if not reply:
             return "nobody"
         dealings.change_feeling(self, name, reply)
+        learning.reflect(self.town, self.town.person(name), reply)
         page = f"Day {self.day}: {words(reply['diary'])[:250]}"
         self._private("diary", name, words(reply["diary"]))
         person = self.town.person(name)
@@ -439,21 +487,28 @@ class Day:
 
     def live(self):
         """Play the whole day and return the town as it is afterwards. Saves the day only once it is complete."""
+        phase = getattr(self.record, "mark_phase", lambda *args: None)
         self.record.begin_day(self.day)
+        phase("Morning", self.day)
         self._wake()
         offices.elect(self)
         self._warn()        # a new storekeeper can change who is at risk
+        phase("Meeting", self.day)
         self._meet()
         self._show()
+        phase("Work", self.day)
         dealings.open_market(self, self.town.names())
         orders = offices.give_orders(self)
         for name in self.town.names():
-            self.works = {**self.works, name: self._choose_work(name, orders.get(name))}
+            self.works = {**self.works, name: self._choose_work(name, orders.get(name) if holder(self.town, "work_chief") else None)}
             self._warn()        # a job can use up the timber someone needs tonight
         self._show()
+        phase("Night", self.day)
         self._night(self.works)
+        phase("Diary", self.day)
         offices.write_record(self)
         dealings.evening(self, {name: self._remember(name) for name in self.town.names()})
+        civic.generations(self)
         headline = self._headline()
         self.record.finish_day(self.town, headline, self.died)
         return self.town

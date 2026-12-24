@@ -13,6 +13,8 @@ def feel(town: Town, name: str, about: str, change: int, why: str) -> Town:
     person = town.person(name)
     if not person or not change or about == name or about not in town.names():
         return town
+    from town.mind import change as update_bond
+    update_bond(town, name, about, change, why)
     score = max(-STRONGEST, min(STRONGEST, person.ties.get(about, (0, ""))[0] + change))
     return town.with_person(replace(person, ties={**person.ties, about: (score, tidy(why)[:LONGEST_WHY])}))
 

@@ -28,6 +28,7 @@ def elect(day):
     names = {what: post_name(town.law, what) for what in seats}
     day._public("election_call", CLERK, "Election today. To be chosen: " + ", ".join(
         f"{names[what]} ({count} seats)" if what == "council" else names[what] for what, count in seats.items()) + ".")
+    day.ballot_chain = f"election:{day.day}"
     task, fields = p.ballot_task(town, seats, names)
     ballots = {}
     for voter in town.names():
@@ -68,6 +69,7 @@ def hear_rally(day, rallied: list):
             return
     else:
         day._public("ruling", CLERK, "More than half the town has rallied, so there must be a vote.")
+    day.ballot_chain = f"recall:{day.day}"
     task, fields = p.recall_task(rulers)
     ballots = {}
     for voter in day.town.names():

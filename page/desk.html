@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Government</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,400&display=swap">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desk.css">
+<script type="module" src="/desk.js"></script>
+</head>
+<body>
+<aside id="rail"><a href="#overview" id="brand"><svg viewBox="0 0 42 44" aria-hidden="true"><path d="M4 4h34v20q0 10-17 17Q4 34 4 24Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 16 21 8l12 8v2H9zm2 12h20v2H11zm2-8h3v7h-3zm7 0h3v7h-3zm7 0h3v7h-3z" fill="currentColor"/></svg><span>Agent<br>Government</span></a><nav id="navigation"></nav></aside>
+<div id="screen">
+<header id="controls"><button id="menu" aria-label="Toggle navigation"></button><span id="section"></span><button id="palette" aria-label="Find a page or resident"></button>
+<span class="push"></span><button id="status" title="Simulation controls">Connecting</button>
+<select id="viewer" aria-label="Observer perspective"></select>
+<button id="notice" title="Post announcement" aria-label="Post announcement"></button><button id="pause">Pause</button><button id="run" aria-label="Run until">▾</button></header>
+<div id="error" role="alert" hidden></div>
+<main id="content"><div id="heading"><h1 id="title">Town overview</h1><div id="dates"></div></div>
+<div id="progression"></div><div id="page" aria-live="off"></div></main>
+</div>
+<nav id="mobile"></nav><dialog id="modal"></dialog><dialog id="bio-drawer"></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

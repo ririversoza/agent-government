@@ -43,7 +43,7 @@ def may_be_tried(town: Town, name: str, day: int) -> bool:
 def possible_charges(town: Town, day: int) -> list:
     """Only what someone could really have done: no theft charge if nothing is missing, no broken promise if none was made."""
     fresh = town.last_theft is not None and day - town.last_theft <= THEFT_IS_FRESH
-    real = {"theft": fresh, "breaking a promise": bool(town.law.rule), "abusing a post": bool(in_power(town) or any(holder(town, post) for post in town.law.posts))}
+    real = {"theft": fresh, "breaking a promise": bool(town.law.rule) or any(c["status"] == "late" for c in town.society.get("contracts", [])), "abusing a post": bool(in_power(town) or any(holder(town, post) for post in town.law.posts))}
     return [charge for charge in CHARGES if real[charge]]
 
 

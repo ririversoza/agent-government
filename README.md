@@ -1,14 +1,15 @@
 # Agent government
 
 A clerk (the lead agent) and a town of agents (the sub-agents) who have to feed themselves, survive the weather
-and work out how to govern each other. Days run until you stop them. Everything runs on one local model, taking
-turns. Nothing leaves this Mac.
+and work out how to govern each other. Days run until you stop them. Agents take turns on one local model, and nothing
+leaves your computer, unless you choose a cloud model yourself.
 
 ## What you need
 
-- A Mac with about 6 GB of memory free for the model (built and tested on an M5 with 16 GB)
-- Python 3.12. There is nothing to install with pip
-- [LM Studio](https://lmstudio.ai) with the `qwen/qwen3.5-9b` model downloaded
+- Python 3.12 or newer. There is nothing to install with pip
+- [LM Studio](https://lmstudio.ai) with the `qwen/qwen3.5-9b` model downloaded, and about 6 GB of memory free for it
+  (built and tested on a Mac, an M5 with 16 GB)
+- Or, if you choose it, a cloud model: see [Use a cloud model](#use-a-cloud-model)
 
 A sample of what five days look like: [transcripts/trial-town.md](transcripts/trial-town.md) (from an early version).
 
@@ -25,11 +26,59 @@ If something kills it outright, the model stays loaded until it has been idle fo
 | Option | What it does |
 |---|---|
 | `--days 20` | Stop after day 20 |
-| `--keep-awake` | Stop the Mac from sleeping while it runs |
+| `--keep-awake` | Stop the computer from sleeping while it runs (Windows and macOS) |
 | `--db data/other.db` | Use a different town. A new file name starts a new town |
 | `--port 8751` | Use another port |
+| `--provider azure` / `--provider local` | Choose the local model (default) or Azure Foundry OpenAI |
+| `--endpoint URL` | Override `AZURE_OPENAI_ENDPOINT` (or the address of a local model on this computer, which you start yourself) |
+| `--deployment NAME` | Override `AZURE_OPENAI_DEPLOYMENT` (or local model name) |
+| `--api-version VERSION` | Override `AZURE_OPENAI_API_VERSION` |
+| `--reasoning-effort LEVEL` | Override `AZURE_OPENAI_REASONING_EFFORT` |
+| `--max-tokens N` | Override `AZURE_OPENAI_MAX_TOKENS` |
 
-You can only post public announcements, on the page or from a terminal:
+## Use a cloud model
+
+This is off unless you ask for it with `--provider azure`, or `MODEL_PROVIDER=azure` in `.env`. Having a key set is not
+enough to turn it on. **Everything the townspeople read and say, and your announcements, is then sent to that service,
+and it can cost money.** There is no spending limit in this program, so set one with the service.
+
+It works with Azure Foundry OpenAI and a deployed chat model, such as `gpt-4.1-mini`, `gpt-4o-mini` or `gpt-5-mini`.
+
+Copy `.env.example` to `.env` (or export the same variables in your shell):
+
+    MODEL_PROVIDER=azure
+    AZURE_OPENAI_ENDPOINT=https://YOUR-RESOURCE-NAME.services.ai.azure.com/openai/v1/
+    AZURE_OPENAI_DEPLOYMENT=gpt-4.1-mini
+    AZURE_OPENAI_API_KEY=your-api-key
+
+Supported endpoint formats:
+
+- Foundry or Azure OpenAI v1 base URL (`https://<resource>.services.ai.azure.com/openai/v1/` or `https://<resource>.openai.azure.com/openai/v1/`)
+- Resource URL (`https://<resource>.services.ai.azure.com` or `https://<resource>.openai.azure.com`)
+- Foundry project endpoint (`https://<resource>.services.ai.azure.com/api/projects/<project>`)
+- Full deployment Target URI copied from Azure AI Foundry (`https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=...`)
+
+Optional variables:
+
+- `AZURE_OPENAI_BEARER_TOKEN`: use a Microsoft Entra ID bearer token instead of `AZURE_OPENAI_API_KEY`
+- `AZURE_OPENAI_API_VERSION`: set if you want legacy `/openai/deployments/<deployment>/chat/completions?api-version=...` routing
+- `AZURE_OPENAI_REASONING_EFFORT`: set for reasoning deployments (for example `low`, `medium`, or `none` on models that support it)
+- `AZURE_OPENAI_MAX_TOKENS`: override the per-turn completion token limit (defaults to `1000`, or `2000` for reasoning models)
+- `AZURE_OPENAI_TEMPERATURE`: override temperature (omitted automatically for reasoning models that do not allow custom temperature)
+
+## Observer interface
+
+The main page opens the town overview. The original single-page interface is still available at [/classic](http://127.0.0.1:8750/classic). Restart the Python server after upgrading to load the new routes. A partial day runs again from the last completed save.
+
+- Select a phase to find its first visible event. Use the playback button in Town activity to replay the feed. The arrow beside Pause controls the live simulation, even when you are browsing an earlier day. A pause takes effect at the next safe boundary after an in-flight model call.
+- Use the day picker, the bracket keys, or a swipe across the heading to browse history. Choose Live to return. Older saves retain recorded events, but some historical mind and community snapshots are unavailable. Phase labels for those days are estimates.
+- Select a name for a profile. Mind shows memory and emotional history. Choices links decisions to outcomes and marks uncertain connections. The eye in the ledger opens a quick view.
+- Choose Public, a resident, or Omniscient in the header. These are observation filters on the local app. Anyone with access to the computer can still switch to Omniscient or open the classic interface.
+- Ctrl+K or Cmd+K opens search. System adjusts theme, spacing, reading mode, and replay speed. Bookmarks, watchlists, and preferences stay in the browser. Day exports contain the selected perspective's visible data, including private records in Omniscient mode.
+
+## Announcements
+
+You can post public announcements on the page or from a terminal.
 
     python3.12 announce.py "A storm is coming."
 
@@ -54,6 +103,25 @@ You can only post public announcements, on the page or from a terminal:
 - A flood stops all crops, but people can still forage. Floods only come if you announce one. Announced weather can last
   up to 10 days and start up to 3 days ahead.
 - Announced newcomers can arrive until the town has 14 adults.
+
+## Inner life and learning
+
+Opening a resident’s biography gives you three more views after the first completed day on this version.
+
+| View | What to try |
+|---|---|
+| **Inner life** | Choose an emotion, need, skill or trait to plot over time. Search memories by person or experience. Compare testimony with the observer’s theft records. |
+| **Decisions** | Expand a work choice to compare the forecast with the outcome. Inspect connected events, contracts, strategies, goals and past reflections. |
+| **Society** | Compare both directions of a relationship. Inspect wellbeing, family history, factions, land, projects, customs and discoveries. |
+
+The relationship map can also show trust and resentment, affection and loyalty, or factions and pacts.
+The day view follows the selected day. The detailed biography follows the latest completed life record, including the final record of someone who has left.
+
+An already running Python process picks up the new simulation code on restart. To keep an in-progress day, let it finish first.
+Use the same database and provider when you start it again. Existing saves initialize from each resident’s own diary,
+notes, relationships and life story. Earlier days keep their original records. Psychological history begins with the upgrade.
+
+See [How residents learn](SOCIETY.md) for actions, rules, limits and reproducible offline comparisons.
 
 ## Coins and the merchant
 
@@ -105,7 +173,7 @@ to vote to remove a leader or council; then everyone decides the law again. A fa
 Each person's file is in `data/government-agents/<Name>/AGENTS.md`. Only its owner can change it: edits you make
 by hand are replaced.
 
-On the page, **Show past townsfolk** under the progress charts lists everyone who died or was banished: the cause or
+On the page, **Show past townsfolk** under Households, or under the progress charts on the classic page, lists everyone who died or was banished: the cause or
 the verdict, and what that person did and ate in their last five days.
 
 **While you were away** appears when you come back after at least one finished day: big news, and the worst fight.
@@ -136,6 +204,8 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/stories.py` | Whether an accusation or whisper is about the right person |
 | `town/day.py`, `town/loop.py` | One day from morning to night, and running day after day |
 | `town/brain.py`, `town/model_server.py` | Asking the model, and starting and stopping it |
+| `town/mind.py`, `town/learning.py`, `town/strategy.py` | Memory, emotions, beliefs, goals, skills and adaptive advice |
+| `town/civic.py`, `town/consequences.py`, `town/environment.py` | Agreements, institutions, succession, connected decisions and ecology |
 | `town/record.py` | Saves everything to `data/government.db` |
 | `town/web.py`, `page/` | The live page |
 

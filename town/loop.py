@@ -2,6 +2,7 @@
 import sqlite3
 import threading
 import traceback
+import time
 from datetime import date
 
 from town.brain import ModelAsleep, ask as ask_model
@@ -17,13 +18,79 @@ class Stopped(Exception):
 
 
 class TownLoop(threading.Thread):
-    def __init__(self, open_record=Record, ask=ask_model, wake_model=lambda: None, last_day=None):
+    def __init__(self, open_record=Record, ask=ask_model, wake_model=lambda: None, last_day=None, model_label=""):
         super().__init__(name="town", daemon=True)
         self.open_record, self.ask_model, self.wake_model, self.last_day = open_record, ask, wake_model, last_day
+        self.model_label = model_label
         self.stopping = threading.Event()
         self.status = {"state": "starting", "detail": ""}
         self.record = None
         self.backup = {"last": None, "error": ""}
+        self.phase = ""
+        self.today = 0
+        self.current = ""
+        self.started = None
+        self.turns = self.failures = 0
+        self.latency = 0
+        self.until = {}
+        self.control_lock = threading.Lock()
+
+    def control(self, record, body):
+        mode = body.get("mode")
+        if mode not in ("turn","phase","day","until","event","pause","resume"):
+            raise ValueError("Unknown run control")
+        if mode == "until" and (type(body.get("day")) is not int or body["day"] <= record.finished_day()):
+            raise ValueError("Choose an unfinished day.")
+        if mode=="event" and body.get("kind") not in ("death","birth","home","theft","trial","law","election","alliance","project","pledge","late","discovery","shortage","warning","injury","separation"):
+            raise ValueError("Choose an event.")
+        with self.control_lock:
+            self.until = {} if mode in ("pause","resume") else dict(mode=mode,kind=body.get("kind"),day=body.get("day"),name=str(body.get("name",""))[:40])
+            record.set_paused(mode=="pause")
+
+    def _check(self, boundary, kind="", speaker="", text="", data=None):
+        with self.control_lock:
+            rule=self.until
+            if not rule:
+                return
+            mode=rule["mode"]
+            hit=mode==boundary or (mode=="until" and boundary=="day" and self.today>=rule["day"])
+            if boundary=="day" and mode=="phase":
+                hit=True
+            if boundary=="event" and mode=="event":
+                event=rule["kind"]
+                name=rule["name"]
+                hit=(event==kind and (not name or name==speaker or name in text))
+                if event=="injury" and kind=="work":
+                    hit=any(r["change"]<0 and (not name or r["name"]==name) for r in data)
+                if event=="late" and kind=="pledge":
+                    hit=data["status"]=="late" and (not name or name in text)
+                if event=="separation" and kind=="home":
+                    hit=("separated" in text or "alone" in text) and (not name or name in text)
+                if event=="discovery" and kind=="work":
+                    hit=any("discovered " in r["did"] and (not name or name==r["name"]) for r in data)
+            if hit:
+                self.record.set_paused(True)
+                self.until={}
+
+    def _gate(self):
+        while self.record.is_paused():
+            self._set("paused")
+            self._rest(.15)
+        self._rest(0)
+
+    def _phase(self,phase,day):
+        if phase!="Morning":
+            self._check("phase")
+        self.phase,self.today=phase,day
+        self._gate()
+
+    def diagnostics(self):
+        client=getattr(self.ask_model,"__self__",None)
+        started=self.started
+        return dict(phase=self.phase,day=self.today,current=self.current,
+                    seconds=round(time.monotonic()-started) if started else 0,
+                    turns=self.turns,failures=self.failures,latency=round(self.latency,2),
+                    tokens=getattr(client,"total_tokens",0),until=self.until)
 
     def _set(self, state, detail=""):
         self.status = {"state": state, "detail": detail}
@@ -35,17 +102,38 @@ class TownLoop(threading.Thread):
     def _ask(self, *args):
         """Ask the model, but first respect pause and stop. If the model is away, keep trying for ever."""
         while True:
-            while self.record.is_paused():
-                self._set("paused")
-                self._rest(0.5)
-            self._rest(0)
+            self._gate()
             try:
                 self._set("running")
-                return self.ask_model(*args)
+                fields=args[2]
+                action=next((title for key,title in (("diary","writing a diary"),("work","choosing work"),
+                    ("accept","considering an offer"),("propose","reviewing the law"),("guilty","weighing evidence"),
+                    ("plan_1","voting"),("headline","closing the day"),("story","reviewing memories"),
+                    ("buy_amount","trading"),("speech","speaking")) if key in fields),"taking a turn")
+                who=args[0].split(",")[0].removeprefix("You are ") if "Your own AGENTS.md" in args[0] else "Clerk"
+                self.current=f"{who} · {action}"
+                self.started=time.monotonic()
+                try:
+                    result=self.ask_model(*args)
+                except ModelAsleep:
+                    self.failures+=1
+                    raise
+                except Exception:
+                    self.failures+=1
+                    self._check("turn")
+                    raise
+                finally:
+                    self.latency=time.monotonic()-self.started
+                    self.started=None
+                    self.current=""
+                    self.turns+=1
+                self._check("turn")
+                return result
             except ModelAsleep as error:
-                self._set("waiting", f"{error}. Trying again every {RETRY_SECONDS} seconds.")
+                wait = max(RETRY_SECONDS, getattr(error, "retry_after", None) or 0)
+                self._set("waiting", f"{error}. Trying again in {int(round(wait))} seconds.")
                 self.wake_model()
-                self._rest(RETRY_SECONDS)
+                self._rest(wait)
 
     def _back_up(self):
         """A backup that fails must be seen on the page, but must not stop the town."""
@@ -58,11 +146,17 @@ class TownLoop(threading.Thread):
 
     def run(self):
         self.record = self.open_record()
+        self.record.on_phase=self._phase
+        self.record.on_event=lambda *args:self._check("event",*args)
         try:
             town = self.record.load_town(starting_town)
             self._back_up()
             while self.last_day is None or town.day < self.last_day:
+                self._gate()
                 town = Day(town, self.record, self._ask).live()
+                if min(town.society["resources"].values()) < 20:
+                    self._check("event","shortage")
+                self._check("day")
                 print(f"Day {town.day} done. {len(town.people)} people, law: {town.law.title}", flush=True)
                 self._back_up()
             self._set("finished", f"Reached day {town.day}.")

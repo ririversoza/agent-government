@@ -136,6 +136,7 @@ class Town:
     last_theft: int | None = None    # the day something last went missing
     voted_on: int = 0        # the last election day that is over
     seed: int = 1
+    society: dict = field(default_factory=dict)  # private day copy, committed with the town
 
     def names(self) -> list:
         return [p.name for p in self.people]
