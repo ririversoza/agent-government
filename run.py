@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     options.add_argument("--day-every", type=float, default=0, metavar="MINUTES",
                          help="start a new day at most this often (default: 0, no waiting)")
     options.add_argument("--phone", action="store_true",
-                         help="also show a view-only page to phones on your own network, 10 ports higher; use only on a network you trust")
+                         help="also open the page to phones on your own network, 10 ports higher, to look and post announcements; use only on a network you trust")
     args = options.parse_args(argv)
     if not 0 <= args.day_every <= 7 * 24 * 60:
         options.error("--day-every must be from 0 to 10080 minutes")
@@ -175,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Using local LM Studio model {config.model} at {config.endpoint}", flush=True)
     print(f"The town is at http://127.0.0.1:{args.port}  (Ctrl-C to stop)", flush=True)
     if server.phone:
-        print(f"Phones on this network can look at the town at {server.phone.link() or '(no home network found)'}", flush=True)
+        print(f"Phones on this network can look and post announcements at {server.phone.link() or '(no home network found)'}", flush=True)
         threading.Thread(target=server.phone.serve_forever, name="phone", daemon=True).start()
     loop.start()
     try:

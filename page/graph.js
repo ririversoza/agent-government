@@ -13,7 +13,7 @@ function svg(tag, attrs = {}, text) {
 
 function postsOf(name, law) {
   const held = Object.values(law?.posts ?? {}).filter(([who]) => who === name).map(([, title]) => title);
-  if (law?.method === "leader" && law.leader === name) held.unshift("Leader");
+  if (law?.leader === name) held.unshift("Leader");
   if (law?.method === "council" && (law.council ?? []).includes(name)) held.unshift(law.council_name || "Council");
   return held;
 }

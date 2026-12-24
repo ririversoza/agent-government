@@ -85,10 +85,8 @@ def _pay(town: Town, payer: str, most: int, to: str) -> tuple:
 
 
 def without_posts(law: Law, name: str) -> Law:
-    """The same law with this person's posts and seat left empty, until the next election or a new law."""
-    if law.method == "leader" and law.leader == name:
-        law = replace(law, method="majority", leader=None)
-    return replace(law, council=tuple("" if n == name else n for n in law.council),
+    """The same law with this person's posts left empty, until the next election or a new law."""
+    return replace(law, leader=None if law.leader == name else law.leader,
                    posts={k: ("", title) if n == name else (n, title) for k, (n, title) in law.posts.items()})
 
 

@@ -3,94 +3,102 @@
 Each function takes the running `Day` and uses its `_turn`, `_public` and `_private`.
 """
 from collections import Counter
-from dataclasses import asdict, replace
+from dataclasses import replace
 
 from town import prompts as p
-from town.government import (after_recall, first_election_due, first_leader, hold_election, holder, in_power, posts_to_fill, rally_strength,
-                             title_of)
+from town.government import (after_recall, first_round, hold_election, holder, in_power, leader_needed, posts_to_fill,
+                             rally_strength, second_round, title_of)
 from town.weather import day_luck
 from town.work import store_queue
-from town.world import Law, tidy
+from town.world import tidy
 
 CLERK = "Clerk"
 
 
-def post_name(law, what: str) -> str:
-    return "leader" if what == "leader" else law.council_name if what == "council" else title_of(law, what)
+def elect(day):
+    """The town votes on its leader when it needs one, and on every post made by law on the fixed election days."""
+    leading, posts = leader_needed(day.town, day.day), posts_to_fill(day.town, day.day)
+    if not leading and not posts:
+        day.town = replace(day.town, voted_on=day.day)
+        return
+    titles = [*(["leader"] if leading else []), *(title_of(day.town.law, post) for post in posts)]
+    day._public("election_call", CLERK, f"Election today. To be chosen: {', '.join(titles)}.")
+    luck = day_luck(day.town.seed, day.day).random
+    lines, winners = [], {}
+    if leading:
+        line, leader = _elect_leader(day, luck)
+        lines.append(line)
+        winners |= {"leader": [leader]} if leader else {}
+    if posts:
+        for post, (won, votes) in _elect_posts(day, posts, luck).items():
+            title = title_of(day.town.law, post)
+            lines.append(f"{title[:1].upper()}{title[1:]}: {won} (votes: {_tally(votes)}).")
+            winners[post] = [won]
+            day.changes.append(f"{won} elected {title}")
+    day.town = replace(day.town, voted_on=day.day)
+    day._show()
+    day._public("election", CLERK, f"{'Elected. ' if winners else ''}{' '.join(lines)}", winners)
 
 
-def elect_first_leader(day):
-    """Day 1: everyone speaks once, then votes in secret for a leader or for nobody."""
-    task, fields = p.campaign_task(day.day)
-    day._public("election_call", CLERK, "The town has no law yet. Today it may choose a first leader, or nobody.")
+def _tally(votes: dict) -> str:
+    return ", ".join(f"{name} {n}" for name, n in votes.items()) or "nobody voted"
+
+
+def _elect_leader(day, luck) -> tuple:
+    """Everyone speaks once, then votes in secret. Without more than half, the top two face a second vote.
+    Returns (the result in words, the leader or None)."""
+    task, fields = p.campaign_task(day.town, day.day)
     for name in day.town.names():
         reply = day._turn(day._as(name), task, fields, day._own_words(name))
         if reply:
             day._public("speech", name, reply["speech"])
     day.ballot_chain = f"election:{day.day}"
+    names = day.town.names()
+    votes = _ask_for_leader(day, names)
+    if not votes:
+        day.changes.append("no leader was elected, because nobody voted")
+        return "No leader was chosen, because nobody voted. The town votes again tomorrow.", None
+    leader, finalists = first_round(votes, names, luck)
+    lots = False
+    if not leader:
+        day._public("count", CLERK, f"First vote for leader: {_tally(Counter(votes.values()))}. Nobody has more than half, so there "
+                    f"is a second vote between {' and '.join(finalists)}.")
+        votes = _ask_for_leader(day, finalists)
+        leader, lots = second_round(votes, finalists, luck)
+    day.town = replace(day.town, law=replace(day.town.law, leader=leader))
+    day.changes.append(f"{leader} elected leader")
+    return (f"Leader: {leader} (votes: {_tally(Counter(votes.values()))})." +
+            (" The second vote was a tie, so they drew lots." if lots else "")), leader
+
+
+def _ask_for_leader(day, candidates) -> dict:
+    task, fields = p.leader_ballot_task(candidates, len(candidates) < len(day.town.people))
     votes = {}
     for voter in day.town.names():
-        reply = day._turn(day._as(voter), *p.first_ballot_task(day.town))
+        reply = day._turn(day._as(voter), task, fields)
         if reply:
             votes[voter] = reply["leader"]
             day._private("vote", voter, day.clean(reply["reason"]), f"leader: {reply['leader']}")
-    leader = first_leader(day.town, votes, day_luck(day.town.seed, day.day).random)
-    tally = ", ".join(f"{name} {n}" for name, n in Counter(votes.values()).most_common()) or "nobody voted"
-    day.town = replace(day.town, voted_on=day.day)
-    if not leader:
-        day._public("election", CLERK, f"No leader was chosen (votes: {tally}).", {})
-        day.changes.append("no first leader was elected")
-        return
-    law = Law("the town", "The First Election", "leader", leader=leader, day=day.day)
-    day.town = replace(day.town, law=law)
-    lot = " Tied people drew lots." if _tied(votes, leader) else ""
-    day._public("election", CLERK, f"Elected. Leader: {leader} (votes: {tally}).{lot}", {"leader": [leader]})
-    day._public("law", CLERK, f'New law, "{law.title}". {law.describe(day.town.names())}', asdict(law))
-    day.changes.append(f"{leader} elected the first leader")
-    day._show()
+    return votes
 
 
-def _tied(votes: dict, leader: str) -> bool:
-    counts = Counter(votes.values())
-    return any(n == counts[leader] for name, n in counts.items() if name != leader)
-
-
-def elect(day):
-    """On election day, vote on every post."""
-    town = day.town
-    if first_election_due(town, day.day):
-        return elect_first_leader(day)
-    seats = posts_to_fill(town, day.day)
-    if not seats:
-        day.town = replace(town, voted_on=day.day)
-        return
-    names = {what: post_name(town.law, what) for what in seats}
-    day._public("election_call", CLERK, "Election today. To be chosen: " + ", ".join(
-        f"{names[what]} ({count} seats)" if what == "council" else names[what] for what, count in seats.items()) + ".")
-    day.ballot_chain = f"election:{day.day}"
-    task, fields = p.ballot_task(town, seats, names)
+def _elect_posts(day, posts: list, luck) -> dict:
+    titles = {post: title_of(day.town.law, post) for post in posts}
+    task, fields = p.ballot_task(day.town, titles)
     ballots = {}
-    for voter in town.names():
+    for voter in day.town.names():
         reply = day._turn(day._as(voter), task, fields)
         if reply:
-            ballots[voter] = {what: [reply["council_1"], reply["council_2"]] if what == "council" else [reply[what]]
-                              for what in seats}
-            picked = "; ".join(f"{names[what]}: {' and '.join(dict.fromkeys(who))}" for what, who in ballots[voter].items())
+            ballots[voter] = {post: reply[post] for post in posts}
+            picked = "; ".join(f"{titles[post]}: {who}" for post, who in ballots[voter].items())
             day._private("vote", voter, day.clean(reply["reason"]), picked)
-    # day.town, not the copy above: a notice read during the vote may have changed the clerk's plans
-    day.town, results = hold_election(day.town, seats, ballots, day_luck(town.seed, day.day).random)
-    day.town = replace(day.town, voted_on=day.day)
-    day._show()
-    lines = []
-    for what, (won, votes) in results.items():
-        tally = ", ".join(f"{name} {n}" for name, n in votes.items()) or "nobody voted"
-        lines.append(f"{names[what][:1].upper()}{names[what][1:]}: {', '.join(won)} (votes: {tally}).")
-        day.changes.append(f"{' and '.join(won)} elected {names[what]}")
-    day._public("election", CLERK, "Elected. " + " ".join(lines), {k: list(v[0]) for k, v in results.items()})
+    # day.town, not an earlier copy: a notice read during the vote may have changed the clerk's plans
+    day.town, results = hold_election(day.town, posts, ballots, luck)
+    return results
 
 
 def hear_rally(day, rallied: list):
-    """People have turned to the clerk against whoever is in power. The clerk may call a vote; the town decides."""
+    """People have turned to the clerk against the leader. The clerk may call a vote; the town decides."""
     strength = rally_strength(day.town, rallied)
     if not rallied:
         return
@@ -119,20 +127,19 @@ def hear_rally(day, rallied: list):
     day.town, removed = after_recall(day.town, ballots, day.day)
     day._show()
     count = f"{sum(ballots.values())} of {len(day.town.people)} voted to remove {rulers}."
-    day._public("recall", CLERK, f"{count} " + (f"{rulers} no longer decide{'s' if ' and ' not in rulers else ''} alone. "
-                "The law stays, but from now on more than half of the town must say yes to change it." if removed else
+    day._public("recall", CLERK, f"{count} " + (f"{rulers} is no longer the leader. The law stays, and the town "
+                "elects a leader tomorrow." if removed else
                 "That is not more than half of the town, so nothing changes."))
     day.changes.append(f"the town {'removed' if removed else 'voted to keep'} {rulers}")
 
 
 def give_orders(day) -> dict:
-    """The work chief may order a few people to do a job. Returns {name: job}."""
-    chief = holder(day.town, "work_chief")
+    """The leader may order a few people to do a job. Returns {name: job}."""
+    chief = holder(day.town, "leader")
     others = [n for n in day.town.names() if n != chief]
     if not chief or not others:
         return {}
-    title = title_of(day.town.law, "work_chief")
-    task, fields = p.orders_task(day.town, title, others)
+    task, fields = p.orders_task(day.town, others)
     reply = day._turn(day._as(chief), task, fields)
     if not reply:
         return {}
@@ -143,7 +150,7 @@ def give_orders(day) -> dict:
             orders.setdefault(name, reply[f"job_{i + 1}"])
     if orders:
         told = "; ".join(f"{name} is to {job}" for name, job in orders.items())
-        day._public("order", chief, f"As {title}: {told}. {day.clean(reply['speech'])}", orders)
+        day._public("order", chief, f"As leader: {told}. {day.clean(reply['speech'])}", orders)
     return orders
 
 
@@ -151,7 +158,7 @@ def answer_order(day, name: str, order: str, work, answer: str):
     """Refusing is allowed, but everybody hears about it."""
     if work.kind == order:
         return
-    chief = holder(day.town, "work_chief")
+    chief = holder(day.town, "leader")
     day._public("defiance", name, f"{name} refuses {chief}'s order to {order} and will {work.told(name)}: {day.clean(answer)}")
     day.changes.append(f"{name} refused {chief}'s order to {order}")
 

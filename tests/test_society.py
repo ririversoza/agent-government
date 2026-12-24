@@ -488,11 +488,8 @@ class Society(unittest.TestCase):
             Law(
                 n,
                 "x" * 60,
-                method="council",
                 rule="x" * 200,
-                council=tuple(names[:5]),
-                council_name="c" * 30,
-                posts={k: (n, "y" * 30) for k in ("work_chief", "storekeeper", "secretary")},
+                posts={k: (n, "y" * 30) for k in ("storekeeper", "secretary")},
             )
             for n in names
         ]

@@ -82,11 +82,11 @@ This sends the town's words to OpenAI and costs money. On a Mac, save your key o
 
 ## Looking from your phone
 
-Start the town with `--phone`, open System on the page, and open the link there on a phone on the same Wi-Fi. Phones can look but not change anything. Anyone on the network can open it, and it is plain http, so use it only on a network you trust. A VPN on the computer can make the address wrong.
+Start the town with `--phone`, open System on the page, and open the link there on a phone on the same Wi-Fi. Phones can look and post announcements, but not pause or change anything else. Anyone on the network can do the same, and it is plain http, so use it only on a network you trust. A VPN on the computer can make the address wrong.
 
-## The first election
+## Elections
 
-Day 1 is an election day. Everyone speaks once, then votes in secret for a first leader or for nobody. A leader needs more votes than nobody got, and tied people draw lots. The leader decides the law alone until the election on day 30, unless the town rallies against them.
+The town always has an elected leader. It votes on day 1, every 30 days, and the morning after the leader dies, is banished, steps down or is removed. Everyone speaks once, then votes in secret. The winner needs more than half of the votes cast. If nobody has that, the two people with the most votes face a second vote; people who are level draw lots for a place in it, and lots also settle a tie in the second vote.
 
 ## Observer interface
 
@@ -190,19 +190,22 @@ The agents are not told any of this. They only see it happen.
 
 ## Government
 
-A town starts with no law. The agents decide whether to have any of these, who holds them, and what they are called:
+A town starts with no law. More than half of the town must say yes to make or change one, and no law can change that.
 
 | Post | What it can do |
 |---|---|
-| Leader | Decides the law alone |
-| Council | 2 to 5 people decide the law by more than half of their own votes |
-| Work chief | Orders up to 3 people a day to do a job. Anyone may refuse, but the town hears it |
+| Leader | Always elected. Speaks first at meetings, and orders up to 3 people a day to do a job. Anyone may refuse, but the town hears it. Has one vote, like everyone else |
 | Storekeeper | Says who buys food first when the common store is short, and deals with the merchant for it |
 | Secretary | Writes the town record that everyone reads, newcomers too |
 
-**Against a tyrant.** People can rally to the clerk in the debate. If at least two people and a third of the town do,
-the clerk judges whether to call a vote. If more than half do, there must be one. More than half of the whole town has
-to vote to remove a leader or council; then everyone decides the law again. A failed vote means no rally for 3 days.
+The agents decide whether to have a storekeeper and a secretary, and what they are called. They face a vote every 30 days.
+
+**Against a tyrant.** People can rally to the clerk against the leader in the debate. If at least two people and a third of
+the town do, the clerk judges whether to call a vote. If more than half do, there must be one. More than half of the whole
+town has to vote to remove the leader; then the town elects one the next morning. A failed vote means no rally for 3 days.
+
+Towns saved by older versions, which could have a council, a leader who ruled alone or a rule that everyone must agree,
+change to these rules when they are opened.
 
 Each person's file is in `data/government-agents/<Name>/AGENTS.md`. Only its owner can change it: edits you make
 by hand are replaced.

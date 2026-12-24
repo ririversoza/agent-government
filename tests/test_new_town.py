@@ -1,4 +1,4 @@
-"""Day 1's election, the pace, temptation and the view-only phone page."""
+"""Day 1's election, the pace, temptation and the phone page."""
 import http.client
 import json
 import socket
@@ -8,15 +8,15 @@ import unittest
 from dataclasses import replace
 from unittest.mock import patch
 
-from tests.fake_model import FakeModel
+from tests.fake_model import FakeModel, speaker
 from tests.test_day import only
 from tests.test_loop_and_web import Base, until
 from town import prompts
 from town.day import Day
-from town.government import first_election_due, first_leader
 from town.loop import TownLoop
 from town.people import starting_town
-from town.phone import MOST_CONNECTIONS, PhoneServer
+from town.brain import BadReply
+from town.phone import MOST_CONNECTIONS, MOST_WAITING, PhoneServer
 from town.work import possible_work
 from town.world import Law
 
@@ -34,44 +34,46 @@ class ElectionBase(Base):
 
 
 class FirstElection(ElectionBase):
-    def test_the_town_elects_a_leader_who_then_decides_alone(self):
-        town = self.live(leader=only("Wren", "Wren", "Odo"), propose="no")
-        self.assertEqual((town.law.method, town.law.leader, town.law.day, town.voted_on), ("leader", "Odo", 1, 1))
+    def test_the_town_elects_a_leader_before_it_has_any_law(self):
+        town = self.live(leader=only("Wren", "Wren", "Odo"))
+        self.assertEqual((town.law.leader, town.law.day, town.voted_on), ("Odo", 0, 1))
         [result] = self.of("election")
         self.assertIn("Leader: Odo (votes: Odo 2, Wren 1).", result["text"])
-        self.assertNotIn("lots", result["text"])
-        self.assertEqual(self.record.laws()["laws"][0]["law"]["leader"], "Odo")
-        self.assertIn("next on day 30", prompts.situation(town, 2))
+        self.assertEqual((self.of("count"), self.record.day(1)["town"]["law"]["leader"]), ([], "Odo"))
+        role = next(role for role, prompt in reversed(self.ask.seen) if role.startswith("You are Odo"))
+        self.assertIn("You are the elected leader", role)
+        self.assertIn("next on day 30", role)
 
     def test_everyone_speaks_before_the_secret_vote(self):
-        self.live(leader="Odo", propose="no")
+        self.live(leader="Odo")
         kinds = [e["kind"] for e in self.events if e["kind"] in ("election_call", "speech", "vote", "election")][:8]
         self.assertEqual(kinds, ["election_call", *["speech"] * 3, *["vote"] * 3, "election"])
         self.assertTrue(all(e["private"] for e in self.of("vote")))
 
-    def test_the_town_may_choose_nobody(self):
-        town = self.live()
-        self.assertEqual((town.law.day, town.voted_on), (0, 1))
-        self.assertIn("No leader was chosen", self.of("election")[0]["text"])
+    def test_without_a_majority_two_people_face_a_second_vote(self):
+        own = lambda role, prompt: prompt.split("pick only ")[1].split(" or ")[0] if "second and last" in prompt else speaker(role)
+        town = self.live(leader=own)
+        [first] = self.of("count")
+        self.assertIn("second vote between", first["text"])
+        self.assertIn(f"Leader: {town.law.leader} (votes: {town.law.leader} 3).", self.of("election")[0]["text"])
 
-    def test_unusable_votes_leave_no_leader(self):
-        self.assertIsNone(first_leader(starting_town(), {}, lambda: 0))
+    def test_nobody_is_not_on_the_ballot(self):
+        self.live()
+        self.assertFalse(any("nobody" in prompt for _, prompt in self.ask.seen if "Vote in secret for the leader" in prompt))
 
-    def test_counting(self):
-        town = starting_town()
-        self.assertIsNone(first_leader(town, {"Odo": "Odo", "Wren": "nobody"}, lambda: 0))
-        self.assertEqual(first_leader(town, {"Odo": "Odo", "Wren": "nobody", "Tamsin": "Odo"}, lambda: 0), "Odo")
-        lots = iter((3, 1, 2))
-        self.assertEqual(first_leader(town, {n: n for n in town.names()}, lambda: next(lots)), "Odo")
+    def test_unusable_votes_leave_the_post_empty_until_tomorrow(self):
+        ask = FakeModel()
 
-    def test_a_tie_says_that_lots_were_drawn(self):
-        self.live(leader=lambda role, _: role.removeprefix("You are ").split(",")[0], propose="no")
-        self.assertIn("Tied people drew lots.", self.of("election")[0]["text"])
-
-    def test_only_a_new_town_has_one(self):
-        self.assertTrue(first_election_due(starting_town(), 1))
-        self.assertFalse(first_election_due(starting_town(), 2))
-        self.assertFalse(first_election_due(replace(starting_town(), law=Law("x", "x", day=1)), 1))
+        def broken(role, prompt, fields, check=lambda r: r):
+            if set(fields) == {"reason", "leader"}:
+                raise BadReply("no")
+            return ask(role, prompt, fields, check)
+        town = Day(self.record.load_town(starting_town), self.record, broken).live()
+        self.assertIsNone(town.law.leader)
+        [result] = [e for e in self.record.events_of(1) if e["kind"] == "election"]
+        self.assertEqual((result["data"], result["text"]), ({}, "No leader was chosen, because nobody voted. The town votes again tomorrow."))
+        self.assertEqual(town.society["minds"]["Odo"]["emotions"]["envy"], 0)
+        self.assertIsNotNone(Day(town, self.record, FakeModel()).live().law.leader)
 
 
 class Temptation(unittest.TestCase):
@@ -126,10 +128,10 @@ class Phone(Base):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def call(self, method, path, body=None, host=None):
+    def call(self, method, path, body=None, host=None, **more):
         link = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
-            link.request(method, path, body, {"Host": host} if host else {})
+            link.request(method, path, body, {"Content-Type": "application/json", **({"Host": host} if host else {}), **more})
             answer = link.getresponse()
             return answer.status, answer.read()
         finally:
@@ -139,11 +141,19 @@ class Phone(Base):
         self.assertEqual({self.call("GET", p)[0] for p in ("/", "/desk.js", "/api/live", "/api/day", "/api/view?section=overview")}, {200})
         self.assertTrue(json.loads(self.call("GET", "/api/live")[1])["view_only"])
 
-    def test_the_phone_cannot_change_anything(self):
-        for path in ("/api/announce", "/api/pause", "/api/control"):
+    def test_the_phone_cannot_change_anything_else(self):
+        for path in ("/api/pause", "/api/control", "/api/nothing"):
             self.assertEqual(self.call("POST", path, '{"text": "x", "paused": true, "mode": "pause"}')[0], 403)
         self.assertEqual((self.record.waiting_notices(), self.record.is_paused()), ([], False))
         self.assertEqual(self.call("GET", "/classic")[0], 404)
+
+    def test_the_phone_can_post_announcements(self):
+        here = f"http://127.0.0.1:{self.port}"
+        post = lambda **more: self.call("POST", "/api/announce", '{"text": "Rain is coming."}', **more)[0]
+        self.assertEqual(post(Origin=here), 200)
+        self.assertEqual([n["text"] for n in self.record.waiting_notices()], ["Rain is coming."])
+        self.assertEqual([post(Origin="http://evil.example"), post(Origin="http://192.168.1.1"), post(**{"Content-Type": "text/plain"})], [403, 403, 415])
+        self.assertEqual([post() for _ in range(MOST_WAITING)], [200] * (MOST_WAITING - 1) + [429])
 
     def test_a_website_cannot_borrow_the_address(self):
         for host in (f"evil.example:{self.port}", "127.0.0.1:1", "127.0.0.1", f"8.8.8.8:{self.port}", "[::1]", "é"):
@@ -174,17 +184,10 @@ class Phone(Base):
 
 
 class ReviewFindings(ElectionBase):
-    def test_the_first_election_is_in_the_history_and_nobody_wrote_its_law(self):
-        town = self.live(leader="Odo", propose="no")
+    def test_the_first_election_is_in_the_history_of_the_first_law(self):
+        self.live(leader="Odo", propose=only("Wren", "yes"), food_share=1, plan_1="yes")
         [regime] = self.record.laws()["laws"]
-        self.assertEqual([m["kind"] for m in regime["milestones"]], ["election"])
-        self.assertEqual(town.law.author, "the town")
-        self.assertEqual(self.record.biography("Odo")["stats"]["laws_passed"], 0)
-
-    def test_nobody_envies_an_empty_post(self):
-        town = self.live()
-        self.assertEqual(town.society["minds"]["Odo"]["emotions"]["envy"], 0)
-        self.assertFalse(any("the town chose" in prompt for _, prompt in self.ask.seen))
+        self.assertEqual((regime["law"]["leader"], [m["kind"] for m in regime["milestones"]]), ("Odo", ["election"]))
 
     def test_a_clock_set_back_does_not_hold_the_town(self):
         loop = TownLoop(self.open_record, FakeModel(), pace=.3)

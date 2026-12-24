@@ -116,13 +116,13 @@ class Justice(unittest.TestCase):
         self.assertEqual(verdict({"a": "banishment", "b": "banishment", "c": "warning"}, 3), "banishment")
 
     def test_punishments(self):
-        law = Law("x", "x", "council", council=("Odo", "Wren"), council_name="C", posts={"secretary": ("Odo", "Scribe")}, day=1)
+        law = Law("x", "x", leader="Odo", posts={"secretary": ("Odo", "Scribe")}, day=1)
         town = replace(starting_town(), law=law)
         self.assertEqual(punish(town, "Odo", "Wren", "fine", 1)[0].store["coins"], 5)
         self.assertEqual(punish(town, "Odo", "Wren", "pay back", 1)[0].person("Wren").items["coins"], 6)
         self.assertEqual(punish(town, "Odo", "Wren", "warning", 1)[0], town)
         lost = punish(town, "Odo", "Wren", "loses posts", 1)[0]
-        self.assertIn("C (Wren; empty seats: 1) decides", lost.law.describe(lost.names()))
+        self.assertEqual((lost.law.leader, lost.law.posts), (None, {"secretary": ("", "Scribe")}))
         self.assertIn("The post of Scribe is empty", lost.law.describe(lost.names()))
         gone = punish(town, "Odo", "Wren", "banishment", 7)[0]
         self.assertEqual((gone.names(), gone.gone, gone.dead), (["Tamsin", "Wren"], (("Odo", 7),), ()))
@@ -326,12 +326,11 @@ class ReviewFindings(DayTests):
         town = self.live(replace(starting_town(), law=law), model)
         self.assertEqual((town.law.food_share, town.law.posts), (1, {"storekeeper": ("", "Keeper")}))
 
-    def test_a_banished_person_cannot_become_leader_the_same_day(self):
-        model = FakeModel(accuse=only("Wren", "Odo", "nobody"), guilty="yes", punishment="banishment",
-                          propose=only("Wren", "yes"), method="leader", leader="Odo", plan_1="yes")
-        town = self.live(robbed_town(), model)
+    def test_a_banished_leader_is_replaced_the_next_morning(self):
+        town = replace(robbed_town(), law=Law("x", "x", leader="Odo", day=1))
+        town = self.live(town, FakeModel(accuse=only("Wren", "Odo", "nobody"), guilty="yes", punishment="banishment"))
         self.assertIsNone(town.law.leader)
-        self.assertIn("falls away", self.events("ruling")[0]["text"])
+        self.assertIn(self.live(town, FakeModel()).law.leader, town.names())
 
     def test_trying_to_buy_from_the_store_by_day_costs_nothing(self):
         town = with_items(replace(starting_town(), store={"food": 20}), "Odo", timber=2, coins=6)
@@ -340,11 +339,11 @@ class ReviewFindings(DayTests):
         town = self.live(town, model)
         self.assertEqual((self.events("trade"), town.person("Odo").items["coins"], town.person("Odo").health), ([], 4, 10))
 
-    def test_nobody_is_called_dead_who_is_not(self):
-        law = Law("x", "x", "council", council=("", ""), council_name="C", day=1)
-        self.assertIn("nobody is left on the council", prompts.situation(replace(starting_town(), law=law), 2))
-        led = replace(starting_town(), law=Law("x", "x", "leader", leader="Ghost", day=1))
-        self.assertIn("Ghost is gone", prompts.situation(led, 2))
+    def test_an_empty_leadership_is_told_as_it_is(self):
+        led = replace(starting_town(), law=Law("x", "x", leader="Ghost", day=1))
+        self.assertIn("has no leader now", prompts.situation(led, 2))
+        self.assertNotIn("Ghost", prompts.situation(led, 2))
+        self.assertIn("Odo is the elected leader", prompts.situation(replace(led, law=Law("nobody", "No law yet", leader="Odo")), 2))
 
     def test_the_rule_for_a_trial_is_told_as_it_is(self):
         town = robbed_town()
@@ -367,19 +366,14 @@ class ReviewFindings(DayTests):
     def test_a_post_can_only_be_abused_by_someone_who_holds_one(self):
         def charges(**law):
             return possible_charges(replace(starting_town(), law=Law("x", "x", day=1, **law)), 1)
-        self.assertEqual(charges(method="council", council=("Odo", "Wren"), council_name="C"), ["abusing a post"])
+        self.assertEqual(charges(leader="Odo"), ["abusing a post"])
         self.assertEqual(charges(posts={"secretary": ("", "S")}), [])
-        self.assertEqual(charges(method="leader", leader="Ghost"), [])
+        self.assertEqual(charges(leader="Ghost"), [])
 
     def test_saying_i_have_no_proof_accuses_nobody(self):
         for proof in ("I have no proof.", " "):
             self.live(robbed_town(), FakeModel(accuse=only("Wren", "Odo", "nobody"), proof=proof, guilty="yes"))
             self.assertEqual((self.events("accusation"), self.events("trial")), ([], []))
-
-    def test_a_council_that_a_trial_made_too_small_is_not_voted_on(self):
-        law = Law("Wren", "x", "council", council=("Odo", "Wren"), council_name="C", day=1)
-        day = Day(starting_town(), self.record, FakeModel())
-        self.assertEqual([clean_plans(day, [law], who) for who in (None, "Tamsin", "Odo")], [[law], [law], []])
 
     def test_the_death_notice_names_who_really_inherits(self):
         town = replace(starting_town(), planned=((1, "storm"),), store={})

@@ -38,16 +38,14 @@ class Meetings(DayTests):
         self.assertEqual((town.law.author, town.law.food_share), ("Wren", 2))
         self.assertGreater(town.person("Tamsin").given, 0)
 
-    def test_everyone_rule_blocks_a_plan_one_person_dislikes(self):
-        town = replace(starting_town(), law=Law("x", "All", "everyone", day=1))
-        town = self.live(town, FakeModel(propose=only("Wren", "yes"), food_share=2, plan_1=only("Odo", "no", "yes")))
-        self.assertEqual(town.law.title, "All")
-
-    def test_a_leader_decides_alone(self):
-        town = replace(starting_town(), law=Law("x", "Boss", "leader", "Odo", day=1))
-        model = FakeModel(propose=only("Wren", "yes"), food_share=2, pick="plan 1")
-        self.assertEqual(self.live(town, model).law.author, "Wren")
-        self.assertEqual(self.events("vote"), [])
+    def test_a_leader_has_one_vote_like_everyone_else(self):
+        town = replace(starting_town(), law=Law("x", "Old", leader="Odo", day=1))
+        model = FakeModel(propose=only("Wren", "yes"), food_share=2, plan_1=only("Odo", "no", "yes"))
+        after = self.live(town, model)
+        self.assertEqual((after.law.author, after.law.food_share, after.law.leader), ("Wren", 2, "Odo"))
+        town = replace(starting_town(), law=Law("x", "Old", leader="Odo", day=1))
+        after = Day(town, Record(":memory:"), FakeModel(propose=only("Odo", "yes"), food_share=2, plan_1=only("Odo", "yes", "no"))).live()
+        self.assertEqual(after.law.title, "Old")
 
     def test_a_tie_is_settled_by_a_second_vote(self):
         model = FakeModel(propose=only("Tamsin", "no", "yes"), food_share=2, plan_1="yes", plan_2="yes", pick="plan 2")

@@ -19,19 +19,12 @@ ARRIVE_AGED = (20, 45)
 DAYS_PER_YEAR = 10          # of life: people grow a year older every 10 days (page/app.js has it too)
 ADULT = 18                  # in years of life
 STORE = "Common store"
-METHODS = {
-    "majority": "more than half must say yes",
-    "everyone": "every single person must say yes",
-    "leader": "one named leader decides alone",
-    "council": "a council of 2 to 5 named members decides, by more than half of its members",
-}
-COUNCIL_SIZE = (2, 5)
 ELECTION_EVERY = 30         # days 30, 60, 90... fixed, so nobody in power can put one off
-POSTS = {
-    "work_chief": "may order up to 3 people a day to do a certain job; they may refuse, but everyone hears of it",
+POSTS = {                   # besides the elected leader, whom no law can name or remove
     "storekeeper": "decide who may buy food first when the common store is short, and trade for it with the merchant",
     "secretary": "write the official town record that everyone reads",
 }
+MAJORITY = "To change the law, more than half of the town must say yes."
 STORE_RULES = {
     "anyone": "anyone may buy from the common store",
     "givers": "only people who have given to the common store may buy from it",
@@ -79,35 +72,26 @@ class Child:
 class Law:
     author: str
     title: str
-    method: str = "majority"
-    leader: str | None = None
+    leader: str | None = None        # elected, and kept when the law changes. Never part of a plan
     food_share: int = 0
     timber_share: int = 0
     store_for: str = "anyone"
     rule: str = ""
     day: int = 0
-    council: tuple = ()      # names, when method is "council"
-    council_name: str = ""
-    posts: dict = field(default_factory=dict)    # {"work_chief": (name, title the agents gave it), ...}
+    posts: dict = field(default_factory=dict)    # {"secretary": (name, title the agents gave it), ...}
 
     def terms(self) -> tuple:
         """What the law does, ignoring its name and author."""
-        return (self.method, self.leader, self.food_share, self.timber_share, self.store_for, self.rule,
-                self.council, {post: held[0] for post, held in self.posts.items()})
+        return (self.food_share, self.timber_share, self.store_for, self.rule,
+                {post: held[0] for post, held in self.posts.items()})
 
     def describe(self, alive: list) -> str:
         """The law in words. `alive` names the living, so nobody dead is said to hold a post."""
-        seated = [name for name in self.council if name in alive]
-        empty = len(self.council) - len(seated)
-        members = ", ".join(seated) + (f"; empty seats: {empty}" if empty else "")
-        how = (f"{self.leader} is leader and decides alone" if self.method == "leader" else
-               f"{self.council_name} ({members}) decides, by more than half of its members"
-               if self.method == "council" else METHODS[self.method])
         held = [f"{name} is {title} and may {what.removeprefix('may ')}" if name in alive else f"The post of {title} is empty"
                 for post, what in POSTS.items() if post in self.posts for name, title in [self.posts[post]]]
         offices = f" {'. '.join(held)}." if held else ""
         extra = f' Promise: "{self.rule}"' if self.rule else ""
-        return (f"To change the law, {how}. Each person gives up to {self.food_share} food and "
+        return (f"{MAJORITY} Each person gives up to {self.food_share} food and "
                 f"{self.timber_share} timber a day to the common store. {STORE_RULES[self.store_for].capitalize()}.{offices}{extra}")
 
 
@@ -132,7 +116,7 @@ class Town:
     chronicle: str = ""      # the official town record, in the secretary's words
     chronicle_by: str = ""
     chronicle_day: int = 0
-    kept_on: int = 0         # the last day the town voted to keep the people in power
+    kept_on: int = 0         # the last day the town voted to keep the leader
     food_made: int | None = None     # by yesterday's work, if known
     children: tuple = ()
     lineage: dict = field(default_factory=dict)      # {name: their parents}, kept for ever
@@ -195,35 +179,19 @@ def tidy(text) -> str:
     return " ".join(str(text).replace('"', "'").split())
 
 
-def make_law(author: str, reply: dict, names: list, day: int) -> Law:
+def make_law(author: str, reply: dict, day: int) -> Law:
     """Turn an agent's proposal into a law, or raise ValueError saying what is wrong."""
     title, rule = (tidy(reply.get(key, "")) for key in ("title", "rule"))
-    method, leader, store_for = reply.get("method"), reply.get("leader"), reply.get("store_for")
+    store_for = reply.get("store_for")
     if not title:
         raise ValueError("the plan needs a title")
-    if method not in METHODS or store_for not in STORE_RULES:
-        raise ValueError("method or store_for is not one of the choices")
+    if store_for not in STORE_RULES:
+        raise ValueError("store_for is not one of the choices")
     for key in ("food_share", "timber_share"):
         if type(reply.get(key)) is not int or not 0 <= reply[key] <= MAX_SHARE:
             raise ValueError(f"{key} must be a whole number from 0 to {MAX_SHARE}")
-    if method == "leader" and leader not in names:
-        raise ValueError(f"method is leader, so leader must be one of {names}")
-    return Law(author, title[:60], method, leader if method == "leader" else None, reply["food_share"],
-               reply["timber_share"], store_for, "" if rule.lower() in ("none", "no", "") else rule[:200], day)
-
-
-def voting_method(town: Town) -> str:
-    """The method in force. If the leader, or the whole council, has died, the town falls back to a majority vote."""
-    if town.law.method == "leader" and town.law.leader not in town.names():
-        return "majority"
-    if town.law.method == "council" and not deciders(town):
-        return "majority"
-    return town.law.method
-
-
-def deciders(town: Town) -> list:
-    """The living council members, in the order they sit."""
-    return [name for name in town.law.council if name in town.names()]
+    return Law(author, title[:60], food_share=reply["food_share"], timber_share=reply["timber_share"], store_for=store_for,
+               rule="" if rule.lower() in ("none", "no", "") else rule[:200], day=day)
 
 
 def count_approvals(ballots: dict, plan_count: int) -> list:
@@ -233,9 +201,9 @@ def count_approvals(ballots: dict, plan_count: int) -> list:
     return [sum(1 for answers in ballots.values() if answers[i]) for i in range(plan_count)]
 
 
-def leading_plans(approvals: list, voters: int, method: str) -> list:
+def leading_plans(approvals: list, voters: int) -> list:
     """Plans with enough yes votes that share the top score. Two or more means a tie."""
-    needed = voters if method == "everyone" else voters // 2 + 1
+    needed = voters // 2 + 1
     top = max(approvals, default=0)
     return [i for i, yes in enumerate(approvals) if yes == top] if voters and top >= needed else []
 
@@ -283,8 +251,7 @@ def town_from_dict(data: dict) -> Town:
     lineage = {name: tuple(parents) for name, parents in data.get("lineage", {}).items()}
     pairs = {key: tuple(tuple(x) if isinstance(x, list) else x for x in data.get(key, ()))
              for key in ("planned", "coming", "dead", "topics", "gone", "plagues")}
-    law = _known(Law, data["law"])
-    law = Law(**{**law, "council": tuple(law.get("council", ())),
-                 "posts": {post: tuple(held) for post, held in law.get("posts", {}).items()}})
+    law = _known(Law, data["law"])       # councils and other ways to decide are from older versions, and are dropped
+    law = Law(**{**law, "posts": {post: tuple(held) for post, held in law.get("posts", {}).items() if post in POSTS}})
     return Town(**{**_known(Town, data), **pairs, "people": people, "law": law, "children": children,
                    "lineage": lineage})

@@ -3,29 +3,22 @@ import unittest
 from dataclasses import replace
 
 from town.people import LARGEST_TOWN, SMALLEST_TOWN, call_newcomers, starting_town, welcome_newcomers
-from town.world import (Law, count_approvals, leading_plans, make_law, runoff_winner, town_from_dict, town_to_dict,
-                        voting_method)
+from town.world import (Law, count_approvals, leading_plans, make_law, runoff_winner, town_from_dict, town_to_dict)
 
 NAMES = ["Tamsin", "Odo", "Wren"]
-GOOD = {"title": "Share", "method": "majority", "leader": "nobody", "food_share": 2, "timber_share": 0,
+GOOD = {"title": "Share", "food_share": 2, "timber_share": 0,
         "store_for": "anyone", "rule": "none"}
 
 
 class Laws(unittest.TestCase):
-    def test_leader_only_counts_with_the_leader_method(self):
-        self.assertIsNone(make_law("Odo", {**GOOD, "leader": "Odo"}, NAMES, 1).leader)
-        self.assertEqual(make_law("Odo", {**GOOD, "method": "leader", "leader": "Wren"}, NAMES, 1).leader, "Wren")
+    def test_a_plan_cannot_name_a_leader(self):
+        self.assertIsNone(make_law("Odo", {**GOOD, "method": "leader", "leader": "Wren"}, 1).leader)
 
     def test_bad_laws_are_refused(self):
-        for bad in ({"title": " "}, {"method": "magic"}, {"food_share": 4}, {"food_share": True}, {"timber_share": -1},
-                    {"store_for": "me"}, {"method": "leader", "leader": "nobody"}):
+        for bad in ({"title": " "}, {"food_share": 4}, {"food_share": True}, {"timber_share": -1},
+                    {"store_for": "me"}):
             with self.subTest(bad), self.assertRaises(ValueError):
-                make_law("Odo", {**GOOD, **bad}, NAMES, 1)
-
-    def test_a_dead_leader_means_majority_again(self):
-        town = replace(starting_town(), law=Law("Odo", "Me", "leader", "Ghost"))
-        self.assertEqual(voting_method(town), "majority")
-        self.assertEqual(voting_method(replace(town, law=Law("Odo", "Me", "leader", "Odo"))), "leader")
+                make_law("Odo", {**GOOD, **bad}, 1)
 
 
 class Votes(unittest.TestCase):
@@ -34,13 +27,11 @@ class Votes(unittest.TestCase):
         with self.assertRaises(ValueError):
             count_approvals({"a": [True]}, 2)
 
-    def test_majority_and_everyone(self):
-        self.assertEqual(leading_plans([1, 1, 1], 3, "majority"), [])
-        self.assertEqual(leading_plans([2, 2, 1], 3, "majority"), [0, 1])
-        self.assertEqual(leading_plans([2, 1], 4, "majority"), [])
-        self.assertEqual(leading_plans([2, 1], 3, "everyone"), [])
-        self.assertEqual(leading_plans([3, 1], 3, "everyone"), [0])
-        self.assertEqual(leading_plans([], 0, "everyone"), [])
+    def test_more_than_half(self):
+        self.assertEqual(leading_plans([1, 1, 1], 3), [])
+        self.assertEqual(leading_plans([2, 2, 1], 3), [0, 1])
+        self.assertEqual(leading_plans([2, 1], 4), [])
+        self.assertEqual(leading_plans([], 0), [])
 
     def test_runoff(self):
         self.assertEqual(runoff_winner({"a": 1, "b": 1, "c": 0}), 1)
@@ -50,7 +41,7 @@ class Votes(unittest.TestCase):
 class Saving(unittest.TestCase):
     def test_a_town_survives_being_saved(self):
         town = replace(starting_town(), planned=((3, "frost"),), dead=(("A", "farmer", 1, "hunger"),), topics=("x",),
-                       law=Law("Odo", "Me", "leader", "Odo", rule="be kind"))
+                       law=Law("Odo", "Me", "Odo", rule="be kind"))
         town = town.with_person(replace(town.people[0], diary=("Day 1: hi",)))
         self.assertEqual(town_from_dict(json.loads(json.dumps(town_to_dict(town)))), town)
 

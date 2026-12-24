@@ -344,7 +344,7 @@ function updateOverview(){
  const law=town.law;
  side.replaceChildren(state.recap&&state.day===null?div("paper inset",link("Catch up since day "+state.recap,()=>{const start=state.recap;state.recap=null;go("timeline",{start})})):document.createDocumentFragment(),div("paper",map,div("figures",...[[town.people.length,"Adults"],[town.children.length,"Children"],[foods,"Store food"],[town.store.timber??0,"Timber"]].map(([v,l])=>div("",el("strong","",v),txt(l))))),
  div("paper inset",div("line",h("Conditions"),link("Resources",()=>go("resources"))),...(rows.length?rows:[p("No visible warnings.")]),
- div("rule",txt("GOVERNMENT","kicker"),link(law.title,()=>go("laws")),txt("Election cycle · Day "+(data.day===0?1:(Math.floor(data.day/30)+1)*30)))));
+ div("rule",txt("GOVERNMENT","kicker"),link(law.title,()=>go("laws")),txt("Leader · "+(town.people.some(q=>q.name===law.leader)?law.leader:"nobody")),txt("Election cycle · Day "+(data.day===0?1:(Math.floor(data.day/30)+1)*30)))));
  drawFeed();$("ledger").replaceChildren(residentTable(true));
 }
 const namesOptions=()=>data.town.people.map(q=>[q.name,q.name]);
@@ -478,7 +478,7 @@ function relationships(){
 function summary(k){
  const t=data.town,s=data.community;
  if(k==="laws")return panel(t.law.title,details(t.law),more("Compare with day "+comparisonDay(data.day),details(data.previous_law)));
- const fields={resources:{common_store:t.store,food_made:t.food_made,treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts,institutions:{projects:s.projects,discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method,leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
+ const fields={resources:{common_store:t.store,food_made:t.food_made,treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts,institutions:{projects:s.projects,discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
  if(fields[k])return panel("Day "+data.scope,details(fields[k]));
 }
 async function archive(k){
@@ -537,7 +537,7 @@ function system(){
   const a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download="town-day-"+data.day+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  });
  const classic=el("a","","Classic interface");classic.href="/classic";
- const phone=live.phone==null?[]:[panel("On your phone",live.phone?div("inset",p("Open this on a phone on the same Wi-Fi. It can look but not change anything."),txt(live.phone,"phone-link")):p("No home network found. Join Wi-Fi, or turn off the VPN."))];
+ const phone=live.phone==null?[]:[panel("On your phone",live.phone?div("inset",p("Open this on a phone on the same Wi-Fi. It can look and post announcements, but not pause or change anything else."),txt(live.phone,"phone-link")):p("No home network found. Join Wi-Fi, or turn off the VPN."))];
  return div("",...phone,box,panel("Live simulation",stats,live.view_only?div("tools inset",dump):div("tools inset",dump,classic)),panel("Keyboard",pairs({search:"Ctrl / ⌘ K",previous_day:"[",next_day:"]",close:"Esc"})));
 }
 async function render(stamp){

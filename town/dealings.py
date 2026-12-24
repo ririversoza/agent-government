@@ -13,7 +13,7 @@ from town.market import PRICES, Merchant, can_deal, deal, merchant_is_here
 from town.people import free_name, join_as_adult
 from town.ties import FEELINGS, feel
 from town.weather import day_luck
-from town.world import COUNCIL_SIZE, STORE, heir, listing, tidy
+from town.world import STORE, heir, listing, tidy
 
 CLERK, TOWN = "Clerk", "Town"
 NOTES_KEPT, LONGEST_WHISPER = 6, 200
@@ -126,20 +126,9 @@ def hold_trial(day, accusations: list) -> str | None:
     return accused if punishment in TAKES_POSTS else None
 
 
-def clean_plans(day, plans: list, convicted: str | None) -> list:
+def clean_plans(plans: list, convicted: str | None) -> list:
     """Plans were written before the trial, so they must not hand a post straight back to someone who just lost it."""
-    kept = []
-    for law in plans:
-        if convicted and law.leader == convicted:
-            day._public("ruling", CLERK, f'"{law.title}" by {law.author} falls away, because it makes {convicted} leader.')
-            continue
-        law = without_posts(law, convicted) if convicted else law
-        names = day.town.names()
-        if law.method == "council" and len(set(law.council) & set(names)) < min(COUNCIL_SIZE[0], len(names)):
-            day._public("ruling", CLERK, f'"{law.title}" by {law.author} falls away, because its council is now too small.')
-            continue
-        kept.append(law)
-    return kept
+    return [without_posts(law, convicted) for law in plans] if convicted else plans
 
 
 # --- whispers, feelings and evenings -----------------------------------------------------------------------

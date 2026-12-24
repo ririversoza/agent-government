@@ -10,7 +10,7 @@ from pathlib import Path
 
 from town.agents_file import write_files
 from town.work import DayReport
-from town.world import POSTS, STORE_RULES, town_from_dict, town_to_dict, with_new_jobs
+from town.world import STORE_RULES, town_from_dict, town_to_dict, with_new_jobs
 
 DB_PATH = Path(__file__).parent.parent / "data" / "government.db"
 MAX_NOTICE_LENGTH = 500
@@ -116,7 +116,7 @@ def _diff_laws(prev: dict | None, curr: dict) -> list:
         else:
             changes.append(f'Promise changed: "{old_rule}" -> "{new_rule}"')
     old_posts, new_posts = prev.get("posts") or {}, curr.get("posts") or {}
-    for post in POSTS:
+    for post in sorted({*old_posts, *new_posts}):
         old_val, new_val = old_posts.get(post), new_posts.get(post)
         if old_val == new_val:
             continue

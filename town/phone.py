@@ -1,6 +1,6 @@
-"""A view-only copy of the page for phones on your own network. Off unless the town is started with --phone.
+"""A copy of the page for phones on your own network. Off unless the town is started with --phone.
 
-Anyone on the same network can look, but nothing here can change the town: every POST is refused.
+Anyone on the same network can look and post announcements. Everything else that could change the town is refused.
 It is plain http, so use it only on a network you trust."""
 import ipaddress
 import socket
@@ -11,6 +11,7 @@ from town.web import Handler, TownServer
 
 MOST_CONNECTIONS = 32       # so a busy or hostile phone can never use up what the town itself needs
 SECONDS_TO_ASK = 5
+MOST_WAITING = 10           # announcements the town has not read yet
 
 
 def is_home(address: str) -> bool:
@@ -37,15 +38,21 @@ class PhoneHandler(Handler):
     def _is_from_here(self) -> bool:
         """The page must be opened by its number. A website that points its own name at this computer is refused."""
         host, _, port = self.headers.get("Host", "").partition(":")
-        return is_home(host) and port == str(self.server.server_address[1])
+        origin = self.headers.get("Origin")
+        return (is_home(host) and port == str(self.server.server_address[1]) and
+                (origin is None or origin == f"http://{host}:{port}"))
 
     def do_GET(self):
         if urlparse(self.path).path == "/classic":       # it has buttons that a phone may not use
             return self._refuse(404, "There is nothing here.")
         return super().do_GET()
 
-    def do_POST(self):
-        self._refuse(403, "The phone page can only look.")
+    def _act(self, record, body):
+        if urlparse(self.path).path != "/api/announce":
+            return self._refuse(403, "From a phone you can only look and post announcements.")
+        if len(record.waiting_notices()) >= MOST_WAITING:
+            return self._refuse(429, "Too many announcements are waiting. Try again after the town has read them.")
+        return super()._act(record, body)
 
     def _live(self, record, query):
         return {**super()._live(record, query), "view_only": True, "phone": None}

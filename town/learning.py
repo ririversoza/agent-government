@@ -204,7 +204,7 @@ def reflect(town, p, reply):
             "own a shelter": 100 * p.shelter,
             "save 50 coins": 2 * p.items.get("coins", 0),
             "master a skill": max(m["skills"].values()),
-            "lead town": 100 * (town.law.leader == p.name or p.name in town.law.council),
+            "lead town": 100 * (town.law.leader == p.name),
             "teach successors": m["skills"]["teaching"] * 4,
             "support the store": 10 * p.given,
             "repair trust": m["bonds"].get(goal["target"], {}).get("trust", 0) * 1.25,
@@ -232,7 +232,7 @@ def reflect(town, p, reply):
             )
         ]
     )[-6:]
-    if p.name == town.law.leader or p.name in town.law.council:
+    if p.name == town.law.leader:
         practice(m, "leadership", day)
         if day % 5 == 0:
             shift(m["traits"], dominance=1, confidence=1)

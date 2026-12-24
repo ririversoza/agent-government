@@ -288,7 +288,7 @@ function addEvents(events) {
 
 function postsOf(name, law) {
   const held = Object.values(law.posts ?? {}).filter(([who]) => who === name).map(([, title]) => title);
-  if (law.method === "leader" && law.leader === name) held.unshift("Leader");
+  if (law.leader === name) held.unshift("Leader");
   if (law.method === "council" && law.council.includes(name)) held.unshift(`Member of ${law.council_name}`);
   return held;
 }
@@ -589,6 +589,9 @@ function showLaw(law, people, town) {
     row.append(make("dt", "", term), make("dd", "", text));
     list.append(row);
   };
+  const elected = !law.method;       // older towns could have a leader who ruled alone, a council or nobody
+  if (elected) add("Leader", people.some((p) => p.name === law.leader) ? `${law.leader} · directs the work, but cannot make laws alone`
+    : "Nobody · the town votes in the morning");
   if (!law.day) {
     add("Current state", "Nobody has to share. More than half must say yes to pass the first law.");
     return;
@@ -602,11 +605,11 @@ function showLaw(law, people, town) {
     : law.method === "leader" ? `${law.leader}, as leader`
     : councilGone ? `${law.council_name}, but all its seats are empty. More than half must say yes.`
     : law.method === "council" ? `${law.council_name}: ${council}`
-    : METHODS[law.method]);
+    : METHODS[law.method ?? "majority"]);
   for (const [post, [name, title]] of Object.entries(law.posts ?? {})) {
     add(title, `${alive(name) ? name : "Empty"} · ${POSTS[post]}`);
   }
-  if (law.method === "leader" || council || Object.keys(law.posts ?? {}).length) {
+  if (elected || law.method === "leader" || council || Object.keys(law.posts ?? {}).length) {
     const today = town.day % ELECTION_EVERY === 0 && "voted_on" in town && town.voted_on !== town.day;
     add("Next election", today ? "Today, for every post" : `Day ${(Math.floor(town.day / ELECTION_EVERY) + 1) * ELECTION_EVERY}, for every post`);
   }
@@ -658,7 +661,7 @@ function lawMethodText(law) {
     const members = (law.council ?? []).join(", ");
     return `${law.council_name || "Council"} (${members || "no seats"})`;
   }
-  return METHODS[law.method] ?? law.method;
+  return METHODS[law.method ?? "majority"] ?? law.method;
 }
 
 function renderLawHistory(payload) {

@@ -7,14 +7,16 @@ from tests.test_day import DayTests, only
 from town.brain import BadReply, ask
 from town.danger import find_dangers
 from town.day import DEATH_WORDS, Day
-from town.government import (after_recall, hold_election, holder, in_power, may_rally, next_election, posts_to_fill,
-                             rally_strength, with_offices, with_same_offices)
+from town.government import (after_recall, first_round, hold_election, holder, leader_needed, second_round, in_power, may_rally, next_election, posts_to_fill,
+                             rally_strength, with_offices)
 from town.people import starting_town
 from town.work import Work, live_day, possible_work, store_queue
-from town.world import Law, deciders, town_from_dict, town_to_dict, voting_method
+from town import prompts
+from town.record import Record
+from town.world import Law, town_from_dict, town_to_dict
 
 NAMES = ["Tamsin", "Odo", "Wren"]
-CHIEF = {"work_chief": ("Wren", "Harvest Master")}
+KEEPER = {"storekeeper": ("Wren", "Harvest Master")}
 
 
 def ruled(**law):
@@ -26,84 +28,79 @@ def kill(town, *names):
 
 
 class Rules(DayTests):
-    REPLY = {"member_1": "Odo", "member_2": "Odo", "member_3": "Wren", "member_4": "nobody", "council_name": "The Hearth",
-             "work_chief": "Wren", "work_chief_title": "none", "storekeeper": "nobody", "secretary": "Ghost"}
+    REPLY = {"storekeeper": "Wren", "storekeeper_title": "none", "secretary": "Ghost"}
 
-    def test_a_council_needs_two_different_people(self):
-        law = with_offices(Law("x", "x", "council"), self.REPLY, NAMES)
-        self.assertEqual((law.council, law.posts), (("Odo", "Wren"), {"work_chief": ("Wren", "work chief")}))
-        with self.assertRaises(ValueError):
-            with_offices(Law("x", "x", "council"), {**self.REPLY, "member_3": "Odo"}, NAMES)
+    def test_a_plan_can_never_name_a_leader(self):
+        law = with_offices(Law("x", "x"), {**self.REPLY, "leader": "Odo"}, NAMES)
+        self.assertEqual((law.leader, law.posts), (None, {"storekeeper": ("Wren", "storekeeper")}))
 
-    def test_old_towns_without_offices_still_load(self):
-        data = town_to_dict(ruled(method="leader", leader="Odo"))
-        for key in ("council", "council_name", "posts"):
-            del data["law"][key]
+    def test_towns_with_the_old_ways_to_decide_still_load(self):
+        data = town_to_dict(ruled(leader="Odo"))
         for key in ("chronicle", "chronicle_by", "chronicle_day", "kept_on"):
             del data[key]
-        self.assertEqual(town_from_dict(data).law, Law("x", "Law", "leader", "Odo", day=1))
-        self.assertEqual(posts_to_fill(town_from_dict(data), 60), {"leader": 1})
+        data["law"] |= {"method": "council", "council": ["Odo", "Wren"], "council_name": "C",
+                        "posts": {"work_chief": ["Wren", "Boss"], "secretary": ["Odo", "Scribe"]}}
+        town = town_from_dict(data)
+        self.assertEqual(town.law, Law("x", "Law", "Odo", day=1, posts={"secretary": ("Odo", "Scribe")}))
+        self.assertIn("more than half", town.law.describe(NAMES))
+        del data["law"]["posts"]
+        self.assertEqual(town_from_dict(data).law.posts, {})
 
     def test_offices_survive_saving(self):
-        town = ruled(method="council", council=("Odo", "Wren"), council_name="C", posts=CHIEF)
+        town = ruled(leader="Odo", posts=KEEPER)
         self.assertEqual(town_from_dict(json.loads(json.dumps(town_to_dict(town)))), town)
 
-    def test_elections_come_every_thirty_days_and_never_sooner(self):
-        town = ruled(method="council", council=("Odo", "Wren"), posts=CHIEF)
-        self.assertEqual([d for d in range(1, 100) if posts_to_fill(kill(town, "Odo"), d)], [30, 60, 90])
-        self.assertEqual(posts_to_fill(town, 30), {"council": 2, "work_chief": 1})
+    def test_when_the_town_votes(self):
+        town = ruled(leader="Odo", posts=KEEPER)
+        self.assertEqual([d for d in range(2, 100) if leader_needed(town, d)], [30, 60, 90])
+        self.assertEqual([d for d in range(1, 100) if posts_to_fill(kill(town, "Wren"), d)], [30, 60, 90])
+        self.assertTrue(leader_needed(kill(town, "Odo"), 5) and leader_needed(starting_town(), 1) and leader_needed(starting_town(), 30))
         self.assertEqual([next_election(d) for d in (1, 29, 30)], [30, 30, 60])
-        self.assertEqual(posts_to_fill(ruled(), 30), {})        # nobody holds a post
 
-    def test_most_votes_wins_and_ties_go_to_the_holder(self):
-        town = ruled(method="leader", leader="Odo", posts=CHIEF)
-        ballots = {"Tamsin": {"leader": ["Tamsin"], "work_chief": ["Odo"]}, "Odo": {"leader": ["Odo"], "work_chief": ["Odo"]}}
-        after, _ = hold_election(town, {"leader": 1, "work_chief": 1}, ballots, lambda: .5)
-        self.assertEqual((after.law.leader, after.law.posts), ("Odo", {"work_chief": ("Odo", "Harvest Master")}))
+    def test_a_leader_needs_more_than_half_of_the_votes(self):
+        lots = lambda: iter((3, 1, 2)).__next__
+        self.assertEqual(first_round({"a": "Odo", "b": "Odo", "c": "Wren"}, NAMES, lots()), ("Odo", ()))
+        self.assertEqual(first_round({"a": "Odo", "b": "Wren"}, NAMES, lots()), (None, ("Wren", "Odo")))
+        self.assertEqual(first_round({n: n for n in NAMES}, NAMES, lots()), (None, ("Odo", "Wren")))       # all level: lots
+        self.assertEqual(first_round({"a": "Odo", "b": "Odo", "c": "Wren", "d": "Tamsin"}, NAMES, lots())[1][0], "Odo")
+
+    def test_the_second_vote_draws_lots_only_for_a_tie(self):
+        lots = lambda: iter((2, 1)).__next__
+        self.assertEqual(second_round({"a": "Odo", "b": "Odo", "c": "Wren"}, ("Odo", "Wren"), lots()), ("Odo", False))
+        self.assertEqual(second_round({"a": "Odo", "b": "Wren"}, ("Odo", "Wren"), lots()), ("Wren", True))
+        self.assertEqual(second_round({}, ("Odo", "Wren"), lots()), ("Wren", True))
+
+    def test_most_votes_wins_a_post_and_ties_go_to_the_holder(self):
+        town = ruled(leader="Odo", posts={**KEEPER, "secretary": ("Odo", "Scribe")})
+        ballots = {"Tamsin": {"storekeeper": "Odo", "secretary": "Tamsin"}, "Odo": {"storekeeper": "Odo", "secretary": "Odo"}}
+        after, _ = hold_election(town, ["storekeeper", "secretary"], ballots, lambda: .5)
+        self.assertEqual((after.law.leader, after.law.posts),
+                         ("Odo", {"storekeeper": ("Odo", "Harvest Master"), "secretary": ("Odo", "Scribe")}))
 
     def test_how_many_must_rally(self):
-        town = ruled(method="leader", leader="Odo")
+        town = ruled(leader="Odo")
         self.assertEqual([rally_strength(town, NAMES[:n]) for n in range(4)], ["none", "none", "must", "must"])
         seven = replace(town, people=tuple(replace(town.people[0], name=f"P{i}") for i in range(7)))
         self.assertEqual([rally_strength(seven, ["x"] * n) for n in (2, 3, 4)], ["none", "heard", "must"])
 
     def test_removing_a_leader_needs_over_half_of_the_whole_town(self):
-        town = ruled(method="leader", leader="Odo", food_share=2, posts=CHIEF)
+        town = ruled(leader="Odo", food_share=2, posts=KEEPER)
         kept, removed = after_recall(town, {"Wren": True}, 5)
         self.assertEqual((kept.law, removed, [may_rally(kept, d) for d in (8, 9)]), (town.law, False, [False, True]))
         freed, removed = after_recall(town, {"Wren": True, "Tamsin": True, "Odo": False}, 5)
-        self.assertEqual((removed, in_power(freed), freed.law.food_share, freed.law.posts), (True, (), 2, CHIEF))
+        self.assertEqual((removed, in_power(freed), freed.law.food_share, freed.law.posts), (True, (), 2, KEEPER))
 
-    def test_nobody_can_rally_when_everyone_decides(self):
+    def test_nobody_can_rally_without_a_leader(self):
         self.assertFalse(may_rally(ruled(), 5))
-        self.assertFalse(may_rally(kill(ruled(method="leader", leader="Odo"), "Odo"), 5))
+        self.assertFalse(may_rally(kill(ruled(leader="Odo"), "Odo"), 5))
 
-    def test_keeping_offices_keeps_empty_ones_for_the_next_election(self):
-        now = Law("x", "x", "council", council=("Odo", "Ghost"), posts={"secretary": ("Ghost", "Scribe"), **CHIEF})
-        self.assertEqual(with_same_offices(Law("x", "x"), now).council, ())
-        kept = with_same_offices(Law("x", "x", "council"), now)
-        self.assertEqual((kept.council, kept.posts), (now.council, now.posts))
-        text = replace(now, council_name="C").describe(NAMES)
-        self.assertIn("C (Odo; empty seats: 1) decides", text)
-        self.assertIn("The post of Scribe is empty", text)
-
-    def test_a_post_cannot_take_another_posts_plain_name(self):
-        reply = {**self.REPLY, "work_chief_title": "Secretary", "storekeeper": "Odo", "storekeeper_title": "'Leader.'",
-                 "secretary": "Odo", "secretary_title": ""}
-        law = with_offices(Law("x", "x", "council"), reply, NAMES)
-        self.assertEqual([t for _, t in law.posts.values()], ["work chief", "storekeeper", "secretary"])
+    def test_an_empty_post_is_said_to_be_empty(self):
+        self.assertIn("The post of Scribe is empty", Law("x", "x", posts={"secretary": ("Ghost", "Scribe")}).describe(NAMES))
 
     def test_a_post_cannot_take_a_name_that_confuses_people(self):
-        reply = {**self.REPLY, "council_name": "the odo", "work_chief_title": "Leader", "storekeeper": "Odo",
-                 "storekeeper_title": "WORK CHIEF", "secretary": "Odo", "secretary_title": 'Scribe" of all'}
-        law = with_offices(Law("x", "x", "council"), reply, NAMES)
-        self.assertEqual((law.council_name, [t for _, t in law.posts.values()]),
-                         ("the council", ["work chief", "storekeeper", "Scribe' of all"]))
-
-    def test_a_dead_council_hands_power_back_to_everyone(self):
-        town = ruled(method="council", council=("Odo", "Wren"))
-        self.assertEqual((voting_method(kill(town, "Odo")), deciders(kill(town, "Odo"))), ("council", ["Wren"]))
-        self.assertEqual(voting_method(kill(town, "Odo", "Wren")), "majority")
+        for title in ("Secretary", "'Leader.'", "the odo", "None"):
+            law = with_offices(Law("x", "x"), {**self.REPLY, "storekeeper_title": title, "secretary": "Odo", "secretary_title": 'Scribe" of all'}, NAMES)
+            self.assertEqual([t for _, t in law.posts.values()], ["storekeeper", "Scribe' of all"], title)
 
 
 class Store(DayTests):
@@ -159,14 +156,8 @@ class Governing(DayTests):
 
     def test_a_failed_offices_reply_leaves_the_posts_alone(self):
         model = FakeModel(propose=only("Tamsin", "yes"), food_share=1, offices="change them", plan_1="yes")
-        town = Day(ruled(posts=CHIEF), self.record, self.fails(model, lambda _, f: "work_chief_title" in f)).live()
-        self.assertEqual((town.law.food_share, town.law.posts), (1, CHIEF))
-
-    def test_a_failed_offices_reply_keeps_a_council_that_can_still_decide(self):
-        model = FakeModel(propose=only("Tamsin", "yes"), method="council", food_share=1, offices="change them", plan_1="yes")
-        now = ruled(method="council", council=("Odo", "Wren"), council_name="C")
-        town = Day(now, self.record, self.fails(model, lambda _, f: "work_chief_title" in f)).live()
-        self.assertEqual((town.law.food_share, town.law.council), (1, ("Odo", "Wren")))
+        town = Day(ruled(posts=KEEPER), self.record, self.fails(model, lambda _, f: "storekeeper_title" in f)).live()
+        self.assertEqual((town.law.food_share, town.law.posts), (1, KEEPER))
 
     def test_only_real_deaths_are_refused(self):
         for text, is_death in (("This winter Odo claimed the store.", False), ("Despite the storm Odo claims he will farm.", False),
@@ -176,7 +167,7 @@ class Governing(DayTests):
 
     def test_an_unusable_speech_does_not_cost_a_rally(self):
         model = FakeModel(rally="yes", remove="yes", speech=lambda role, n: f"{speaker(role)}: x" if speaker(role) == "Wren" else f"s {n}")
-        self.live(ruled(method="leader", leader="Odo"), model)
+        self.live(ruled(leader="Odo"), model)
         self.assertEqual(sorted(self.events("rally")[0]["data"]), ["Tamsin", "Wren"])
 
     def test_the_page_shows_a_new_government_at_once(self):
@@ -185,7 +176,7 @@ class Governing(DayTests):
             if "propose" in fields or "plan_1" in fields:
                 seen.append(self.record.day(30)["town"]["law"]["leader"])
             return model(role, prompt, fields, check)
-        Day(replace(ruled(method="leader", leader="Odo"), day=29), self.record, ask).live()
+        Day(replace(ruled(leader="Odo"), day=29), self.record, ask).live()
         self.assertEqual(seen[:3], ["Wren"] * 3)
         self.assertIsNone(seen[-1])
 
@@ -221,34 +212,40 @@ class Governing(DayTests):
         town = self.live(ruled(posts={"secretary": ("Wren", "Scribe")}), model)
         self.assertNotIn('"', town.chronicle + town.law.rule)
 
-    def test_a_plan_can_set_up_a_council_with_officials(self):
-        model = FakeModel(propose=only("Wren", "yes"), method="council", offices="change them", member_1="Odo", member_2="Wren",
-                          council_name="The Hearth", work_chief="Tamsin", work_chief_title="Harvest Master", plan_1="yes")
-        town = self.live(model=model)
-        self.assertEqual((town.law.council, town.law.council_name), (("Odo", "Wren"), "The Hearth"))
-        self.assertIn("The Hearth (Odo, Wren) decides", self.events("law")[0]["text"])
-        self.assertTrue(any("next on day 30" in role for role, _ in model.seen))
+    def test_a_plan_can_set_up_officials_but_never_touches_the_leader(self):
+        for offices, posts in (("change them", {"storekeeper": ("Tamsin", "Harvest Master")}), ("none", {})):
+            model = FakeModel(propose=only("Wren", "yes"), offices=offices, storekeeper="Tamsin", storekeeper_title="Harvest Master",
+                              food_share=1, plan_1="yes", leader="Wren", method="leader")
+            town = self.live(ruled(leader="Odo", posts=KEEPER), model)
+            self.assertEqual((town.law.food_share, town.law.leader, town.law.posts), (1, "Odo", posts))
+            self.assertEqual(self.events("law")[-1]["data"]["leader"], "Odo")
+        self.assertFalse(any("method" in prompt for _, prompt in model.seen))
 
-    def test_a_council_plan_without_members_is_dropped(self):
-        self.live(model=FakeModel(propose="yes", method="council", member_1="Odo"))
-        self.assertEqual((self.events("proposal"), self.events("law")), ([], []))
-        self.assertEqual(len(self.events("speech")), 9)       # three of them before the first election
+    def test_the_leader_speaks_first(self):
+        for leader in NAMES:
+            record = Record(":memory:")
+            Day(ruled(leader=leader), record, FakeModel()).live()
+            self.assertEqual(next(e["speaker"] for e in record.events_of(1) if e["kind"] == "speech"), leader)
 
-    def test_only_the_council_votes(self):
-        town = ruled(method="council", council=("Odo", "Wren"), council_name="The Hearth")
-        town = self.live(town, FakeModel(propose=only("Tamsin", "yes"), food_share=2, plan_1=only("Tamsin", "no", "yes")))
-        self.assertEqual((town.law.food_share, [e["speaker"] for e in self.events("vote")]), (2, ["Odo", "Wren"]))
-
-    def test_election_day(self):
-        town = replace(ruled(method="leader", leader="Odo"), day=29)
-        town = self.live(town, FakeModel(leader="Wren", offices="none"))
-        self.assertEqual(town.law.leader, "Wren")
+    def test_election_day_is_one_event_for_every_post(self):
+        town = replace(ruled(leader="Odo", posts=KEEPER), day=29)
+        town = self.live(town, FakeModel(leader="Wren", storekeeper="Odo"))
+        self.assertEqual((town.law.leader, town.law.posts["storekeeper"][0]), ("Wren", "Odo"))
+        [result] = self.events("election", 30)
+        self.assertEqual(result["data"], {"leader": ["Wren"], "storekeeper": ["Odo"]})
         kinds = [e["kind"] for e in self.record.events_of(30)]
         self.assertLess(kinds.index("election"), kinds.index("clerk"))
         self.assertTrue(all(e["private"] for e in self.events("vote", 30)))
 
+    def test_a_removed_leader_is_replaced_the_next_morning(self):
+        town = self.live(ruled(leader="Odo"), FakeModel(rally="yes", remove="yes"))
+        self.assertIsNone(town.law.leader)
+        self.assertIn("has no leader now", prompts.situation(town, 1))
+        self.assertEqual(self.live(town, FakeModel(leader="Wren")).law.leader, "Wren")
+        self.assertEqual(len(self.events("election", 2)), 1)
+
     def test_a_town_can_remove_a_tyrant_and_vote_on_plans_the_same_day(self):
-        town = ruled(method="leader", leader="Odo")
+        town = ruled(leader="Odo")
         model = FakeModel(rally="yes", remove=only("Odo", "no", "yes"), propose=only("Wren", "yes"), food_share=2, plan_1="yes")
         town = self.live(town, model)
         self.assertEqual((town.law.author, in_power(town)), ("Wren", ()))
@@ -256,7 +253,7 @@ class Governing(DayTests):
         self.assertIn("2 of 3 voted to remove Odo", self.events("recall")[0]["text"])
 
     def test_the_clerk_can_refuse_a_small_rally_but_not_remove_anyone(self):
-        town = ruled(method="leader", leader="Odo")
+        town = ruled(leader="Odo")
         for i in range(3):
             town = replace(town, people=(*town.people, replace(town.people[0], name=f"P{i}")))
         crowd = lambda role, _: "yes" if speaker(role) in ("Wren", "Tamsin") else "no"
@@ -268,7 +265,7 @@ class Governing(DayTests):
     def test_orders_can_be_obeyed_or_refused_in_public(self):
         model = FakeModel(person_1="Odo", job_1="farm", person_2="Tamsin", job_2="farm", work=only("Odo", "farm", "rest"),
                           thought="PRIVATE", answer="I will not.")
-        self.live(ruled(posts=CHIEF), model)
+        self.live(ruled(leader="Wren"), model)
         [refusal] = self.events("defiance")
         self.assertEqual(refusal["speaker"], "Tamsin")
         self.assertIn("refuses Wren's order to farm and will rest: I will not.", refusal["text"])
@@ -293,7 +290,9 @@ class Governing(DayTests):
         self.assertEqual(self.events("chronicle", 3), [])
 
     def test_a_dead_holder_leaves_a_working_town(self):
-        posts = {post: ("Ghost", "Boss") for post in ("work_chief", "storekeeper", "secretary")}
-        town = self.live(ruled(method="council", council=("Ghost", "Spirit"), council_name="C", posts=posts))
-        self.assertIsNone(holder(town, "work_chief"))
-        self.assertTrue(set(self.live(replace(town, day=29)).law.council) <= set(town.names()))
+        posts = {post: ("Ghost", "Boss") for post in ("storekeeper", "secretary")}
+        town = self.live(ruled(leader="Ghost", posts=posts))
+        self.assertIsNone(holder(town, "storekeeper"))
+        self.assertIn(town.law.leader, town.names())
+        later = self.live(replace(town, day=29)).law
+        self.assertTrue({later.leader, *(name for name, _ in later.posts.values())} <= set(town.names()))

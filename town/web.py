@@ -166,4 +166,4 @@ class TownServer(ThreadingHTTPServer):
     def __init__(self, port, loop, open_record, address="127.0.0.1", handler=Handler):
         super().__init__((address, port), handler)
         self.loop, self.open_record = loop, open_record
-        self.phone = None       # the view-only PhoneServer, if there is one
+        self.phone = None       # the PhoneServer, if there is one

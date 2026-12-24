@@ -6,15 +6,14 @@ from town import strategy, consequences, civic, environment, learning, mind, dea
 from town.agents_file import edit_lines
 from town.brain import BadReply
 from town.danger import find_dangers
-from town.government import CHANGE, KEEP, holder, may_rally, title_of, with_offices, with_same_offices
+from town.government import CHANGE, KEEP, holder, in_power, may_rally, with_offices
 from town.market import food_count
 from town.people import call_newcomers, welcome_newcomers
 from town.stories import has_no_proof, proof_fits, talks_past
 from town import sickness
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import REST, live_day, possible_work, trade
-from town.world import (COUNCIL_SIZE, NO_LAW, STORE, count_approvals, deciders, leading_plans, make_law, runoff_winner,
-                        voting_method)
+from town.world import STORE, count_approvals, leading_plans, make_law, runoff_winner
 
 CLERK, BOARD, TOWN = "Clerk", "Notice board", "Town"
 DIARY_PAGES, PAGES_TO_FOLD = 10, 5
@@ -211,7 +210,7 @@ class Day:
         def check(reply):
             reply = self._own_words(name)(reply)
             wants = reply["propose"] == "yes"
-            law = make_law(name, reply, self.town.names(), self.day) if wants else None
+            law = make_law(name, reply, self.day) if wants else None
             return reply["speech"], law, reply["offices"]
 
         task, fields = p.proposal_task(self.town)
@@ -225,16 +224,14 @@ class Day:
         return law
 
     def _fill_posts(self, name, law, posts):
-        """Add the council and officials to a plan. Returns None if it needs a council and has none."""
-        names = self.town.names()
-        same = with_same_offices(law, self.town.law)
+        """Add the officials to a plan. The posts stay as they are unless its author changes them."""
+        same = replace(law, posts=self.town.law.posts)
         if posts == KEEP:
-            law = same
-        too_few = law.method == "council" and len(set(same.council) & set(names)) < min(COUNCIL_SIZE[0], len(names))
-        if posts == CHANGE or too_few:
+            return same
+        if posts == CHANGE:
             task, fields = p.offices_task(self.town, law)
-            law = self._turn(self._as(name), task, fields, lambda reply: with_offices(law, reply, names),
-                             otherwise=None if too_few else same)
+            return self._turn(self._as(name), task, fields, lambda reply: with_offices(law, reply, self.town.names()),
+                              otherwise=same)
         return law
 
     def _debate(self, name):
@@ -280,14 +277,11 @@ class Day:
         return found
 
     def _vote(self, plans):
-        method = voting_method(self.town)
-        if method == "leader":
-            return self._leader_decides(plans)
         listed = self._listed(plans)
         fields = {"reason": p.TEXT, **{f"plan_{i + 1}": p.YES_NO for i in range(len(plans))}}
         nothing = {"reason": "(no vote given)", **{f"plan_{i + 1}": "no" for i in range(len(plans))}}
         ballots = {}
-        voters = deciders(self.town) if method == "council" else self.town.names()
+        voters = self.town.names()
         for name in voters:
             reply = self._turn(self._as(name), f"Vote in secret, yes or no, on each plan:\n{listed}\nSay yes only to a plan "
                                "you prefer to the law you have now. Give a one-sentence reason first.", fields,
@@ -295,37 +289,25 @@ class Day:
             ballots[name] = [reply[f"plan_{i + 1}"] == "yes" for i in range(len(plans))]
             self._private("vote", name, words(reply["reason"]), ballots[name])
         approvals = count_approvals(ballots, len(plans))
-        self._public("count", CLERK, (f"Only {self.town.law.council_name} votes. " if method == "council" else "") + "Yes votes: " + ", ".join(
+        self._public("count", CLERK, "Yes votes: " + ", ".join(
             f"plan {i + 1} got {n} of {len(ballots)}" for i, n in enumerate(approvals)) + ".")
-        best = leading_plans(approvals, len(ballots), method)
-        return self._runoff(plans, best, voters) if len(best) > 1 else best[0] if best else None
+        best = leading_plans(approvals, len(ballots))
+        return self._runoff(plans, best) if len(best) > 1 else best[0] if best else None
 
     def _listed(self, plans):
         lines = [f'Plan {i + 1} by {law.author}, "{law.title}": {law.describe(self.town.names())}'
                  for i, law in enumerate(plans)]
         if sum(map(len, lines)) > 14000:
-            # Keep all terms, dropping repeated explanations of offices and voting methods.
-            lines = [f"Plan {i+1} by {law.author}, {law.title}. {law.method} {law.leader or ''} "
-                     f"{law.council_name} {', '.join(law.council)}. Food {law.food_share}, timber {law.timber_share}, "
+            # Keep all terms, dropping repeated explanations of offices.
+            lines = [f"Plan {i+1} by {law.author}, {law.title}. Food {law.food_share}, timber {law.timber_share}, "
                      f"store {law.store_for}. {law.rule} Posts {law.posts}" for i,law in enumerate(plans)]
         return "\n".join(lines)
 
-    def _leader_decides(self, plans):
-        options = [f"plan {i + 1}" for i in range(len(plans))] + ["keep the law"]
-        name = self.town.law.leader
-        reply = self._turn(self._as(name), f"You are the leader, so you alone decide:\n{self._listed(plans)}\n"
-                           "Pick one, or keep the law. Give your reason to the town.",
-                           {"reason": p.TEXT, "pick": p.choice(options)},
-                           otherwise={"reason": "(gives no answer)", "pick": "keep the law"})
-        self._public("count", name, f"As leader, I choose: {reply['pick']}. {words(reply['reason'])}")
-        pick = options.index(reply["pick"])
-        return pick if pick < len(plans) else None
-
-    def _runoff(self, plans, tied, voters):
+    def _runoff(self, plans, tied):
         options = [f"plan {i + 1}" for i in tied]
         self._public("count", CLERK, f"{' and '.join(options)} are tied. Each voter now picks one.")
         picks = {}
-        for name in voters:
+        for name in self.town.names():
             reply = self._turn(self._as(name), f"Vote in secret for one:\n{self._listed(plans)}\nYou may pick only: "
                                f"{', '.join(options)}. Reason first.", {"reason": p.TEXT, "pick": p.choice(options)})
             if reply:
@@ -339,23 +321,24 @@ class Day:
     def _meet(self):
         self._open()
         names = self.town.names()
-        shift = self.day % len(names)          # a different person speaks first each day
+        shift = self.day % len(names)          # a different person speaks first each day, after the leader
         order = names[shift:] + names[:shift]
+        order = [*in_power(self.town), *(name for name in order if name not in in_power(self.town))]
         plans = [law for law in map(self._propose, order) if law]
         said = {name: self._debate(name) for name in order}
         offices.hear_rally(self, [name for name in order if said[name]["rally"]])
         convicted = dealings.hold_trial(self, [(name, *said[name]["accuse"]) for name in order if said[name]["accuse"]])
-        plans = dealings.clean_plans(self, plans, convicted)
+        plans = dealings.clean_plans(plans, convicted)
         if not plans:
             return
         self.ballot_chain = f"law:{self.day}"
         winner = self._vote(plans)
         if winner is None:
-            old = "There is still no law." if self.town.law == NO_LAW else f'"{self.town.law.title}" stays.'
+            old = "There is still no law." if not self.town.law.day else f'"{self.town.law.title}" stays.'
             self._public("result", CLERK, f"No new plan passed. {old}")
             self.changes.append("no new law passed")
             return
-        self.town = replace(self.town, law=plans[winner])
+        self.town = replace(self.town, law=replace(plans[winner], leader=self.town.law.leader))
         self._public("law", CLERK, f'New law, "{self.town.law.title}" by {self.town.law.author}. '
                      f"{self.town.law.describe(self.town.names())}", asdict(self.town.law))
         civic.enact(self)
@@ -371,9 +354,9 @@ class Day:
         task, fields = p.work_task(jobs, person, self.town, others)
         recommended, why = strategy.advice(self.town, person, jobs)
         task += f" Your experience suggests {recommended} ({why}). Choose this or any other valid job."
-        chief = holder(self.town, "work_chief")
+        chief = holder(self.town, "leader")
         if order:
-            task += p.order_received(chief, title_of(self.town.law, "work_chief"), order)
+            task += p.order_received(chief, order)
             fields = {**fields, "answer": p.TEXT}
         reply = self._turn(self._as(name), task, fields)
         if reply is None:
@@ -515,7 +498,7 @@ class Day:
         dealings.open_market(self, self.town.names())
         orders = offices.give_orders(self)
         for name in self.town.names():
-            self.works = {**self.works, name: self._choose_work(name, orders.get(name) if holder(self.town, "work_chief") else None)}
+            self.works = {**self.works, name: self._choose_work(name, orders.get(name) if holder(self.town, "leader") else None)}
             self._warn()        # a job can use up the timber someone needs tonight
         self._show()
         phase("Night", self.day)
