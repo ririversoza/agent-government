@@ -169,6 +169,28 @@ class Spending(Base):
                     self.client(problem).ask("role", "task", FIELDS)
                 self.assertEqual(self.spent() > 0, counted)
 
+    def test_useless_answers_stop_the_town_before_they_use_up_the_limit(self):
+        for useless, posts in ((answer("not json"), 15), (answer(status="failed", output=[], usage=None), 5), (TimeoutError(), 5)):
+            with self.subTest(useless=useless):
+                self.file.unlink(missing_ok=True)
+                client = self.client(useless)
+                with self.assertRaises(ModelConfigError):
+                    for _ in range(50):
+                        try:
+                            client.ask("role", "task", FIELDS)
+                        except (BadReply, ModelAsleep):
+                            pass
+                self.assertEqual(len(self.web.requests), posts)
+
+    def test_one_good_answer_forgives_the_bad_ones(self):
+        client = self.client(*[TimeoutError(), TimeoutError(), TimeoutError(), TimeoutError(), answer()] * 3)
+        for _ in range(15):
+            try:
+                client.ask("role", "task", FIELDS)
+            except ModelAsleep:
+                pass
+        self.assertEqual(client.wallet.totals["calls"], 3)
+
     def test_a_damaged_record_or_a_silly_limit_stops_everything(self):
         for text in ("", "{}", "[]", json.dumps({**dict.fromkeys(luna.COUNTS, 0), "spent": -1})):
             self.file.write_text(text)
@@ -242,15 +264,16 @@ class Starting(Base):
         self.assertIn(luna.KEYCHAIN_NAME, asked.call_args.args[0])
 
     def test_no_key_means_no_town(self):
-        with patch.object(run, "find_key", side_effect=ModelConfigError("No OpenAI key found.")), patch("sys.stderr", io.StringIO()) as said:
+        with patch.object(run, "SPENDING_FOLDER", self.folder), \
+                patch.object(run, "find_key", side_effect=ModelConfigError("No OpenAI key found.")), patch("sys.stderr", io.StringIO()) as said:
             self.assertEqual(run.main(["--provider", "openai", "--db", str(self.folder / "t.db"), "--port", "0"]), 1)
         self.assertIn("No OpenAI key", said.getvalue())
 
     def test_two_towns_cannot_share_one_limit_at_once(self):
         lock = run._acquire_lock(self.folder / "openai-spend.lock")
         self.addCleanup(run._release_lock, lock)
-        with patch.object(run, "find_key", return_value=KEY), patch("sys.stderr", io.StringIO()) as said:
-            self.assertEqual(run.main(["--provider", "openai", "--db", str(self.folder / "t.db"), "--port", "0"]), 1)
+        with patch.object(run, "SPENDING_FOLDER", self.folder), patch.object(run, "find_key", return_value=KEY), patch("sys.stderr", io.StringIO()) as said:
+            self.assertEqual(run.main(["--provider", "openai", "--db", str(self.folder / "elsewhere" / "t.db"), "--port", "0"]), 1)
         self.assertIn("already spending", said.getvalue())
 
 

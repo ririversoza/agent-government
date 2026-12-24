@@ -20,6 +20,8 @@ KEY_VARIABLE = "AGENT_GOVERNMENT_OPENAI_KEY"
 # Billionths of a dollar for one token, from OpenAI's price page in December 2026.
 INPUT, CACHED, CACHE_WRITE, OUTPUT = 100, 10, 125, 500
 DOLLAR = 1_000_000_000
+SPENDING_FOLDER = Path.home() / ".agent-government"     # one place for every town on this computer
+MOST_USELESS = 5                # turns or silences in a row before the town stops, so the limit is not used up for nothing
 EXTRA_INPUT_TOKENS = 1000       # room for what OpenAI adds around the question
 COUNTS = ("spent", "calls", "input_tokens", "cached_tokens", "output_tokens", "thinking_tokens")
 
@@ -131,6 +133,7 @@ class LunaClient(ModelClient):
         self.wallet = wallet
         self.last_thinking = ""
         self.thinking_problem = ""
+        self._useless = 0
 
     def _build_body(self, system: str, prompt: str, fields: dict) -> dict:
         thinking = {"effort": self.config.reasoning_effort, **({} if self.thinking_problem else {"summary": "auto"})}
@@ -141,7 +144,19 @@ class LunaClient(ModelClient):
 
     def ask(self, *args, **options):
         self.last_thinking = ""
-        return super().ask(*args, **options)
+        try:
+            reply = super().ask(*args, **options)
+        except BadReply as error:
+            self._count_useless(f"The last problem: {error}", error)
+            raise
+        self._useless = 0
+        return reply
+
+    def _count_useless(self, detail: str, cause):
+        self._useless += 1
+        if self._useless >= MOST_USELESS:
+            raise ModelConfigError(f"OpenAI gave nothing usable {MOST_USELESS} times in a row, so the town stopped to save your money. "
+                                   f"{detail}") from cause
 
     def post(self, body: dict) -> dict:
         try:
@@ -167,10 +182,14 @@ class LunaClient(ModelClient):
             self.wallet.refund(most)
             raise ModelAsleep("OpenAI cannot be reached") from error
         except Exception as error:                  # it was sent, so it may be charged: the reserved amount stays
-            raise ModelAsleep("OpenAI did not finish its answer") from error
+            self._count_useless("It stopped answering half way.", error)
+            raise ModelAsleep("OpenAI did not finish its answer", retry_after=60) from error
         answer = _dict(answer)
         self.wallet.settle(most, answer.get("usage"))
         self._rejected = 0
+        if answer.get("status") == "failed":
+            self._count_useless("It said that it failed.", None)
+            raise ModelAsleep("OpenAI failed to answer", retry_after=60)
         return self._as_chat(answer)
 
     def _explain(self, error, asked_for_summary: bool) -> Exception:

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from town.brain import ModelClient, ModelConfig, ModelConfigError
 from town.loop import TownLoop
-from town.luna import LunaClient, Wallet, find_key
+from town.luna import SPENDING_FOLDER, LunaClient, Wallet, find_key
 from town.model_server import ModelServer
 from town.record import DB_PATH, Record
 from town.web import TownServer
@@ -93,17 +93,17 @@ def main(argv: list[str] | None = None) -> int:
     options.add_argument("--reasoning-effort", help="optional reasoning effort for reasoning models")
     options.add_argument("--max-tokens", type=int, help="maximum completion tokens per model turn")
     options.add_argument("--spend-limit", type=float, default=2.0,
-                         help="openai only: the most dollars to spend in total, across restarts (default: 2)")
+                         help="openai only: the most dollars to spend in total, by every town on this computer, ever (default: 2)")
     args = options.parse_args(argv)
 
     purse = None
     try:
         if args.provider == "openai":
-            args.db.parent.mkdir(parents=True, exist_ok=True)
-            purse = _acquire_lock(args.db.with_name("openai-spend.lock"))
+            SPENDING_FOLDER.mkdir(exist_ok=True)
+            purse = _acquire_lock(SPENDING_FOLDER / "openai-spend.lock")
             if purse is None:
                 raise ModelConfigError("Another town is already spending from this OpenAI limit.")
-            client = LunaClient(find_key(), Wallet(args.db.with_name("openai-spend.json"), args.spend_limit),
+            client = LunaClient(find_key(), Wallet(SPENDING_FOLDER / "openai-spend.json", args.spend_limit),
                                 **{k: v for k, v in (("model", args.model), ("effort", args.reasoning_effort)) if v})
             config = client.config
         else:
@@ -152,6 +152,10 @@ def main(argv: list[str] | None = None) -> int:
         print("Cloud model: everything the townspeople read and say is sent to it, and it can cost money.", flush=True)
         host = urllib.parse.urlsplit(config.chat_url()).netloc
         print(f"Using Azure Foundry OpenAI deployment {config.model or '(from URL)'} at {host}", flush=True)
+    elif config.provider == "openai":
+        spend = client.wallet.report()
+        print(f"Using OpenAI {config.model}, thinking {config.reasoning_effort}. The town's words go to OpenAI and cost money: "
+              f"${spend['spent']:.2f} spent of at most ${spend['limit']:.2f}.", flush=True)
     else:
         print(f"Using local LM Studio model {config.model} at {config.endpoint}", flush=True)
     print(f"The town is at http://127.0.0.1:{args.port}  (Ctrl-C to stop)", flush=True)

@@ -66,6 +66,16 @@ Optional variables:
 - `AZURE_OPENAI_MAX_TOKENS`: override the per-turn completion token limit (defaults to `1000`, or `2000` for reasoning models)
 - `AZURE_OPENAI_TEMPERATURE`: override temperature (omitted automatically for reasoning models that do not allow custom temperature)
 
+### OpenAI's GPT-6 Luna
+
+This sends the town's words to OpenAI and costs money. On a Mac, save your key once with `python3.12 save_key.py`; it goes in the keychain, never in a file. Elsewhere, set `AGENT_GOVERNMENT_OPENAI_KEY`. Then:
+
+    python3.12 run.py --provider openai --spend-limit 2
+
+- **The limit** is the most dollars that all towns on this computer may ever spend. Before each question the town sets aside the most it could cost, and stops if that would pass the limit. The day in progress is then played again from its morning when you restart with a higher limit. The count is kept in `~/.agent-government`.
+- **Thinking** is set to low (`--reasoning-effort` changes it). OpenAI shares a short summary of it, which the page shows under what each person did. Nobody in town can see it.
+- The town also stops if OpenAI gives nothing usable five times in a row.
+
 ## Observer interface
 
 The main page opens the town overview. The original single-page interface is still available at [/classic](http://127.0.0.1:8750/classic). Restart the Python server after upgrading to load the new routes. A partial day runs again from the last completed save.
