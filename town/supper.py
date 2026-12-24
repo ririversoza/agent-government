@@ -88,20 +88,20 @@ def open_market(day, brought: dict, first: tuple = ()):
             if not reply or reply["ask"] == "nobody":
                 gave_up.add(name)
                 continue
-            if not _ask(day, name, reply):
+            if not _ask(day, name, reply, first):
                 turned_down[name] = (*turned_down.get(name, ()), reply["ask"])
 
 
-def _leaves_a_mate_hungry(town, buyer: str, seller: str, give: dict, get: dict) -> bool:
+def _leaves_a_mate_hungry(town, buyer: str, seller: str, give: dict, get: dict, first: tuple = ()) -> bool:
     """Would a swap take the timber from under someone who shares a fire with either of them, and has no say in it?"""
-    from town.work import trade, would_go_hungry
+    from town.work import trade
     others = {*fires.around(town, buyer), *fires.around(town, seller)} - {buyer, seller}
     if not others:
         return False
-    return bool(others & set(would_go_hungry(trade(town, buyer, seller, give, get))) - set(would_go_hungry(town)))
+    return bool(others & set(would_go_hungry(trade(town, buyer, seller, give, get), first)) - set(would_go_hungry(town, first)))
 
 
-def _ask(day, name: str, reply: dict) -> bool:
+def _ask(day, name: str, reply: dict, first: tuple = ()) -> bool:
     """Ask one neighbour. Returns whether they agreed."""
     seller, item = reply["ask"], reply["want"]
     wanted, there = reply["want_amount"], day.town.person(seller).items.get(item, 0)
@@ -110,9 +110,14 @@ def _ask(day, name: str, reply: dict) -> bool:
         return False
     amount, coin = min(wanted, there), reply["pay_with"]
     offered = 0 if coin in ("nothing", item) else min(reply["pay_amount"], day.town.person(name).items.get(coin, 0))
-    pay = -(-offered * amount // wanted)        # less than was asked for costs less, rounded up
+
+    def swap(amount):
+        pay = -(-offered * amount // wanted)        # less than was asked for costs less, rounded up
+        return {coin: pay} if pay else {}, {item: amount}
+
+    amount = next((n for n in range(amount, 0, -1) if not _leaves_a_mate_hungry(day.town, name, seller, *swap(n), first)), 0)
     asked = ({coin: offered} if offered else {}, {item: wanted})
-    if _leaves_a_mate_hungry(day.town, name, seller, {coin: pay} if pay else {}, {item: amount}):
+    if not amount:
         day._private("trouble", name, f"Asked {seller} for {listing({item: wanted})}, but others at {seller}'s fire or yours need it for their own supper.")
         return False
-    return day.bargain(name, seller, {coin: pay} if pay else {}, {item: amount}, day.clean(reply["speech"]), asked=asked)
+    return day.bargain(name, seller, *swap(amount), day.clean(reply["speech"]), asked=asked)

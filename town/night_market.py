@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 
 from town import consequences, day_off, fires, hire, mind, prompts as p, supper
 from town.pledges import work_owed_by
-from town.work import shelter_cost, trade
+from town.work import shelter_cost, trade, would_go_hungry
 from town.world import FULL_HEALTH, listing
 
 TREATMENT, SHELTER, NOTHING = "a treatment", "a shelter", "nothing"
@@ -65,7 +65,11 @@ def _spoils_supper(town, name: str, give: dict, get: dict) -> bool:
     person = town.person(name)
     after = {item: person.items.get(item, 0) - give.get(item, 0) + get.get(item, 0) for item in {*person.items, *give, *get}}
     later = town.with_person(replace(person, items=after))
-    return any(supper.shortage(later, n) and not supper.shortage(town, n) for n in fires.around(town, name))
+    around = fires.around(town, name)
+    if any(supper.shortage(later, n) and not supper.shortage(town, n) for n in around):
+        return True
+    mates = {*around} - {name}
+    return bool(mates and mates & {*would_go_hungry(later)} - {*would_go_hungry(town)})     # a mate may have been about to buy their food
 
 
 def _able(town, name: str, goods: str) -> bool:
@@ -99,7 +103,7 @@ def _set_up(day, name: str, unwell: set):
             raise ValueError(f"amount times how_many is more than the {listing({goods: owned})} you have")
         n = reply["how_many"]
         if goods not in JOB_SOLD and _spoils_supper(day.town, name, {goods: reply["amount"] * n}, {reply["price_in"]: reply["price"] * n}):
-            raise ValueError("selling that much would leave you without the food or cooking timber for your own supper tonight, so sell less or something else")
+            raise ValueError("selling that much would leave you, or someone who shares your fire, without food or cooking timber for supper tonight, so sell less or something else")
         return day._own_words(name)(reply)
 
     reply = day._turn(day._as(name), task, fields, check)

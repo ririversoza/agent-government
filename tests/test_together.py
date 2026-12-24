@@ -78,6 +78,34 @@ class SharedFires(unittest.TestCase):
         self.assertFalse(supper._leaves_a_mate_hungry(town, "Tamsin", "Odo", {}, {"food": 1}))
         self.assertTrue(night_market._spoils_supper(town, "Odo", {"timber": 1}, {"coins": 5}))
 
+    def test_spare_coins_pay_for_fuel_before_a_mates_food_money(self):
+        town = owning(sharing(replace(self.town, society={}), "Odo", "Wren"), Odo={"food": 5, "coins": 9, "timber": 1}, Wren={"food": 1, "coins": 1})
+        town = replace(town.with_person(replace(town.person("Wren"), health=1)), store={"food": 5, "timber": 5})
+        _, reports, _ = live_day(town, "clear", {}, lambda: 1)
+        self.assertEqual({r.name: r.ate for r in reports if r.name != "Tamsin"}, {"Odo": 2, "Wren": 2})
+        alone = replace(owning(self.town, Tamsin={"coins": 3}), society={}, store={"food": 5, "timber": 5})
+        self.assertEqual({r.name: r.ate for r in live_day(alone, "clear", {}, lambda: 1)[1]}["Tamsin"], 1)
+
+    def test_a_mate_who_is_about_to_buy_supper_keeps_the_fire(self):
+        town = replace(owning(sharing(replace(self.town, society={}), "Odo", "Wren"), Odo={"timber": 2}, Wren={"coins": 4}), store={"food": 6})
+        self.assertTrue(night_market._spoils_supper(town, "Odo", {"timber": 2}, {"coins": 3}))
+        self.assertFalse(night_market._spoils_supper(owning(town, Odo={"timber": 4}), "Odo", {"timber": 2}, {"coins": 3}))
+
+    def test_asking_for_too_much_still_gets_what_can_be_spared(self):
+        town = replace(owning(starting_town(), Odo={"food": 4, "timber": 4}, Wren={"food": 4}, Tamsin={"food": 4, "coins": 9}), store={})
+        day = Day(sharing(town, "Odo", "Wren"), Record(":memory:"), FakeModel(ask="Odo", want="timber", want_amount=3, pay_with="nothing", accept="yes"))
+        supper.open_market(day, {})
+        self.assertEqual((day.town.person("Tamsin").items["timber"], would_go_hungry(day.town)), (2, []))
+
+    def test_a_newcomer_starts_level_with_the_others(self):
+        town = owning(sharing(replace(self.town, society={}), "Odo", "Wren"), Odo={"food": 99, "timber": 99}, Wren={"food": 99, "timber": 99}, Tamsin={"food": 99, "timber": 99})
+        for _ in range(6):
+            town, _, _ = live_day(town, "clear", {}, lambda: 1)
+        town = sharing(town, "Odo", "Tamsin")
+        for _ in range(6):
+            town, _, _ = live_day(town, "clear", {}, lambda: 1)
+        self.assertEqual(town.person("Tamsin").items["timber"], 99 - 12 - 4)       # six nights alone, then a third of the fire
+
     def test_a_deal_with_a_mate_tells_the_right_totals(self):
         town = sharing(replace(self.town, society={}), "Odo", "Wren")
         text = prompts.after_deal(town, town.person("Odo"), {}, {"timber": 2}, "Wren")
@@ -248,6 +276,11 @@ class Appeal(DayTests):
         self.live(town, FakeModel(appeal=only("Odo", "no", "food")))
         self.assertEqual(self.events("day_off", 7)[0]["speaker"], "Clerk")
         self.assertEqual([e["text"].endswith("It has 10 coins left.") for e in self.events("appeal", 7)], [True])
+
+    def test_a_spoiled_speech_on_a_day_off_does_not_lose_the_appeal(self):
+        town = replace(owning(starting_town(), Odo=COLD, Wren={"timber": 9}, Tamsin={"timber": 9}), store={"coins": 20}, day=6)
+        self.live(town, FakeModel(appeal="food", speech="The very same words from everyone here today"))
+        self.assertIn("The town spends 10 coins", self.events("appeal", 7)[0]["text"])
 
     def test_nobody_is_asked_when_everyone_has_enough(self):
         model = FakeModel(appeal="food")

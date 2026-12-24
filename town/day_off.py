@@ -28,9 +28,15 @@ def _talk(day, name: str, may_appeal: bool = False) -> str:
     task, fields = p.free_time_task(day.town.person(name), others)
     if may_appeal and taxes.appeal_answers(day.town):
         task, fields = task + p.appeal_choice(day.town), {**fields, "appeal": p.choice(taxes.appeal_answers(day.town))}
-    reply = day._turn(day._as(name), task, fields, day._own_words(name))
+    said = {}
+
+    def check(reply):       # a speech that cannot be used must not cost someone their appeal
+        said.update(reply)
+        return day._own_words(name)(reply)
+
+    reply = day._turn(day._as(name), task, fields, check)
     if not reply:
-        return "no"
+        return said.get("appeal", "no")
     listener = reply["talk_to"]
     if listener == EVERYONE:
         day._public("speech", name, reply["speech"])

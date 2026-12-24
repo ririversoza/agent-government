@@ -265,12 +265,16 @@ def _get_fuel(town: Town, first: tuple = (), without: frozenset = frozenset()) -
 
 
 def _split_the_cost(town: Town, buyers: list, amount: int) -> dict:
-    """What each buys of the timber their fire lacks. Nobody spends the coin they need for food. Empty if they cannot pay for all of it together."""
-    shares, left = {}, amount
-    for name in buyers:
-        items = town.person(name).items
-        shares[name] = min(left, max(0, items.get("coins", 0) // STORE_PRICE - (not items.get("food", 0))))
-        left -= shares[name]
+    """What each buys of the timber their fire lacks. Coins that nobody needs for food go first, then all but the coin for a first bite.
+    Empty if they cannot pay for all of it together."""
+    shares, left = dict.fromkeys(buyers, 0), amount
+    for full_meal in (True, False):
+        for name in buyers:
+            items = town.person(name).items
+            for_food = max(0, (FOOD_NEEDED_PER_DAY if full_meal else 1) - items.get("food", 0))
+            more = min(left, max(0, items.get("coins", 0) // STORE_PRICE - for_food - shares[name]))
+            shares[name] += more
+            left -= more
     return {} if left else {name: n for name, n in shares.items() if n}
 
 

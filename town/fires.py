@@ -57,7 +57,7 @@ def join(town: Town, guest: str, host: str) -> Town:
     fire = _fire_of(town, host)
     others = [f for f in _shared(town) if f != fire]
     old = fire or {"members": [host], "given": {}, "since": town.day}
-    return _save(town, [*others, {**old, "members": [*old["members"], guest]}])
+    return _save(town, [*others, {**old, "members": [*old["members"], guest], "given": {}}])        # everyone starts level, or the newcomer would pay for months
 
 
 def leave(town: Town, name: str) -> Town:
@@ -80,7 +80,7 @@ def told_to(town: Town, name: str) -> str:
     mates = [n for n in fire["members"] if n != name]
     given = ", ".join(f"{'you' if n == name else n} {fire['given'].get(n, 0)}" for n in fire["members"])
     return (f"You share {'your' if fire['members'][0] == name else fire['members'][0] + chr(39) + 's'} cooking fire with {' and '.join(mates)}. It burns {COOKING_TIMBER} timber a night in all, "
-            f"taken first from whoever has put in least. Timber put in so far: {given}. ")
+            f"taken first from whoever has put in least. Timber put in since the last person joined: {given}. ")
 
 
 def gather(day):

@@ -707,7 +707,7 @@ function renderLawHistory(payload) {
     const storePolicy = law.store_for === "givers" ? "givers only" : "anyone may buy";
     const termsBits = [
       lawMethodText(law),
-      `share up to ${law.food_share} food / ${law.timber_share} timber, tax ${law.tax ?? 1}`,
+      `share up to ${law.food_share} food / ${law.timber_share} timber${law.tax == null && !entry.active ? "" : `, tax ${law.tax ?? 1}`}`,
       `store: ${storePolicy}`,
     ];
     if (offices) termsBits.push(offices);

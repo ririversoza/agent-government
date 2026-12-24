@@ -432,7 +432,8 @@ class Day:
         paid, wanted = asked or (give, get)
         offer = f"{giver} offers you {p.listing(paid)} for {p.listing(wanted)} of yours." if paid else f"{giver} asks you for {p.listing(wanted)} and offers nothing for it."
         if wanted != get:
-            offer += f" You have only {p.listing(get)}, so it would be that{f' for {p.listing(give)}' if give else ''}."
+            has_more = any(self.town.person(taker).items.get(item, 0) > n for item, n in get.items())
+            offer += f" {'Without leaving anyone at your fires short, you could give' if has_more else 'You have'} only {p.listing(get)}, so it would be that{f' for {p.listing(give)}' if give else ''}."
         reply = self._turn(self._as(taker), f"{offer} {f'They say: {plea} ' if plea else ''}{p.after_deal(self.town, self.town.person(taker), give, get, giver)} Do you accept? "
                            "Give a short answer to them.", {"speech": p.TEXT, "accept": p.YES_NO},
                            otherwise={"speech": "(no answer)", "accept": "no"})

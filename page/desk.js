@@ -32,7 +32,7 @@ const link=(s,fn)=>btn(s,fn,"link");
 const cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1).replaceAll("_"," "):"—";
 const age=(person,d=data.day)=>(person.start_age??25)+Math.floor((d-person.arrived)/10);
 const person=n=>data.town.people.find(v=>v.name===n);
-const fuel=q=>{const around=((data.community?.fires||[]).find(f=>f.members.includes(q.name))?.members||[q.name]).map(person).filter(Boolean);return around.every(r=>r.items)?around.reduce((sum,r)=>sum+(r.items.timber||0),0):NaN};
+const fuel=q=>{const around=((data.town.fires||[]).find(f=>f.members.includes(q.name))?.members||[q.name]).map(person).filter(Boolean);return around.every(r=>r.items)?around.reduce((sum,r)=>sum+(r.items.timber||0),0):NaN};
 const risk=q=>[q.health<=3&&"Critical health",q.health<8&&q.health>3&&"Injured",q.ill&&(q.ill==="plague"?"Plague":"Fever"),q.items?.food<2&&"Low food",fuel(q)<2&&"No fuel to cook",data.town.weather==="storm"&&!q.shelter&&"Exposed"].filter(Boolean);
 const num=n=>n??"—";
 const delta=n=>n?txt((n>0?"+":"")+n,n<0?"down":"up"):null;
@@ -475,7 +475,7 @@ async function homes(){
   const kids=data.town.children.filter(c=>c.parents.some(n=>family.some(r=>r.name===n)));
   rows.push(div("inset",family.map(q=>div("person-name-line",portrait(q,data.day),link(q.name,()=>profile(q.name)),txt(cap(q.job)))),p(family.some(q=>q.shelter)?"Sheltered":"No shelter"),...kids.map(c=>p(c.name+" · child"))));
  }
- const shared=(data.community.fires||[]).map(f=>f.members.filter(n=>person(n))).filter(m=>m.length>1),given=n=>(data.community.fires||[]).find(f=>f.members.includes(n))?.given?.[n]||0;
+ const shared=(data.town.fires||[]).map(f=>f.members.filter(n=>person(n))).filter(m=>m.length>1),given=n=>(data.town.fires||[]).find(f=>f.members.includes(n))?.given?.[n]||0;
  const cooks=shared.map(m=>div("inset",...m.map(n=>div("person-name-line",portrait(person(n),data.day),link(n,()=>profile(n)),txt(given(n)+" timber put in"))),p("One fire, 2 timber a night in all")));
  return div("",div("paper cards",rows),panel("Shared cooking fires",cooks.length?div("cards",cooks):empty("Everyone cooks alone. Up to four people may share one fire, which burns 2 timber a night in all.")),pastTownsfolk(past));
 }
