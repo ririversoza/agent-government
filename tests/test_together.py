@@ -130,7 +130,7 @@ class TownBuildings(DayTests):
     def test_the_last_help_finishes_it_and_everyone_hears(self):
         town = with_society(owning(starting_town(), Odo=FED, Wren=FED, Tamsin=FED), projects={}, sites={"bank": {"timber": 8, "help": 6, "by": {"Odo": [8, 6]}, "since": 1}})
         after = self.live(town, FakeModel(work=only("Tamsin", "build bank", "rest")))
-        self.assertIn("The bank is finished", self.events("built")[0]["text"])
+        self.assertIn("The town has finished its bank", self.events("built")[0]["text"])
         self.assertIn("bank", after.society["projects"])
 
     def test_a_worn_building_can_be_repaired(self):

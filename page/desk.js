@@ -32,7 +32,8 @@ const link=(s,fn)=>btn(s,fn,"link");
 const cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1).replaceAll("_"," "):"—";
 const age=(person,d=data.day)=>(person.start_age??25)+Math.floor((d-person.arrived)/10);
 const person=n=>data.town.people.find(v=>v.name===n);
-const risk=q=>[q.health<=3&&"Critical health",q.health<8&&q.health>3&&"Injured",q.ill&&(q.ill==="plague"?"Plague":"Fever"),q.items?.food<2&&"Low food",q.items?.timber<2&&"No fuel to cook",data.town.weather==="storm"&&!q.shelter&&"Exposed"].filter(Boolean);
+const fuel=q=>{const around=((data.community?.fires||[]).find(f=>f.members.includes(q.name))?.members||[q.name]).map(person).filter(Boolean);return around.every(r=>r.items)?around.reduce((sum,r)=>sum+(r.items.timber||0),0):NaN};
+const risk=q=>[q.health<=3&&"Critical health",q.health<8&&q.health>3&&"Injured",q.ill&&(q.ill==="plague"?"Plague":"Fever"),q.items?.food<2&&"Low food",fuel(q)<2&&"No fuel to cook",data.town.weather==="storm"&&!q.shelter&&"Exposed"].filter(Boolean);
 const num=n=>n??"—";
 const delta=n=>n?txt((n>0?"+":"")+n,n<0?"down":"up"):null;
 function select(label,options,value,fn,id){
@@ -522,7 +523,7 @@ function building(b){
 function summary(k){
  const t=data.town,s=data.community;
  if(k==="laws")return panel(t.law.title,details(t.law),more("Compare with day "+comparisonDay(data.day),details(data.previous_law)));
- const fields={resources:{common_store:t.store,food_made:t.food_made,tax:{"Coins from each day's wage":t.law.tax??1,"Pays for":s.spending||"town buildings"},treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
+ const fields={resources:{common_store:t.store,food_made:t.food_made,"Town coins":t.store.coins??0,"Tax from each day's wage":(t.law.tax??0)+" of 2 coins","Tax pays for":s.spending||"town buildings",treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
  if(k==="institutions"&&s.buildings)return div("",panel("Town buildings",div("cards",s.buildings.map(building))),panel("Day "+data.scope,details(fields[k])));
  if(fields[k])return panel("Day "+data.scope,details(fields[k]));
 }

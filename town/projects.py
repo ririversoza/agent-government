@@ -14,7 +14,7 @@ WHY = {
     "preservation": "everyone can keep 15 more food of their own before it rots",
     "reinforcement": "storms break shelters a third as often",
 }
-CALLED = {"preservation": "food cellar", "reinforcement": "shelter supports"}      # plainer names, for reading only
+CALLED = {"irrigation": "water channels", "preservation": "food cellar", "reinforcement": "shelter supports"}      # plainer names, for reading only
 SKILL = {"irrigation": "farm", "granary": "farm", "school": "teaching", "workshop": "make tools", "bank": "management",
          "preservation": "gather herbs", "reinforcement": "shelter"}
 TIMBER, HELP = 8, 8             # what one building takes from everyone together
@@ -27,6 +27,11 @@ NONE = "none"
 
 def called(name: str) -> str:
     return CALLED.get(name, name)
+
+
+def _named(name: str) -> str:
+    """The plain name, with the word that people pick it by."""
+    return f"{called(name)} ({name})" if name in CALLED else name
 
 
 def _site(town: Town, name: str) -> dict:
@@ -83,9 +88,9 @@ def described(town: Town) -> str:
     """What the town has built, is building and could build, and what each is good for."""
     s = town.society or {}
     sites, standing = s.get("sites", {}), s.get("projects", {})
-    built = "; ".join(f"{called(name)}, {days} days left: {WHY[name]}" for name, days in standing.items() if name in WHY)
-    begun = "; ".join(f"{called(name)}, with {progress(town, name)} so far, from {', '.join(site['by'])}: {WHY[name]}" for name, site in sites.items())
-    rest = "; ".join(f"{called(name)}: {why}" for name, why in WHY.items() if name not in standing and name not in sites)
+    built = "; ".join(f"{_named(name)}, {days} days left: {WHY[name]}" for name, days in standing.items() if name in WHY)
+    begun = "; ".join(f"{_named(name)}, with {progress(town, name)} so far, from {', '.join(site['by'])}: {WHY[name]}" for name, site in sites.items())
+    rest = "; ".join(f"{_named(name)}: {why}" for name, why in WHY.items() if name not in standing and name not in sites)
     return (f"Town buildings are for everyone and need {TIMBER} timber and {HELP} help each, from anyone together. Any evening someone may add timber or an evening's help (1, or 2 on a day off), "
             f"and a whole day's work gives {DAY_OF_HELP} help. Standing: {built or 'none'}. {f'Being built: {begun}. ' if begun else ''}{f'Nobody has started: {rest}. ' if rest else ''}"
             "Nobody has to build anything.")
@@ -131,5 +136,5 @@ def spend_evening(day, name: str, reply: dict):
 
 def announce(day, project: str):
     """A building is finished."""
-    day._public("built", "Town", f"The {called(project)} is finished and stands for about {STANDS} days: {WHY[project]}.", project)
+    day._public("built", "Town", f"The town has finished its {called(project)}, good for about {STANDS} days: {WHY[project]}.", project)
     day.changes.append(f"the town finished its {called(project)}")
