@@ -137,9 +137,9 @@ async function command(mode,extra={}){
 }
 function controls(){
  const d=input("Day","number",live.finished_day+1);d.min=live.finished_day+1;
- const kind=select("Event",["death","birth","home","separation","theft","trial","law","election","alliance","project","discovery","late","pledge","shortage","injury","warning"],"death",()=>{});
+ const kind=select("Event",["death","birth","home","separation","theft","trial","law","election","alliance","project","built","late","pledge","shortage","injury","warning"],"death",()=>{});
  const who=select("Resident",[["","Anyone"],...data.town.people.map(q=>q.name)],"",()=>{});
- kind.onchange=()=>{who.disabled=kind.value==="shortage";if(who.disabled)who.value=""};
+ kind.onchange=()=>{who.disabled=["shortage","built"].includes(kind.value);if(who.disabled)who.value=""};
  dialog("Simulation controls",p("Pause at the next boundary or run until an event occurs. Controls always affect the live town."),
  div("tools",...["turn","phase","day"].map(k=>btn("Finish "+k,()=>command(k)))),
  div("tools",d,btn("Run through day",()=>d.reportValidity()&&command("until",{day:+d.value}))),
@@ -214,7 +214,7 @@ function comparisonDay(d){
 }
 
 const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Food appeal"};
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town"};
 function phaseRows(events){
  let phase=0,market=false;
  return events.map(e=>{
@@ -523,7 +523,7 @@ function building(b){
 function summary(k){
  const t=data.town,s=data.community;
  if(k==="laws")return panel(t.law.title,details(t.law),more("Compare with day "+comparisonDay(data.day),details(data.previous_law)));
- const fields={resources:{common_store:t.store,food_made:t.food_made,"Town coins":t.store.coins??0,"Tax from each day's wage":(t.law.tax??0)+" of 2 coins","Tax pays for":s.spending||"town buildings",treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
+ const fields={resources:{common_store:t.store,food_made:t.food_made,"Town coins":t.store.coins??0,"Tax from each day's wage":(t.law.tax??0)+" of 2 coins",...(t.law.tax==null?{}:{"Town coins pay for":s.spending||"town buildings"}),treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
  if(k==="institutions"&&s.buildings)return div("",panel("Town buildings",div("cards",s.buildings.map(building))),panel("Day "+data.scope,details(fields[k])));
  if(fields[k])return panel("Day "+data.scope,details(fields[k]));
 }

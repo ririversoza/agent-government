@@ -196,7 +196,7 @@ def rally_choice(town) -> str:
 
 
 def appeal_choice(town) -> str:
-    return f" appeal: yes to ask the town for food, otherwise no. {taxes.appeal_rules(town)}"
+    return f" appeal: ask the town for food, timber or both, otherwise no. {taxes.appeal_rules(town)}"
 
 
 def ruling_task(town, rallied: list, rulers: str) -> tuple:
@@ -240,7 +240,7 @@ def orders_task(town, others: list) -> tuple:
             f"everyone will hear of it. The town eats {FOOD_NEEDED_PER_DAY * len(town.people) + len(town.children)} food a day and the common "
             f"store holds {town.store.get('food', 0)}. {supper.needs(town)} One job brings one thing, so an order can cost someone their own supper. Cooking burns {COOKING_TIMBER * len(fires.every_fire(town))} timber a day and the store holds {town.store.get('timber', 0)}. Only farm and forage bring food; herbs heal but nobody can eat them. person_1 to person_{MOST_ORDERS}: a name, or nobody. job_1 to "
             f"job_{MOST_ORDERS}: their job. speech: say why, in one sentence. "
-            f"The town has {town.store.get('coins', 0)} coins from its tax. spend_tax: what it pays for from now on: {'; '.join(f'{k} = {v}' for k, v in taxes.SPENDING.items())}. Now it is {taxes.spending(town)}.")
+            f"The town has {town.store.get('coins', 0)} coins in its common store, from the tax and from sales. spend_tax: what they pay for from now on: {'; '.join(f'{k} = {v}' for k, v in taxes.SPENDING.items())}. Now it is {taxes.spending(town)}.")
     fields = {"speech": TEXT, "spend_tax": choice(taxes.SPENDING)}
     for i in range(MOST_ORDERS):
         fields |= {f"person_{i + 1}": choice(["nobody", *others]), f"job_{i + 1}": choice(ORDERS)}
@@ -325,10 +325,12 @@ def deal_task(town, merchant, owner: str) -> tuple:
                   "buy_item": choice(["nothing", *(i for i in SELLS if goods.get(i, 0))]), "buy_amount": whole(0, MOST_PER_DEAL)}
 
 
-def after_deal(town, person, give: dict, get: dict) -> str:
+def after_deal(town, person, give: dict, get: dict, giver: str = "") -> str:
     """What someone would be left with, so that nobody trades away their own supper by mistake."""
     left = {item: person.items.get(item, 0) + give.get(item, 0) - get.get(item, 0) for item in ("food", "timber")}
-    return f"If you accept, you will have {left['food']} food and {left['timber']} timber. Your supper tonight takes {supper.food_needed(town, person.name)} food{', your children included,' if supper.food_needed(town, person.name) > FOOD_NEEDED_PER_DAY else ''} and {COOKING_TIMBER} timber for the fire{f', and those who share it with you have {fires.fuel(town, person.name) - person.items.get("timber", 0)}' if len(fires.around(town, person.name)) > 1 else ''}."
+    mates = [n for n in fires.around(town, person.name) if n != person.name]
+    theirs = sum(town.person(n).items.get("timber", 0) for n in mates) + (get.get("timber", 0) - give.get("timber", 0) if giver in mates else 0)
+    return f"If you accept, you will have {left['food']} food and {left['timber']} timber. Your supper tonight takes {supper.food_needed(town, person.name)} food{', your children included,' if supper.food_needed(town, person.name) > FOOD_NEEDED_PER_DAY else ''} and {COOKING_TIMBER} timber for the fire{f', and those who share it with you will have {theirs}' if mates else ''}."
 
 
 def supper_task(person, missing: dict, others: list, brought: dict, tried=()) -> tuple:
@@ -477,10 +479,11 @@ def night_task(facts: str, town, person, day: int) -> tuple:
 def _evening_choices(town, person, day: int) -> tuple:
     """What someone may still do for a town building, or change about their fire, after supper."""
     buildings, at_fire = projects.open_to_help(town), fires.choices(town, person.name)
+    only_timber = [b for b in buildings if not projects.missing(town, b)["help"]]
     task, fields = "", {}
     if buildings:
         task += (f" You may also add to one town building tonight, or none. project: which one. project_timber: how much of your {person.items.get('timber', 0)} timber, or 0; tomorrow's fire needs timber too. "
-                 f"project_help: yes to spend the evening working on it, which gives {projects.help_in_an_evening(day)} help and tires you a little. It is your choice, and people will see it."
+                 f"project_help: yes to spend the evening working on it, which gives {projects.help_in_an_evening(day)} help and tires you a little.{f" {', '.join(only_timber)} need only timber now, so help does nothing there." if only_timber else ""} It is your choice, and people will see it."
                  + (f" The town pays 1 coin for each timber and each help, as long as its {taxes.purse(town)} coins last." if taxes.spending(town) == taxes.BUILDINGS and taxes.purse(town) else ""))
         fields = {"project": choice([projects.NONE, *buildings]), "project_timber": whole(0, projects.LONGEST), "project_help": YES_NO}
     if at_fire:

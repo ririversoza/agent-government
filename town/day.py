@@ -246,14 +246,14 @@ class Day:
         return law
 
     def _debate(self, name):
-        """One speech, with what this person does alongside it. Returns {"rally": yes?, "appeal": yes?, "accuse": (who, charge, proof) or None}."""
+        """One speech, with what this person does alongside it. Returns {"rally": yes?, "appeal": what for, "accuse": (who, charge, proof) or None}."""
         more, choices = p.private_choices(self.town, name, self.day)
         task, fields = p.debate_task(name) + more, {"speech": p.TEXT, **choices}
         asked = may_rally(self.town, self.day) and name != self.town.law.leader
         if asked:
             task, fields = task + p.rally_choice(self.town), {**fields, "rally": p.YES_NO}
-        if taxes.with_little_food(self.town):
-            task, fields = task + p.appeal_choice(self.town), {**fields, "appeal": p.YES_NO}
+        if taxes.appeal_answers(self.town):
+            task, fields = task + p.appeal_choice(self.town), {**fields, "appeal": p.choice(taxes.appeal_answers(self.town))}
         replies, usable = [], [{"speech": "(says nothing)"}]
 
         def check(reply):       # a speech that cannot be used must not cost someone their rally, accusation or whisper
@@ -273,7 +273,7 @@ class Day:
         if "whisper" not in mixed_up:
             dealings.whisper(self, name, said.get("whisper_to"), said.get("whisper", ""))
         accused = "nobody" if "accusation" in mixed_up else self._accused(said)
-        return {"rally": asked and said.get("rally") == "yes", "appeal": said.get("appeal") == "yes", "accuse": (accused, said["charge"], said["proof"]) if accused != "nobody" else None}
+        return {"rally": asked and said.get("rally") == "yes", "appeal": said.get("appeal", "no"), "accuse": (accused, said["charge"], said["proof"]) if accused != "nobody" else None}
 
     def _accused(self, said: dict) -> str:
         """Who a reply accuses. Nobody if they say themselves that they have no proof; how good any other proof is, the town must judge."""
@@ -339,7 +339,7 @@ class Day:
         order = [*in_power(self.town), *(name for name in order if name not in in_power(self.town))]
         plans = [law for law in map(self._propose, order) if law]
         said = {name: self._debate(name) for name in order}
-        taxes.hear_appeal(self, [name for name in order if said[name]["appeal"]])
+        taxes.hear_appeals(self, {name: said[name]["appeal"] for name in order})
         offices.hear_rally(self, [name for name in order if said[name]["rally"]])
         convicted = dealings.hold_trial(self, [(name, *said[name]["accuse"]) for name in order if said[name]["accuse"]])
         plans = dealings.clean_plans(plans, convicted)
@@ -433,7 +433,7 @@ class Day:
         offer = f"{giver} offers you {p.listing(paid)} for {p.listing(wanted)} of yours." if paid else f"{giver} asks you for {p.listing(wanted)} and offers nothing for it."
         if wanted != get:
             offer += f" You have only {p.listing(get)}, so it would be that{f' for {p.listing(give)}' if give else ''}."
-        reply = self._turn(self._as(taker), f"{offer} {f'They say: {plea} ' if plea else ''}{p.after_deal(self.town, self.town.person(taker), give, get)} Do you accept? "
+        reply = self._turn(self._as(taker), f"{offer} {f'They say: {plea} ' if plea else ''}{p.after_deal(self.town, self.town.person(taker), give, get, giver)} Do you accept? "
                            "Give a short answer to them.", {"speech": p.TEXT, "accept": p.YES_NO},
                            otherwise={"speech": "(no answer)", "accept": "no"})
         yes = reply["accept"] == "yes"

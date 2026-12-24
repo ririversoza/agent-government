@@ -60,6 +60,7 @@ def snapshot(town) -> dict:
     if minds:
         data["alliances"] = town.society["alliances"]
         data["environment"] = town.society["resources"]
+        data["fires"] = town.society.get("fires", [])
     today = sum(day == town.day for _, _, day, _ in town.dead)      # all of today's, which are not in the saved town yet
     return {**data, "people": people, "dead": data["dead"][-max(DEATHS_SHOWN, today):]}
 
@@ -101,7 +102,8 @@ def _diff_laws(prev: dict | None, curr: dict) -> list:
     if before_how != after_how:
         changes.append(f"Decision rule: {before_how} -> {after_how}")
     for key, label in (("food_share", "Daily food share"), ("timber_share", "Daily timber share"), ("tax", "Tax on a day's wage")):
-        before, after = prev.get(key, curr.get(key, 0) if key == "tax" else 0), curr.get(key, 0)
+        missing = 1 if key == "tax" else 0        # laws saved before there was a tax are read as having the usual one
+        before, after = prev.get(key, missing), curr.get(key, missing)
         if before != after:
             changes.append(f"{label}: {before} -> {after}")
     if prev.get("store_for") != curr.get("store_for"):

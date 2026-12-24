@@ -59,10 +59,9 @@ def _others_take_the_wood(town: Town, name: str) -> Town:
     return replace(town, people=others, store={**town.store, "timber": left})
 
 
-def _worst_case(town: Town, name: str) -> Town:
-    """The town if everyone else's choices today go badly for this person."""
-    mates = fires.around(town, name)
-    people = tuple(p if p.name in mates else replace(
+def _worst_case(town: Town, name: str, spared: tuple) -> Town:
+    """The town if everyone else's choices today go badly for this person. Whoever is `spared` keeps only the coins they really have."""
+    people = tuple(p if p.name in spared else replace(
         p, given=max(p.given, 1),       # one gift, or the law's share, gives them a right to the store
         items={**p.items, "coins": p.items.get("coins", 0) + PLENTY}) for p in town.people)
     return replace(town, people=people)
@@ -72,14 +71,16 @@ def find_dangers(town: Town, weather: str, works: dict | None = None) -> list:
     """Uses only today's weather. Tomorrow's may be the clerk's secret, so it must not shape a public warning.
 
     Each person is judged by the worst that others could do to them. A storekeeper may serve anyone last, so with one
-    in charge each person is judged as if they were last in line. `works` is what people have chosen so far today: a job
+    in charge each person is judged as if they were last in line. Those who share a fire may outbid each other for food, or
+    lack the coins to buy its timber, so both are tried. `works` is what people have chosen so far today: a job
     that uses up someone's own timber can leave them unable to cook. What a job might earn never hides a danger."""
     keeper, found = holder(town, "storekeeper") is not None, []
     for name in town.names():
         first = tuple(n for n in town.names() if n != name) if keeper else ()
         uses = {n: works[n] for n in fires.around(town, name) if works and n in works and works[n].kind in USES_TIMBER}
         plans = [{}, uses] if uses else [{}]
-        dangers = [danger for plan in plans for danger in _forecast(_worst_case(town, name), weather, name, first, plan)
+        dangers = [danger for plan in plans for spared in dict.fromkeys([(name,), fires.around(town, name)])
+                   for danger in _forecast(_worst_case(town, name, spared), weather, name, first, plan)
                    if danger.name == name]
         found += sorted(dangers, key=lambda d: not d.today)[:1]
     return found

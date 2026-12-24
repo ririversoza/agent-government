@@ -98,7 +98,7 @@ class Law:
         extra = f' Promise: "{self.rule}"' if self.rule else ""
         share = (f"Each person gives up to {self.food_share} food and {self.timber_share} timber a day to the common store, but only from what they have left after setting aside tonight's supper and its timber."
                  if self.food_share or self.timber_share else "Nobody has to give food or timber.")
-        return (f"{MAJORITY} {share} The tax is {self.tax} of the {WAGE} coins from a day's work, but nobody pays it who has {UNTAXED} coins or fewer. {STORE_RULES[self.store_for].capitalize()}.{offices}{extra}")
+        return (f"{MAJORITY} {share} The tax is {self.tax} of the {WAGE} coins from a day's work, but it never leaves anyone with fewer than {UNTAXED} coins. {STORE_RULES[self.store_for].capitalize()}.{offices}{extra}")
 
 
 NO_LAW = Law("nobody", "No law yet")

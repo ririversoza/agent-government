@@ -44,7 +44,7 @@ class TownLoop(threading.Thread):
             raise ValueError("Unknown run control")
         if mode == "until" and (type(body.get("day")) is not int or body["day"] <= record.finished_day()):
             raise ValueError("Choose an unfinished day.")
-        if mode=="event" and body.get("kind") not in ("death","birth","home","theft","trial","law","election","alliance","project","pledge","late","discovery","shortage","warning","injury","separation"):
+        if mode=="event" and body.get("kind") not in ("death","birth","home","theft","trial","law","election","alliance","project","pledge","late","built","shortage","warning","injury","separation"):
             raise ValueError("Choose an event.")
         with self.control_lock:
             self.until = {} if mode in ("pause","resume") else dict(mode=mode,kind=body.get("kind"),day=body.get("day"),name=str(body.get("name",""))[:40])
@@ -69,8 +69,6 @@ class TownLoop(threading.Thread):
                     hit=data["status"]=="late" and (not name or name in text)
                 if event=="separation" and kind=="home":
                     hit=("separated" in text or "alone" in text) and (not name or name in text)
-                if event=="discovery" and kind=="work":
-                    hit=any("discovered " in r["did"] and (not name or name==r["name"]) for r in data)
             if hit:
                 self.record.set_paused(True)
                 self.until={}

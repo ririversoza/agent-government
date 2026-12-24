@@ -25,7 +25,7 @@ const KINDS = { // kind: [label, look, is it a main event?]
   theft: ["Theft", "alarm", true], truth: ["The truth", "private", true], accusation: ["Accusation", "alarm", true],
   trial: ["Trial", "alarm", true], verdict: ["Verdict", "law", true], whisper: ["Whisper", "private", true],
   feeling: ["Change of heart", "private", false], evening: ["Evening", "private", false], home: ["New home", "law", true],
-  birth: ["Birth", "law", true], pledge: ["Agreement", "news", true], project: ["Public works", "news", true], built: ["Building finished", "news", true], fire: ["Cooking fire", "news", false], tax: ["Town tax", "news", false], appeal: ["Food appeal", "news", true],
+  birth: ["Birth", "law", true], pledge: ["Agreement", "news", true], project: ["Public works", "news", true], built: ["Building finished", "news", true], fire: ["Cooking fire", "news", false], tax: ["Town tax", "news", false], appeal: ["Appeal to the town", "news", true],
   alliance: ["Civic life", "news", true], culture: ["Tradition", "news", true],
   agents_file: ["Edits their AGENTS.md", "private", true], trouble: ["Small problem", "private", false],
 };
@@ -318,11 +318,17 @@ function healthClass(health) {
   return health <= WEAK ? "low" : health <= MID_HEALTH ? "mid" : "";
 }
 
-function riskNote(person, weather) {
+function fuelAround(person, town) {
+  const around = (town.fires ?? []).find((f) => f.members.includes(person.name))?.members ?? [person.name];
+  return town.people.filter((q) => around.includes(q.name)).reduce((sum, q) => sum + (q.items.timber ?? 0), 0);
+}
+
+function riskNote(person, town) {
+  const weather = town.weather;
   const flags = [];
   if (person.health <= WEAK) flags.push("Weak");
   if (person.ill) flags.push(person.ill === "plague" ? "Plague" : "Fever");
-  if ((person.items.timber ?? 0) < 2) flags.push("No fuel to cook");
+  if (fuelAround(person, town) < 2) flags.push("No fuel to cook");
   if ((person.items.food ?? 0) < 2) flags.push("Low food");
   if (!person.shelter && (weather === "storm" || weather === "frost")) flags.push("Exposed");
   return flags.join(" · ");
@@ -392,7 +398,7 @@ function renderLedger(town) {
     line.append(nameBtn);
     const held = postsOf(person.name, town.law);
     if (held.length) line.append(make("span", "office-label", held.join(", ")));
-    const risk = riskNote(person, town.weather);
+    const risk = riskNote(person, town);
     if (risk) line.append(make("span", "risk-flag", risk));
     cell.append(line, make("span", "person-sub", personSubline(person, town)));
     const ties = tiesSummary(person);
@@ -509,7 +515,7 @@ function renderCards(town) {
     nameLine.append(nameBtn);
     const held = postsOf(person.name, town.law);
     if (held.length) nameLine.append(make("span", "office-label", held.join(", ")));
-    const risk = riskNote(person, town.weather);
+    const risk = riskNote(person, town);
     if (risk) nameLine.append(make("span", "risk-flag", risk));
     left.append(nameLine, make("p", "person-sub", `${personSubline(person, town)} · ${person.shelter ? "has shelter" : "no shelter"}`));
     const ties = tiesSummary(person);
@@ -701,7 +707,7 @@ function renderLawHistory(payload) {
     const storePolicy = law.store_for === "givers" ? "givers only" : "anyone may buy";
     const termsBits = [
       lawMethodText(law),
-      `share up to ${law.food_share} food / ${law.timber_share} timber, tax ${law.tax ?? 0}`,
+      `share up to ${law.food_share} food / ${law.timber_share} timber, tax ${law.tax ?? 1}`,
       `store: ${storePolicy}`,
     ];
     if (offices) termsBits.push(offices);

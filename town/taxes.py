@@ -5,18 +5,23 @@ from town.world import STORE, UNTAXED, WAGE, Town, add_items
 
 BUILDINGS, SUPPER, SAVE = "town buildings", "supper for the short", "savings"
 SPENDING = {
-    BUILDINGS: "1 coin for each timber and each evening of help that someone gives a town building",
+    BUILDINGS: "1 coin for each timber and each help that someone gives a town building in the evening",
     SUPPER: "up to 2 coins a night for anyone who is short of supper, to buy it with",
     SAVE: "nothing for now",
 }
 MOST_RELIEF = 2
 APPEAL_NEEDS = 2                    # people who must ask on the same day
 APPEAL_COST = 10                    # the town must have more than this
-LITTLE_FOOD, APPEAL_FOOD = 5, 2     # everyone with less than the first gets the second
+LITTLE, APPEAL_GIVES = 5, 2         # everyone with less than the first gets the second
+APPEAL_FOR, BOTH = ("food", "timber"), "both"
 
 
 def coins(n: int) -> str:
     return f"{n} coin{'' if n == 1 else 's'}"
+
+
+def names_of(names: list) -> str:
+    return " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
 
 
 def purse(town: Town) -> int:
@@ -40,9 +45,9 @@ def pay_helper(town: Town, name: str, given: int) -> tuple:
 
 
 def described(town: Town) -> str:
-    return (f"The tax: {town.law.tax} of the {WAGE} coins earned by a day's work goes to the town. Nobody with {UNTAXED} coins or fewer pays it, and it never takes goods or savings. The town has {coins(purse(town))} in its common store, "
-            f"and the leader has it pay for {spending(town)}: {SPENDING[spending(town)]}. Only a law can change the tax. "
-            f"With more than {APPEAL_COST} coins the town can also answer an appeal for food.")
+    return (f"The tax: {town.law.tax} of the {WAGE} coins earned by a day's work goes to the town. It never leaves anyone with fewer than {UNTAXED} coins after their wage, and never takes goods or savings. The town has {coins(purse(town))} in its common store, "
+            f"and these now pay for {spending(town)}: {SPENDING[spending(town)]}. An elected leader can change that, but only a law can change the tax. "
+            f"With more than {APPEAL_COST} coins the town can also answer an appeal for food or timber.")
 
 
 def collected(day, before: int):
@@ -67,6 +72,8 @@ def relief(day, first: tuple = ()):
         return
     helped = {}
     for name in sorted(would_go_hungry(day.town, first), key=lambda n: day.town.person(n).health):
+        if name not in would_go_hungry(day.town, first):
+            continue        # coins for someone else at their fire have already lit it
         need = sum(supper.shortage(day.town, name).values()) - day.town.person(name).items.get("coins", 0)
         day.town, paid = pay(day.town, name, min(MOST_RELIEF, need))
         if paid:
@@ -75,31 +82,43 @@ def relief(day, first: tuple = ()):
         day._public("tax", STORE, f"The tax helps people buy their supper: {', '.join(f'{name} gets {coins(n)}' for name, n in helped.items())}.")
 
 
-def with_little_food(town: Town) -> list:
-    return [p.name for p in town.people if p.items.get("food", 0) < LITTLE_FOOD]
+def _with_little(town: Town, item: str) -> list:
+    return [p.name for p in town.people if p.items.get(item, 0) < LITTLE]
+
+
+def appeal_answers(town: Town) -> list:
+    """What someone may ask the town for today: only things that somebody has little of."""
+    wanted = [item for item in APPEAL_FOR if _with_little(town, item)]
+    return ["no", *wanted, *([BOTH] if len(wanted) > 1 else [])] if wanted else []
 
 
 def appeal_rules(town: Town) -> str:
-    return (f"If at least {APPEAL_NEEDS} people appeal for food on the same day and the town has more than {APPEAL_COST} coins, "
-            f"{APPEAL_COST} of them buy food at once: everyone with less than {LITTLE_FOOD} food gets {APPEAL_FOOD}. The town has {coins(purse(town))}.")
+    return (f"If at least {APPEAL_NEEDS} people appeal for the same thing on the same day and the town has more than {APPEAL_COST} coins, "
+            f"{APPEAL_COST} of them buy it at once: everyone with less than {LITTLE} food gets {APPEAL_GIVES} food, or for timber the same with timber. "
+            f"Two appeals cost {APPEAL_COST} each. The town has {coins(purse(town))}.")
 
 
-def hear_appeal(day, asking: list):
-    """People have asked the town for food. The rules decide, not the clerk or the leader."""
-    if not asking:
-        return
-    asked = f"{' and '.join(asking)} {'appeals' if len(asking) == 1 else 'appeal'} to the town for food."
-    hungry, has = with_little_food(day.town), purse(day.town)
+def hear_appeals(day, answers: dict):
+    """`answers` is what each person asked for. The rules decide, not the clerk or the leader."""
+    for item in APPEAL_FOR:
+        asking = [name for name, wanted in answers.items() if wanted in (item, BOTH)]
+        if asking:
+            _hear(day, item, asking)
+
+
+def _hear(day, item: str, asking: list):
+    asked = f"{names_of(asking)} {'appeals' if len(asking) == 1 else 'appeal'} to the town for {item}."
+    short, has = _with_little(day.town, item), purse(day.town)
     if len(asking) < APPEAL_NEEDS:
-        refused = f"At least {APPEAL_NEEDS} people must ask on the same day, so nothing is given."
+        refused = f"At least {APPEAL_NEEDS} people must ask for the same thing on the same day, so nothing is given."
     elif has <= APPEAL_COST:
         refused = f"The town has {coins(has)} and needs more than {APPEAL_COST}, so nothing is given."
-    elif not hungry:
-        refused = f"Everyone has at least {LITTLE_FOOD} food, so nothing is given."
+    elif not short:
+        refused = f"Everyone has at least {LITTLE} {item}, so nothing is given."
     else:
-        people = tuple(replace(p, items=add_items(p.items, {"food": APPEAL_FOOD})) if p.name in hungry else p for p in day.town.people)
+        people = tuple(replace(p, items=add_items(p.items, {item: APPEAL_GIVES})) if p.name in short else p for p in day.town.people)
         day.town = replace(day.town, people=people, store=add_items(day.town.store, {"coins": -APPEAL_COST}))
-        day._public("appeal", "Town", f"{asked} The town spends {APPEAL_COST} coins, and {APPEAL_FOOD} food goes to each of {', '.join(hungry)}. It has {coins(purse(day.town))} left.", asking)
-        day.changes.append(f"the town gave food to {len(hungry)} people after an appeal")
+        day._public("appeal", "Town", f"{asked} The town spends {APPEAL_COST} coins, and {APPEAL_GIVES} {item} goes to each of {names_of(short)}. It has {coins(purse(day.town))} left.", asking)
+        day.changes.append(f"the town gave {item} to {len(short)} people after an appeal")
         return
     day._public("appeal", "Town", f"{asked} {refused}", asking)

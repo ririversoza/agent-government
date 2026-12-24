@@ -92,6 +92,15 @@ def open_market(day, brought: dict, first: tuple = ()):
                 turned_down[name] = (*turned_down.get(name, ()), reply["ask"])
 
 
+def _leaves_a_mate_hungry(town, buyer: str, seller: str, give: dict, get: dict) -> bool:
+    """Would a swap take the timber from under someone who shares a fire with either of them, and has no say in it?"""
+    from town.work import trade, would_go_hungry
+    others = {*fires.around(town, buyer), *fires.around(town, seller)} - {buyer, seller}
+    if not others:
+        return False
+    return bool(others & set(would_go_hungry(trade(town, buyer, seller, give, get))) - set(would_go_hungry(town)))
+
+
 def _ask(day, name: str, reply: dict) -> bool:
     """Ask one neighbour. Returns whether they agreed."""
     seller, item = reply["ask"], reply["want"]
@@ -103,4 +112,7 @@ def _ask(day, name: str, reply: dict) -> bool:
     offered = 0 if coin in ("nothing", item) else min(reply["pay_amount"], day.town.person(name).items.get(coin, 0))
     pay = -(-offered * amount // wanted)        # less than was asked for costs less, rounded up
     asked = ({coin: offered} if offered else {}, {item: wanted})
+    if _leaves_a_mate_hungry(day.town, name, seller, {coin: pay} if pay else {}, {item: amount}):
+        day._private("trouble", name, f"Asked {seller} for {listing({item: wanted})}, but others at {seller}'s fire or yours need it for their own supper.")
+        return False
     return day.bargain(name, seller, {coin: pay} if pay else {}, {item: amount}, day.clean(reply["speech"]), asked=asked)

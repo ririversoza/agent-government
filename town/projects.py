@@ -10,7 +10,7 @@ WHY = {
     "granary": "the common store can keep 40 more food before any of it rots",
     "school": "people who are taught learn faster, children too",
     "workshop": "making tools gives 1 more, and tools break half as often",
-    "bank": "people can deposit coins, which nobody can steal there, and buy insurance that pays when they are sick. Without one nobody can do either",
+    "bank": "people can deposit coins, which nobody can steal there, and buy insurance that pays up to 4 coins if their health falls below 6. Without one nobody can do either",
     "preservation": "everyone can keep 15 more food of their own before it rots",
     "reinforcement": "storms break shelters a third as often",
 }
@@ -76,7 +76,8 @@ def add(town: Town, person: str, name: str, timber: int, help: int) -> tuple:
     if finished:
         sites = {k: v for k, v in sites.items() if k != name}
         standing = {**standing, name: STANDS}
-    return replace(town, society={**town.society, "sites": sites, "projects": standing}), timber, help, finished
+    helpers = {**town.society.get("helpers", {}), **({name: site["by"]} if finished else {})}
+    return replace(town, society={**town.society, "sites": sites, "projects": standing, "helpers": helpers}), timber, help, finished
 
 
 def progress(town: Town, name: str) -> str:
@@ -102,7 +103,7 @@ def overview(society: dict) -> list:
     def one(name):
         site = sites.get(name)
         return {"name": called(name), "why": WHY[name], "days_left": standing.get(name), "timber": site and site["timber"], "help": site and site["help"],
-                "timber_needed": TIMBER, "help_needed": HELP, "by": site["by"] if site else {}}
+                "timber_needed": TIMBER, "help_needed": HELP, "by": site["by"] if site else society.get("helpers", {}).get(name, {}) if name in standing else {}}
     return sorted(map(one, WHY), key=lambda b: (b["days_left"] is None, b["timber"] is None))
 
 

@@ -1,7 +1,7 @@
 """The night market: every few evenings, after work and before supper, people put out stalls, browse, haggle and talk."""
 from dataclasses import dataclass, replace
 
-from town import consequences, day_off, hire, mind, prompts as p, supper
+from town import consequences, day_off, fires, hire, mind, prompts as p, supper
 from town.pledges import work_owed_by
 from town.work import shelter_cost, trade
 from town.world import FULL_HEALTH, listing
@@ -61,12 +61,11 @@ def _wants(town, seller: str, customer: str, goods: str, unwell: set) -> bool:
 
 
 def _spoils_supper(town, name: str, give: dict, get: dict) -> bool:
-    """Would this swap leave someone who has tonight's supper without it?"""
-    if supper.shortage(town, name):
-        return False
+    """Would this swap leave someone who has tonight's supper without it, or someone who shares their fire?"""
     person = town.person(name)
     after = {item: person.items.get(item, 0) - give.get(item, 0) + get.get(item, 0) for item in {*person.items, *give, *get}}
-    return bool(supper.shortage(town.with_person(replace(person, items=after)), name))
+    later = town.with_person(replace(person, items=after))
+    return any(supper.shortage(later, n) and not supper.shortage(town, n) for n in fires.around(town, name))
 
 
 def _able(town, name: str, goods: str) -> bool:

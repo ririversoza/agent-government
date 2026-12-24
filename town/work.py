@@ -254,13 +254,24 @@ def _get_fuel(town: Town, first: tuple = (), without: frozenset = frozenset()) -
             continue
         short = COOKING_TIMBER - fires.fuel(town, name)
         must_buy_food = not person.items.get("food", 0)
-        if (town.store.get("timber", 0) < short or (must_buy_food and not town.store.get("food", 0))
-                or person.items.get("coins", 0) < (short + must_buy_food) * STORE_PRICE):
+        if town.store.get("timber", 0) < short or (must_buy_food and not town.store.get("food", 0)):
             continue
-        town, bought = _buy(town, name, "timber", short)
-        person = town.person(name)
-        town = town.with_person(replace(person, items=add_items(person.items, {"timber": bought})))
+        mates = [name, *(n for n in fires.around(town, name) if n != name and n in allowed and n not in without)]
+        shares = _split_the_cost(town, mates, short)
+        for buyer, amount in shares.items():
+            town, bought = _buy(town, buyer, "timber", amount)
+            town = town.with_person(replace(town.person(buyer), items=add_items(town.person(buyer).items, {"timber": bought})))
     return town
+
+
+def _split_the_cost(town: Town, buyers: list, amount: int) -> dict:
+    """What each buys of the timber their fire lacks. Nobody spends the coin they need for food. Empty if they cannot pay for all of it together."""
+    shares, left = {}, amount
+    for name in buyers:
+        items = town.person(name).items
+        shares[name] = min(left, max(0, items.get("coins", 0) // STORE_PRICE - (not items.get("food", 0))))
+        left -= shares[name]
+    return {} if left else {name: n for name, n in shares.items() if n}
 
 
 def _dine(town: Town, first: tuple) -> tuple:

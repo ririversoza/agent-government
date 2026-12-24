@@ -5,7 +5,7 @@ from dataclasses import replace
 from tests.fake_model import FakeModel
 from tests.test_day import DayTests, only
 from tests.test_needs import owning
-from town import fires, projects, prompts, supper, taxes
+from town import fires, night_market, projects, prompts, supper, taxes
 from town.danger import find_dangers
 from town.day import Day
 from town.people import starting_town
@@ -59,6 +59,30 @@ class SharedFires(unittest.TestCase):
         town = owning(self.town, Tamsin={})
         _, reports, _ = live_day(town, "frost", {}, lambda: 1)
         self.assertEqual({r.name: (r.ate, r.weather_harm) for r in reports}["Tamsin"], (0, 0))
+
+    def test_people_at_a_fire_pay_for_its_fuel_together(self):
+        poor = {"food": 9, "coins": 1}
+        town = replace(owning(self.town, Odo=poor, Wren=poor, Tamsin=COLD), store={"timber": 5})
+        _, reports, _ = live_day(town, "clear", {}, lambda: 1)
+        self.assertEqual([r.ate for r in reports], [2, 2, 2])
+
+    def test_someone_who_may_be_outbid_by_their_own_fire_is_warned(self):
+        town = owning(self.town, Odo={"timber": 4}, Wren={"timber": 4, "coins": 4}, Tamsin={"timber": 4})
+        town = replace(town, store={"food": 4}, law=Law("x", "x", posts={"storekeeper": ("Tamsin", "Keeper")}, day=1))
+        town = town.with_person(replace(town.person("Wren"), health=2))
+        self.assertEqual([d.today for d in find_dangers(town, "clear") if d.name == "Wren"], [True])
+
+    def test_nobody_sells_the_timber_a_mate_needs(self):
+        town = sharing(replace(self.town, society={}), "Odo", "Wren")
+        self.assertTrue(supper._leaves_a_mate_hungry(town, "Tamsin", "Odo", {}, {"timber": 2}))
+        self.assertFalse(supper._leaves_a_mate_hungry(town, "Tamsin", "Odo", {}, {"food": 1}))
+        self.assertTrue(night_market._spoils_supper(town, "Odo", {"timber": 1}, {"coins": 5}))
+
+    def test_a_deal_with_a_mate_tells_the_right_totals(self):
+        town = sharing(replace(self.town, society={}), "Odo", "Wren")
+        text = prompts.after_deal(town, town.person("Odo"), {}, {"timber": 2}, "Wren")
+        self.assertIn("and 0 timber.", text)
+        self.assertIn("share it with you will have 2.", text)
 
     def test_the_dead_leave_the_fire(self):
         gone = replace(self.town, people=tuple(p for p in self.town.people if p.name != "Odo"))
@@ -114,6 +138,8 @@ class TownBuildings(DayTests):
         town, timber, help, done = projects.add(town, "Wren", "bank", 9, 9)
         self.assertEqual((timber, help, done), (3, 4, True))
         self.assertEqual((town.society["projects"], town.society["sites"]), ({"bank": 60}, {}))
+        bank = projects.overview(town.society)[0]
+        self.assertEqual((bank["days_left"], bank["by"]), (60, {"Odo": [5, 4], "Wren": [3, 4]}))
         self.assertEqual(town.person("Wren").items["timber"], 6)
 
     def test_an_evening_of_help_and_what_the_tax_pays(self):
@@ -174,6 +200,12 @@ class Tax(DayTests):
         self.live(town, FakeModel(work="rest", leader="Odo", spend_tax=taxes.SUPPER))
         self.assertTrue(any("Wren gets 2 coins" in e["text"] for e in self.events("tax")))
 
+    def test_help_with_supper_is_given_once_for_each_fire(self):
+        town = with_society(replace(owning(starting_town(), Odo=COLD, Wren=COLD, Tamsin=COLD), store={"coins": 4, "timber": 9}), spending=taxes.SUPPER)
+        after = self.live(sharing(town, "Odo", "Wren"), FakeModel(work="rest", leader="Odo", spend_tax=taxes.SUPPER, fire="stay", cook_with="nobody"))
+        self.assertEqual({a["name"]: a["ate"] for a in self.events("work")[0]["data"]}, {"Odo": 2, "Wren": 2, "Tamsin": 2})
+        self.assertEqual(after.day, 1)
+
     def test_voters_know_that_supper_is_safe_and_which_plan_is_theirs(self):
         model = FakeModel(propose=only("Wren", "yes"), timber_share=2)
         self.live(model=model)
@@ -186,7 +218,7 @@ class Appeal(DayTests):
     def appeal(self, coins, *asking, food=1):
         town = replace(owning(starting_town(), Odo={"food": 5}, Wren={"food": 4}, Tamsin={"food": food}), store={"coins": coins})
         day = Day(town, self.record, FakeModel())
-        taxes.hear_appeal(day, list(asking))
+        taxes.hear_appeals(day, dict.fromkeys(asking, "food"))
         return [day.town.person(n).items["food"] for n in ("Odo", "Wren", "Tamsin")], day.town.store["coins"]
 
     def test_two_people_and_more_than_ten_coins_feed_everyone_with_little(self):
@@ -195,21 +227,32 @@ class Appeal(DayTests):
         self.assertEqual(self.appeal(30, "Wren"), ([5, 4, 1], 30))
         self.assertEqual(self.appeal(30), ([5, 4, 1], 30))
 
+    def test_timber_is_a_separate_appeal(self):
+        def ask(coins, **wanted):
+            town = replace(owning(starting_town(), Odo={"timber": 5}, Wren={"timber": 1}, Tamsin={"food": 9}), store={"coins": coins})
+            day = Day(town, self.record, FakeModel())
+            taxes.hear_appeals(day, wanted)
+            return [(day.town.person(n).items.get("food", 0), day.town.person(n).items.get("timber", 0)) for n in ("Odo", "Wren", "Tamsin")], day.town.store["coins"]
+        self.assertEqual(ask(11, Odo="timber", Wren="both"), ([(0, 5), (0, 3), (9, 2)], 1))
+        self.assertEqual(ask(25, Odo="both", Wren="both"), ([(2, 5), (2, 3), (9, 2)], 5))
+        self.assertEqual(ask(20, Odo="both", Wren="both"), ([(2, 5), (2, 1), (9, 0)], 10))       # only enough for food
+        self.assertEqual(ask(99, Odo="food", Wren="timber"), ([(0, 5), (0, 1), (9, 0)], 99))
+
     def test_people_ask_at_the_meeting_and_everyone_hears(self):
         town = replace(owning(starting_town(), Odo=FED, Wren=COLD, Tamsin={"timber": 9}), store={"coins": 20})
-        self.live(town, FakeModel(work="rest", appeal=only("Tamsin", "yes", "no")))
+        self.live(town, FakeModel(work="rest", appeal=only("Tamsin", "food", "no")))
         self.assertIn("At least 2 people must ask", self.events("appeal")[0]["text"])
 
     def test_people_can_also_ask_on_a_day_off(self):
         town = replace(owning(starting_town(), Odo=FED, Wren=COLD, Tamsin={"timber": 9}), store={"coins": 20}, day=6)
-        self.live(town, FakeModel(appeal=only("Odo", "no", "yes")))
+        self.live(town, FakeModel(appeal=only("Odo", "no", "food")))
         self.assertEqual(self.events("day_off", 7)[0]["speaker"], "Clerk")
         self.assertEqual([e["text"].endswith("It has 10 coins left.") for e in self.events("appeal", 7)], [True])
 
     def test_nobody_is_asked_when_everyone_has_enough(self):
-        model = FakeModel(appeal="yes")
+        model = FakeModel(appeal="food")
         self.live(owning(starting_town(), Odo=FED, Wren=FED, Tamsin=FED), model)
-        self.assertFalse(any("appeal: yes" in prompt for _, prompt in model.seen))
+        self.assertFalse(any("appeal: ask" in prompt for _, prompt in model.seen))
 
 
 if __name__ == "__main__":

@@ -32,8 +32,7 @@ separately from a recorded transfer. These observer joins never enter the agent 
 - Belief confidence depends on provenance and the listener’s opinion of the speaker. Investigation reweighs known
   accounts. Matching text can corroborate a claim and different accounts are marked as alternatives.
   The engine does not decide whether arbitrary prose is true.
-- Work success means completing the chosen job, eating fully and avoiding weather injury. A failed experiment may
-  still count as a safely completed workday.
+- Work success means completing the chosen job, eating fully and avoiding weather injury.
   Production uses actual quantities. Estimates use (successes + 1) / (attempts + 2) when the agent delegates its forecast.
   Negotiation and theft have separate outcome histories by person. Obtaining goods says nothing about escaping detection.
 - The nightly turn can revise a principle, set a measurable or personal goal, abandon a goal, reflect and plan.

@@ -161,11 +161,12 @@ when someone is ill or close to death. Elections and the merchant still come on 
 - A building needs 8 timber and 8 help, from anyone together. After supper anyone may add timber or an evening's help (1, or
   2 on a day off). A whole day's work gives 4 help. It then stands for 60 days and can be repaired. Everyone is told what
   each building does, and nobody has to build. **Institutions** shows the progress and who helped.
-- 1 of the 2 coins from each day's work goes to the town. Nobody who has 4 coins or fewer pays it, and it never takes goods or
+- 1 of the 2 coins from each day's work goes to the town. It never leaves anyone with fewer than 4 coins, and never takes goods or
   savings. A town starts with this tax, and a law can set it to 0, 1 or 2.
 - The leader decides what it pays for: people who help with town buildings, supper for those who are short, or nothing yet.
-- Anyone can appeal for food at the meeting, or in the morning of a day off. If at least 2 people ask on the same day and the town has more than 10 coins, it
-  spends 10, and every adult with less than 5 food gets 2 at once.
+- Anyone can appeal for food, timber or both at the meeting, or in the morning of a day off. If at least 2 people ask for the
+  same thing on the same day and the town has more than 10 coins, it spends 10, and every adult with less than 5 of it gets 2
+  at once. Food and timber are separate appeals, so both together cost 20.
 - A law can also collect food or timber, but only what someone has left after setting aside that night's supper.
 
 ## Inner life and learning
@@ -190,7 +191,7 @@ See [How residents learn](SOCIETY.md) for actions, rules, limits and reproducibl
 ## Coins and the merchant
 
 - Any day of work except rest earns 2 coins before tax. New coins come only from work, the merchant and the few that newcomers bring.
-- The common store sells food and timber for 1 coin each. Nothing in it is free. The coins stay in the store.
+- The common store sells food and timber for 1 coin each. Nothing in it is free. The coins go into the store together with the tax.
 - The merchant comes every 5 days. Anyone with coins or goods can deal. If there is a storekeeper, they can also deal
   for the common store, for example by selling spare timber to buy food.
 
