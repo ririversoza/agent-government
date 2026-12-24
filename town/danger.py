@@ -24,7 +24,7 @@ class Danger:
         why = [*(["no timber to cook with" if self.needs_timber else "not enough food"] if self.hunger else []),
                *([f"the {self.weather}"] if self.weather else []), *([ILLNESSES[self.illness].called] if self.illness else [])]
         helps = [*([f"{FOOD_NEEDED_PER_DAY} food and {COOKING_TIMBER} timber to cook it each day, or coins to buy them"] if self.hunger else []),
-                 *({"storm": ["a shelter"], "frost": ["1 timber to burn"]}.get(self.weather, [])), "a doctor, or anyone with a herb" if self.illness else "healing"]
+                 *({"storm": ["a shelter"], "frost": [] if self.hunger else ["1 timber to burn"]}.get(self.weather, [])), "a doctor, or anyone with a herb" if self.illness else "healing"]
         when = "TODAY" if self.today else "by tomorrow"
         return (f"{self.name} could die {when} if nothing changes. Health {self.health} of {FULL_HEALTH}. "
                 f"Cause: {' and '.join(why) or 'weakness'}. What would help: {', '.join(helps)}.")

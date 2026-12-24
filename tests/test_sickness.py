@@ -7,12 +7,13 @@ from tests.fake_model import FakeModel, is_townsperson, speaker
 from tests.test_day import DayTests
 from town import sickness
 from town.danger import find_dangers
-from town.day import Day
+from town.day import DEATH_WORDS, Day
 from town.people import starting_town
+from town.prompts import person_role
 from town.record import Record
 from town.strategy import advice
 from town.work import Work, live_day, makes, possible_work, store_queue
-from town.world import town_from_dict, town_to_dict
+from town.world import Law, town_from_dict, town_to_dict
 
 
 def NEVER():
@@ -52,6 +53,26 @@ class Cooking(unittest.TestCase):
             odo, report, left = self.night({"coins": coins}, store)
             self.assertEqual((report.ate, odo.items["coins"], left["timber"]), (0, coins, 9))
 
+    def test_nobody_buys_fuel_for_food_that_others_get_first(self):
+        town = replace(starting_town(), store={"food": 1, "timber": 4})
+        for name, health, items in (("Tamsin", 1, {"coins": 3}), ("Odo", 2, {"coins": 3}), ("Wren", 2, {"food": 2, "coins": 2})):
+            town = with_person(town, name, health=health, items=items)
+        after, reports, _ = live_day(town, "clear", {}, NEVER)
+        self.assertEqual([r.ate for r in reports], [1, 0, 2])
+        self.assertEqual((after.store["timber"], after.person("Wren").health), (0, 3))
+        self.assertEqual(sum(p.items.get("coins", 0) for p in after.people) + after.store["coins"], 8)
+        served, reports, _ = live_day(with_person(replace(town, store={"food": 2, "timber": 4}), "Tamsin", health=9), "clear", {}, NEVER, ("Odo",))
+        self.assertEqual((reports[1].ate, reports[0].ate, served.person("Tamsin").items["coins"]), (1, 0, 3))       # Wren took the last timber, so Tamsin keeps the coins
+
+    def test_nobody_barred_from_the_store_is_told_to_buy_there(self):
+        town = with_person(replace(starting_town(), day=1, law=Law("x", "x", store_for="givers", day=1)), "Odo", items={"food": 9})
+        self.assertIn("give something to the common store first", person_role(town.person("Odo"), town, 1))
+        self.assertIn("keep coins to buy it", person_role(replace(town.person("Odo"), given=1), town, 1))
+
+    def test_a_frost_warning_asks_for_no_more_timber_than_is_needed(self):
+        town = with_person(starting_town(), "Odo", items={"food": 9}, health=2)
+        self.assertNotIn("1 timber to burn", find_dangers(town, "frost")[0].text())
+
     def test_having_food_but_no_fuel_is_warned_about(self):
         town = with_person(starting_town(), "Odo", items={"food": 9}, health=2)
         [danger] = find_dangers(town, "clear")
@@ -87,6 +108,19 @@ class Illness(unittest.TestCase):
             self.assertEqual(after.person("Odo").ill_nights, nights, healer)
             self.assertIn("cures" if healer == "Wren" else "shortens",
                           possible_work(town.person(healer), town, "clear")["heal Odo"][1])
+
+    def test_a_cure_does_not_change_the_days_output_whoever_is_seen_first(self):
+        town = ill(illness=sickness.FEVER)
+        works = {"Wren": Work("heal", "Odo"), "Odo": Work("cut timber")}
+        for people in (town.people, town.people[::-1]):
+            after, reports, _ = live_day(replace(town, people=people), "clear", works, NEVER)
+            self.assertEqual((next(r.produced for r in reports if r.name == "Odo"), after.person("Odo").ill), (3, ""))
+
+    def test_invented_plague_deaths_are_refused(self):
+        for text in ("Odo was claimed by a fever", "Plagues claim two", "The plague has claimed Odo"):
+            self.assertTrue(DEATH_WORDS.search(text), text)
+        for text in ("Odo has a fever", "Odo claims the plague is a lie"):
+            self.assertFalse(DEATH_WORDS.search(text), text)
 
     def test_the_ill_get_half_as_much_done(self):
         town = ill()

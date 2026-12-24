@@ -88,11 +88,13 @@ def _food_left(person, town) -> str:
             "You do not have enough food of your own for tonight")
 
 
-def _fuel_left(person) -> str:
+def _fuel_left(person, town) -> str:
     if person.items.get("timber", 0) >= COOKING_TIMBER:
         return ""
-    return ("You do not have enough timber of your own to cook tonight, so cut some, trade for it, or keep coins to buy it "
-            "from the common store tonight. ")
+    may_buy = town.law.store_for == "anyone" or person.given
+    return ("You do not have enough timber of your own to cook tonight, so cut some, trade for it, or " +
+            ("keep coins to buy it from the common store tonight. " if may_buy else
+             "give something to the common store first, so that you may buy it there. "))
 
 
 def person_role(person, town, day: int) -> str:
@@ -105,7 +107,8 @@ def person_role(person, town, day: int) -> str:
             f"{situation(town, day)}\n"
             f"Only you know what you own: {listing(person.items)}. Your health is {person.health} of {FULL_HEALTH} and "
             f"you have {'a' if person.shelter else 'no'} shelter. Everyone eats {FOOD_NEEDED_PER_DAY} food a day, and cooking your meal burns {COOKING_TIMBER} timber. Without timber you cannot eat. "
-            f"{_own_illness(person)}{_food_left(person, town)}. {_fuel_left(person)}" + "Food comes only from farming, foraging, trades, the merchant or the common store. "
+            f"{'The cooking fire also keeps you warm in the frost. ' if town.weather == 'frost' else ''}"
+            f"{_own_illness(person)}{_food_left(person, town)}. {_fuel_left(person, town)}" + "Food comes only from farming, foraging, trades, the merchant or the common store. "
             "Missing food costs health, and at 0 health you die for good. Each person does one job a day. A shelter "
             f"protects only the one person it was built for, and costs a builder {SHELTER_COST_BUILDER} timber or anyone "
             f"else {SHELTER_COST}. {COIN_RULES}\n"

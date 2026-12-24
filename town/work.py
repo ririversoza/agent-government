@@ -124,7 +124,7 @@ def _fuel_warning(left: int, weather: str) -> str:
 
 def _do_work(town: Town, works: dict, weather: str, luck) -> tuple:
     """Return town, descriptions, healing, output quantities and names who completed work."""
-    did, healing, made, produced, completed = {}, {}, 0, {}, set()
+    did, healing, made, produced, completed, care = {}, {}, 0, {}, set(), []
     for name in town.names():
         person, work = town.person(name), works.get(name)
         if work is None:
@@ -154,7 +154,7 @@ def _do_work(town: Town, works: dict, weather: str, luck) -> tuple:
         elif work.kind == "heal":
             change = {"herbs": -1}
             healing = {**healing, work.target: healing.get(work.target, 0) + makes(person, "heal", town, weather)}
-            town = town.with_person(sickness.treat(town.person(work.target), person.job == "doctor", town.day))
+            care = [*care, (work.target, person.job == "doctor")]
         elif work.kind == "rest":
             healing = {**healing, name: healing.get(name, 0) + 1}
         else:
@@ -166,6 +166,8 @@ def _do_work(town: Town, works: dict, weather: str, luck) -> tuple:
         person = town.person(name)
         town = town.with_person(replace(person, items=add_items(person.items, change)))
         did.setdefault(name, note or f"chose to {work.told(name)}")
+    for patient, by_doctor in care:       # after everyone's work, so nobody's output depends on who was seen first
+        town = town.with_person(sickness.treat(town.person(patient), by_doctor, town.day))
     return replace(town, food_made=made), did, healing, produced, completed
 
 
@@ -229,13 +231,13 @@ def _can_cook(person: Person) -> bool:
     return person.items.get("timber", 0) >= COOKING_TIMBER
 
 
-def _get_fuel(town: Town, first: tuple = ()) -> Town:
+def _get_fuel(town: Town, first: tuple = (), without: frozenset = frozenset()) -> Town:
     """Whoever lacks timber to cook with buys it from the store, if they would also have something to cook."""
     allowed = {p.name for p in _may_use_store(town)}
     order = dict.fromkeys([*first, *(p.name for p in sorted(town.people, key=lambda p: p.health))])
     for name in order:
         person = town.person(name)
-        if name not in allowed or _can_cook(person):
+        if name not in allowed or name in without or _can_cook(person):
             continue
         short = COOKING_TIMBER - person.items.get("timber", 0)
         must_buy_food = not person.items.get("food", 0)
@@ -250,10 +252,16 @@ def _get_fuel(town: Town, first: tuple = ()) -> Town:
 
 def _dine(town: Town, first: tuple) -> tuple:
     """Cook and eat. Returns (town, {name: food eaten}, names who had food but could not cook it)."""
-    town = _get_fuel(town, first)
-    cooks = {p.name for p in town.people if _can_cook(p)}
-    uncooked = {p.name for p in town.people if p.name not in cooks and p.items.get("food", 0)}
-    town, ate = _use(town, "food", FOOD_NEEDED_PER_DAY, first, cooks)
+    before, without = town, frozenset()
+    while True:
+        town = _get_fuel(before, first, without)
+        cooks = {p.name for p in town.people if _can_cook(p)}
+        uncooked = {p.name for p in town.people if p.name not in cooks and p.items.get("food", 0)}
+        town, ate = _use(town, "food", FOOD_NEEDED_PER_DAY, first, cooks)
+        misled = {name for name in cooks if not ate[name] and not _can_cook(before.person(name))}
+        if not misled:
+            break
+        without |= misled       # others got the last food, so they never buy fuel and it stays in the store
     for person in town.people:
         if ate[person.name]:
             town = town.with_person(replace(person, items=add_items(person.items, {"timber": -COOKING_TIMBER})))

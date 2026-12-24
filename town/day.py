@@ -22,8 +22,8 @@ TOPICS_REMEMBERED = 5
 LONGEST_SPEECH = 700
 DEATH_WORDS = re.compile(
     r"\b(kill(s|ed|ing)?|die[sd]?|dead|deaths?|deadly|perish(es|ed)?"
-    r"|(starvation|hunger|famine|winter|cold|frost|storm|flood|plague|fever|sickness)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)"
-    r"|claimed by (the )?(starvation|hunger|famine|winter|cold|frost|storm|flood|plague|fever|sickness))\b", re.IGNORECASE)
+    r"|(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)?"
+    r"|claimed by ((the|a|an) )?(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness))\b", re.IGNORECASE)
 MOST_HEARD, MOST_PROMPT = 12_000, 24_000     # characters of today's talk, and of everything, so it always fits the model
 NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "merchant", "verdict")     # on a long day these are kept and old talk is dropped
 
