@@ -11,8 +11,10 @@
   law, an election, a trade, a theft, a trial and every deal with the merchant. Each person is judged as if everyone
   else had plenty of coins to buy the store empty. Someone with no coins is warned even beside a full store.
   If a late theft takes the timber they need, the warning may come after they have already chosen their work. A storekeeper may serve anyone last, so each person is judged as if they were.
-- **Elections are on fixed days.** Every 30 days, so nobody in power can put one off. If a holder dies, the post stays
-  empty until the next election or a new law. With a dead leader or council, the whole town decides.
+- **Elections are on fixed days.** Day 1 and every 30 days, so nobody in power can put one off. The town also elects a
+  leader the morning after that post falls empty. The other posts stay empty until the next election or a new law.
+- **Nobody can rule alone.** More than half of the town must say yes to every law. No plan can change that, or name or
+  remove the leader.
 - **The clerk cannot remove anyone.** It can only call a vote. Losing power leaves the rest of the law as it was.
 - **What agents write cannot pass for a fact.** Speeches are one line, promises and the town record cannot close their
   own quotation marks, campaign words and the names of groups and customs are always quoted, and a post cannot be called "leader", "clerk" or someone's name.

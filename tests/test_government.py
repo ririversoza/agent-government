@@ -237,6 +237,18 @@ class Governing(DayTests):
         self.assertLess(kinds.index("election"), kinds.index("clerk"))
         self.assertTrue(all(e["private"] for e in self.events("vote", 30)))
 
+    def test_a_regular_election_nobody_votes_in_ends_the_term(self):
+        broken = self.fails(FakeModel(), lambda _, f: set(f) == {"reason", "leader"})
+        town = Day(replace(ruled(leader="Odo"), day=29), self.record, broken).live()
+        self.assertIsNone(town.law.leader)
+        self.assertEqual(self.live(town, FakeModel(leader="Odo")).law.leader, "Odo")
+        self.assertEqual(len(self.events("election", 31)), 1)
+
+    def test_the_pause_after_a_failed_recall_is_only_for_that_leader(self):
+        for winner, kept_on in (("Odo", 29), ("Wren", 0)):
+            town = Day(replace(ruled(leader="Odo"), day=29, kept_on=29), Record(":memory:"), FakeModel(leader=winner)).live()
+            self.assertEqual(town.kept_on, kept_on)
+
     def test_a_removed_leader_is_replaced_the_next_morning(self):
         town = self.live(ruled(leader="Odo"), FakeModel(rally="yes", remove="yes"))
         self.assertIsNone(town.law.leader)

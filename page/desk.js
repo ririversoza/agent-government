@@ -147,9 +147,10 @@ function controls(){
 }
 function notice(){
  const area=el("textarea");area.maxLength=500;area.rows=5;area.placeholder="Write to the town…";area.value=pref(live.file+"draft","");
- const send=btn("Post announcement",async()=>{if(!area.value.trim())return;send.disabled=true;try{await api("announce",{text:area.value});save(live.file+"draft","");$("modal").close();toast("Queued for the next turn.")}finally{send.disabled=false}},"primary");
+ const problem=txt("","down");problem.setAttribute("role","alert");
+ const send=btn("Post announcement",async()=>{if(!area.value.trim())return;send.disabled=true;problem.textContent="";try{await api("announce",{text:area.value});save(live.file+"draft","");$("modal").close();toast("Queued for the next turn.")}catch(error){problem.textContent="Not posted. "+error.message}finally{send.disabled=false}},"primary");
  area.oninput=()=>save(live.file+"draft",area.value);area.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))send.click()};
- dialog("Notice board",p("The whole town can read this at the next turn. Your name stays private."),area,send,...live.waiting.map(x=>p("Queued · "+x.text)));area.focus();
+ dialog("Notice board",p("The whole town can read this at the next turn. Your name stays private."),area,problem,send,...live.waiting.map(x=>p("Queued · "+x.text)));area.focus();
 }
 function palette(){
  const q=input("Find a page, day, resident or event","search"),results=div("results");

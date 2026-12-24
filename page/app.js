@@ -671,7 +671,8 @@ function renderLawHistory(payload) {
     ? `${regimes.length} ${regimes.length === 1 ? "law" : "laws"} passed`
     : "No laws passed yet";
   if (!regimes.length) {
-    list.replaceChildren(make("li", "muted", "The town starts with no law. Passed laws and regime changes appear here."));
+    list.replaceChildren(make("li", "muted", "The town starts with no law. Passed laws and regime changes appear here."),
+      ...(payload?.before_any_law ?? []).map((m) => make("li", "", `Day ${m.day}: ${m.text}`)));
     return;
   }
 

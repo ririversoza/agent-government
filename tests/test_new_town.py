@@ -5,7 +5,6 @@ import socket
 import threading
 import time
 import unittest
-from dataclasses import replace
 from unittest.mock import patch
 
 from tests.fake_model import FakeModel, speaker
@@ -18,7 +17,6 @@ from town.people import starting_town
 from town.brain import BadReply
 from town.phone import MOST_CONNECTIONS, MOST_WAITING, PhoneServer
 from town.work import possible_work
-from town.world import Law
 
 
 class ElectionBase(Base):
@@ -39,7 +37,8 @@ class FirstElection(ElectionBase):
         self.assertEqual((town.law.leader, town.law.day, town.voted_on), ("Odo", 0, 1))
         [result] = self.of("election")
         self.assertIn("Leader: Odo (votes: Odo 2, Wren 1).", result["text"])
-        self.assertEqual((self.of("count"), self.record.day(1)["town"]["law"]["leader"]), ([], "Odo"))
+        self.assertEqual((len(self.of("election_call")), self.record.day(1)["town"]["law"]["leader"]), (1, "Odo"))
+        self.assertEqual([m["kind"] for m in self.record.laws()["before_any_law"]], ["election"])
         role = next(role for role, prompt in reversed(self.ask.seen) if role.startswith("You are Odo"))
         self.assertIn("You are the elected leader", role)
         self.assertIn("next on day 30", role)
@@ -53,7 +52,7 @@ class FirstElection(ElectionBase):
     def test_without_a_majority_two_people_face_a_second_vote(self):
         own = lambda role, prompt: prompt.split("pick only ")[1].split(" or ")[0] if "second and last" in prompt else speaker(role)
         town = self.live(leader=own)
-        [first] = self.of("count")
+        _, first = self.of("election_call")
         self.assertIn("second vote between", first["text"])
         self.assertIn(f"Leader: {town.law.leader} (votes: {town.law.leader} 3).", self.of("election")[0]["text"])
 

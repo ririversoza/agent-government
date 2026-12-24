@@ -8,7 +8,6 @@ from tests.fake_model import FakeModel, is_townsperson, speaker
 from tests.test_day import DayTests, only
 from tests.test_loop_and_web import Base, until
 from town import family, prompts
-from town.dealings import clean_plans
 from town.danger import find_dangers
 from town.day import MOST_PROMPT, Day
 from town.justice import has_backing, may_be_tried, pick_case, possible_charges, punish, steal, verdict

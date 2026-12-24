@@ -56,16 +56,19 @@ def _elect_leader(day, luck) -> tuple:
     names = day.town.names()
     votes = _ask_for_leader(day, names)
     if not votes:
+        day.town = replace(day.town, law=replace(day.town.law, leader=None))
         day.changes.append("no leader was elected, because nobody voted")
         return "No leader was chosen, because nobody voted. The town votes again tomorrow.", None
     leader, finalists = first_round(votes, names, luck)
     lots = False
     if not leader:
-        day._public("count", CLERK, f"First vote for leader: {_tally(Counter(votes.values()))}. Nobody has more than half, so there "
+        day._public("election_call", CLERK, f"First vote for leader: {_tally(Counter(votes.values()))}. Nobody has more than half, so there "
                     f"is a second vote between {' and '.join(finalists)}.")
         votes = _ask_for_leader(day, finalists)
         leader, lots = second_round(votes, finalists, luck)
-    day.town = replace(day.town, law=replace(day.town.law, leader=leader))
+    # the pause after a failed vote protects only the leader the town voted to keep
+    kept_on = day.town.kept_on if leader == day.town.law.leader else 0
+    day.town = replace(day.town, law=replace(day.town.law, leader=leader), kept_on=kept_on)
     day.changes.append(f"{leader} elected leader")
     return (f"Leader: {leader} (votes: {_tally(Counter(votes.values()))})." +
             (" The second vote was a tie, so they drew lots." if lots else "")), leader

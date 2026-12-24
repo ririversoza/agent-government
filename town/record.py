@@ -397,7 +397,7 @@ class Record:
                 (regimes[-1]["milestones"] if regimes else early).append({"day": row["day"], "kind": row["kind"], "text": row["text"]})
         if regimes:
             regimes[-1]["active"] = True
-        return {"current_day": last, "laws": list(reversed(regimes))}
+        return {"current_day": last, "laws": list(reversed(regimes)), "before_any_law": early}
 
     def search(self, query: str = "", kind: str = "", speaker: str = "", scope: str = "all", limit: int = 120) -> dict:
         """Full-town search across all days and event types."""
