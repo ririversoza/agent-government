@@ -65,9 +65,9 @@ class Cooking(unittest.TestCase):
         self.assertEqual((reports[1].ate, reports[0].ate, served.person("Tamsin").items["coins"]), (1, 0, 3))       # Wren took the last timber, so Tamsin keeps the coins
 
     def test_nobody_barred_from_the_store_is_told_to_buy_there(self):
-        town = with_person(replace(starting_town(), day=1, law=Law("x", "x", store_for="givers", day=1)), "Odo", items={"food": 9})
-        self.assertIn("give something to the common store first", person_role(town.person("Odo"), town, 1))
-        self.assertIn("keep coins to buy it", person_role(replace(town.person("Odo"), given=1), town, 1))
+        town = with_person(replace(starting_town(), day=1, store={"timber": 9}, law=Law("x", "x", store_for="givers", day=1)), "Odo", items={"food": 9})
+        self.assertIn("give something to the store first", person_role(town.person("Odo"), town, 1))
+        self.assertIn("buy it there tonight", person_role(replace(town.person("Odo"), given=1), town, 1))
 
     def test_a_frost_warning_asks_for_no_more_timber_than_is_needed(self):
         town = with_person(starting_town(), "Odo", items={"food": 9}, health=2)

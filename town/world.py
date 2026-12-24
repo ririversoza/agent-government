@@ -20,6 +20,7 @@ DAYS_PER_YEAR = 10          # of life: people grow a year older every 10 days (p
 ADULT = 18                  # in years of life
 STORE = "Common store"
 ELECTION_EVERY = 30         # days 30, 60, 90... fixed, so nobody in power can put one off
+DAY_OFF_EVERY = 7           # days 7, 14, 21...
 POSTS = {                   # besides the elected leader, whom no law can name or remove
     "storekeeper": "decide who may buy food first when the common store is short, and trade for it with the merchant",
     "secretary": "write the official town record that everyone reads",
@@ -146,6 +147,10 @@ def add_items(items: dict, extra: dict) -> dict:
     if min(total.values(), default=0) < 0:
         raise ValueError(f"nobody can own less than nothing: {total}")
     return total
+
+
+def is_day_off(day: int) -> bool:
+    return day % DAY_OFF_EVERY == 0
 
 
 def listing(items: dict) -> str:

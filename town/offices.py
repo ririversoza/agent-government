@@ -9,6 +9,7 @@ from town import prompts as p
 from town.government import (after_recall, first_round, hold_election, holder, in_power, leader_needed, posts_to_fill,
                              rally_strength, second_round, title_of)
 from town.weather import day_luck
+from town.supper import is_fair_refusal
 from town.work import store_queue
 from town.world import tidy
 
@@ -162,16 +163,19 @@ def answer_order(day, name: str, order: str, work, answer: str):
     if work.kind == order:
         return
     chief = holder(day.town, "leader")
+    if is_fair_refusal(day.town, name, order, work.kind):
+        day._public("excused", name, f"{name} is short of supper, so will {work.told(name)} instead of {chief}'s order to {order}: {day.clean(answer)}")
+        return
     day._public("defiance", name, f"{name} refuses {chief}'s order to {order} and will {work.told(name)}: {day.clean(answer)}")
     day.changes.append(f"{name} refused {chief}'s order to {order}")
 
 
-def serve_store(day, works) -> tuple:
+def serve_store(day) -> tuple:
     """If the store cannot feed everyone who needs it tonight, the storekeeper says who eats first."""
     keeper = holder(day.town, "storekeeper")
     if not keeper:
         return ()
-    waiting, food = store_queue(day.town, day.town.weather, works, day_luck(day.town.seed, day.day).random)
+    waiting, food = store_queue(day.town, day.town.weather, {}, None)
     if not 0 < food < sum(waiting.values()):
         return ()
     title = title_of(day.town.law, "storekeeper")

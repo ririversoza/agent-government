@@ -192,7 +192,7 @@ export function renderMind(body, data, tab, openBio, jump) {
       name + " · average yield " + (fact.total / fact.count).toFixed(1) + " across " + fact.count + " days"));
     const debts = panel(body, "Contracts");
     for (const c of s.contracts.filter(c => [c.by,c.to].includes(data.name))) debts.append(row(c.day,
-      c.by + " → " + c.to + " · " + c.left + "/" + c.amount + " " + c.item + " · due " + c.due + " · " + c.status));
+      c.by + " → " + c.to + " · " + (c.pay ? (c.item === "shelter" ? "build a shelter" : "heal") : c.left + "/" + c.amount + " " + c.item) + " · due " + c.due + " · " + c.status));
     return;
   }
   lead.append(el("small", "AFFILIATION"), el("h3", m.faction || "Independent"), el("div", describe(s.resources)));

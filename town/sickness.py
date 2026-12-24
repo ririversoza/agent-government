@@ -81,3 +81,9 @@ def dawn(town, day: int) -> tuple:
     for name, illness in struck.items():
         town = town.with_person(fall_ill(town.person(name), illness))
     return replace(town, plagues=tuple(d for d in town.plagues if d > day)), [n for n in town.names() if n in struck]
+
+
+def looks(person) -> str:
+    """How well someone seems, as anyone in town can see."""
+    seems = "healthy" if person.health >= 7 else "weak" if person.health >= 4 else "close to death"
+    return (f"ill with {ILLNESSES[person.ill].called}" + ("" if seems == "healthy" else f" and {seems}")) if person.ill else seems

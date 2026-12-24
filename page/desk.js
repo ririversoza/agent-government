@@ -213,12 +213,12 @@ function comparisonDay(d){
 }
 
 const important=new Set("warning illness death birth arrival law verdict trial theft election recall home project pledge alliance ruling".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",deal:"Merchant",home:"Household"};
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",deal:"Merchant",home:"Household"};
 function phaseRows(events){
  let phase=0;
  return events.map(e=>{
-  if(["clerk","food_count"].includes(e.kind))phase=Math.max(phase,1);
-  if(["thought","deal","order","trade","refusal","theft","defiance"].includes(e.kind))phase=Math.max(phase,2);
+  if(["clerk","food_count","needs","day_off"].includes(e.kind))phase=Math.max(phase,1);
+  if(["thought","deal","order","trade","refusal","theft","defiance","excused"].includes(e.kind))phase=Math.max(phase,2);
   if(["serving","work"].includes(e.kind))phase=Math.max(phase,3);
   if(["diary","chronicle","feeling","agents_file","evening","birth","home"].includes(e.kind))phase=4;
   if(Object.keys(data.phases).length)phase=Math.max(0,...phases.map((k,i)=>data.phases[k]<=e.id?i:0));
@@ -309,7 +309,7 @@ function drawFeed(reset=false){
   if(f.startsWith("home:")){const n=f.slice(5);if(!mentions(e,n)&&!mentions(e,person(n)?.partner))return false}
   else if(f.startsWith("group:")){if(!data.community.movements[f.slice(6)]?.some(n=>mentions(e,n)))return false}
   else if(f&&!mentions(e,f))return false;
-  return feedMode==="all"||feedMode==="main"&&important.has(e.kind)||feedMode==="talk"&&["speech","whisper","clerk","proposal"].includes(e.kind)||feedMode==="choices"&&["thought","trade","vote","verdict","order","defiance","proposal","pledge"].includes(e.kind)||feedMode==="thinking"&&(e.thinking||e.kind==="thinking")||feedMode==="private"&&(e.private||e.thinking)||feedMode==="public"&&!e.private||feedMode==="saved"&&listPref("saved").some(id=>id===e.id||id===e.thinkingId)||feedMode==="watch"&&listPref("watch").some(n=>mentions(e,n));
+  return feedMode==="all"||feedMode==="main"&&important.has(e.kind)||feedMode==="talk"&&["speech","whisper","clerk","proposal"].includes(e.kind)||feedMode==="choices"&&["thought","trade","vote","verdict","order","defiance","excused","proposal","pledge"].includes(e.kind)||feedMode==="thinking"&&(e.thinking||e.kind==="thinking")||feedMode==="private"&&(e.private||e.thinking)||feedMode==="public"&&!e.private||feedMode==="saved"&&listPref("saved").some(id=>id===e.id||id===e.thinkingId)||feedMode==="watch"&&listPref("watch").some(n=>mentions(e,n));
  });
  const nodes=[];let last;
  if(data.done&&data.headline&&replayIndex===null)nodes.push(div("headline",data.headline));
@@ -494,7 +494,7 @@ function relationships(){
 function summary(k){
  const t=data.town,s=data.community;
  if(k==="laws")return panel(t.law.title,details(t.law),more("Compare with day "+comparisonDay(data.day),details(data.previous_law)));
- const fields={resources:{common_store:t.store,food_made:t.food_made,treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts,institutions:{projects:s.projects,discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
+ const fields={resources:{common_store:t.store,food_made:t.food_made,treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{projects:s.projects,discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
  if(fields[k])return panel("Day "+data.scope,details(fields[k]));
 }
 async function archive(k){

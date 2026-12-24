@@ -1,8 +1,9 @@
 """Contextual work advice. The model can take the recommendation or choose another job."""
 
+from town.pledges import work_owed_by
 from town.weather import season_of
 from town.work import makes
-from town.world import COOKING_TIMBER, FOOD_NEEDED_PER_DAY
+from town.world import COOKING_TIMBER, FOOD_NEEDED_PER_DAY, is_day_off
 
 FUEL_DAYS = 5        # the common store should hold cooking timber for this many days
 
@@ -14,12 +15,13 @@ def _store_is_low(town) -> bool:
 def advice(town, person, jobs):
     m = town.society["minds"][person.name]
     e, traits = m["emotions"], m["traits"]
-    reserve = m["reserve"] + 2 * (season_of(town.day) in ("autumn", "winter"))
+    reserve = m["reserve"] + 2 * (season_of(town.day) in ("autumn", "winter")) + FOOD_NEEDED_PER_DAY * is_day_off(town.day + 1)
     food = person.items.get("food", 0)
     timber = person.items.get("timber", 0)
     hungry = food < reserve
     has_food = food >= FOOD_NEEDED_PER_DAY or min(town.store.get("food", 0), person.items.get("coins", 0)) >= FOOD_NEEDED_PER_DAY
     options = []
+    agreed = {(c["item"], c["to"]) for c in work_owed_by(town, person.name)}
     for label, (work, _) in jobs.items():
         key = label + " in " + town.weather
         stat = m["strategies"].get(key, {})
@@ -52,6 +54,9 @@ def advice(town, person, jobs):
                 else (traits["empathy"] + b.get("affection", 0) - b.get("resentment", 0)) / 35
             )
             reason = "health"
+        if (work.kind, work.target) in agreed and has_food:
+            score += 40
+            reason = "a contract to keep"
         if work.kind == "rest":
             score += (100 - m["needs"]["energy"]) / 6 + e["stress"] / 8 - 10
             reason = "fatigue"

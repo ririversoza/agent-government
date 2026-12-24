@@ -20,6 +20,8 @@
   own quotation marks, campaign words and the names of groups and customs are always quoted, and a post cannot be called "leader", "clerk" or someone's name.
 - **A day counts only when it is finished.** Luck depends only on the town and the day number, so replaying a day
   gives the same dice. The agents may still say different things.
+- **Shortages are public, belongings are not.** The town hears each morning who lacks food or fuel for supper, but never how
+  much anyone has. If a neighbour turns someone down, only what was asked for is announced.
 - **Announcements wait at night.** One posted after work ends is read the next morning, so everyone hears it.
 - **Memory is limited on purpose.** Recent diary pages are kept and older ones are folded into a short life story,
   and the agent recalls up to four ranked experiences. The observer archive retains the daily records.

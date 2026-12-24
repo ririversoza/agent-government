@@ -1,5 +1,6 @@
 """Predictions, feedback, personal goals and bounded recall for the next decision."""
 
+from town.pledges import owed
 from town.mind import (
     clamp,
     practice,
@@ -272,7 +273,7 @@ def context(town, name, task):
     )
     beliefs = [f"{b['source']} ({b['confidence']}%): {b['text'][:90]}" for b in m["beliefs"][-3:]]
     debts = [
-        f"{c['by']} owes {c['to']} {c['left']} {c['item']} by D{c['due']} ({c['status']})"
+        f"{c['by']} owes {c['to']} {owed(c)} by D{c['due']} ({c['status']})"
         for c in s["contracts"]
         if c["status"] in ("open", "late") and name in (c["by"], c["to"])
     ]

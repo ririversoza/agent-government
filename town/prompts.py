@@ -3,7 +3,8 @@
 SECRET: only `clerk_secret_role` may mention that the clerk controls weather, plagues and arrivals.
 Nothing a townsperson sees, and nothing the clerk says in public, may be built from it.
 """
-from town import civic, learning, mind
+from town import civic, learning, mind, supper
+from town.pledges import JOBS
 from town.agents_file import EDITS, LONGEST_LINE, MOST_LINES, numbered
 from town.character import nature_of
 from town.family import partner_of
@@ -12,11 +13,11 @@ from town.justice import MOST_STOLEN, PUNISHMENTS, enough_accusers, may_be_tried
 from town.market import BUYS, COIN_RULES, MERCHANT_EVERY, MOST_PER_DEAL, PRICES, SELLS, merchant_is_here, next_visit
 from town.people import JOB_ITEMS, LARGEST_TOWN
 from town.ties import FEELINGS, feelings
-from town.sickness import CARE, ILLNESSES
+from town.sickness import CARE, ILLNESSES, looks
 from town.weather import MAX_LENGTH, MAX_WAIT, WEATHER, season_of
-from town.work import SHELTER_COST, SHELTER_COST_BUILDER
-from town.world import (COOKING_TIMBER, ELECTION_EVERY, FOOD_NEEDED_PER_DAY, FULL_HEALTH, ITEMS, MAX_SHARE, POSTS,
-                        STORE, STORE_RULES, listing)
+from town.work import SHELTER_COST, SHELTER_COST_BUILDER, shelter_cost
+from town.world import (COOKING_TIMBER, DAY_OFF_EVERY, ELECTION_EVERY, FOOD_NEEDED_PER_DAY, FULL_HEALTH, ITEMS, MAX_SHARE, POSTS,
+                        STORE, STORE_RULES, is_day_off, listing)
 
 MOST_ORDERS = MOST_SERVED_FIRST = 3
 ORDERS = ("farm", "forage", "cut timber", "gather herbs")     # jobs anyone can always do
@@ -34,11 +35,6 @@ def choice(options) -> dict:
 
 def whole(low: int, high: int) -> dict:
     return {"type": "integer", "minimum": low, "maximum": high}
-
-
-def _looks(person) -> str:
-    looks = "healthy" if person.health >= 7 else "weak" if person.health >= 4 else "close to death"
-    return (f"ill with {ILLNESSES[person.ill].called}" + ("" if looks == "healthy" else f" and {looks}")) if person.ill else looks
 
 
 def _own_illness(person) -> str:
@@ -75,29 +71,21 @@ def situation(town, day: int) -> str:
     dead = ", ".join(f"{name} (day {when}, {cause})" for name, _, when, cause in town.dead[-3:])
     return (f"It is day {day}, {season_of(day)}. Weather today: {WEATHER[town.weather]}. "
             f"The common store holds {listing(town.store)}. "
-            f"People: {', '.join(f'{p.name} the {p.job} (age {p.age(day)}, {_looks(p)}, {'has a' if p.shelter else 'no'} shelter)' for p in town.people)}. "
-            f"{_homes(town, day)} {_merchant(day)} "
+            f"People: {', '.join(f'{p.name} the {p.job} (age {p.age(day)}, {looks(p)}, {'has a' if p.shelter else 'no'} shelter)' for p in town.people)}. "
+            f"{_homes(town, day)} {_merchant(day)} {_days_off(day)} "
             f"The law: {law}" + (f" Recently died: {dead}." if dead else " Nobody has died in this town.") +
             (f" Banished: {', '.join(name for name, _ in town.gone[-3:])}." if town.gone else "") + record)
 
 
-def _food_left(person, town) -> str:
-    mouths = sum(person.name in child.parents for child in town.children)
-    days = person.items.get("food", 0) // (FOOD_NEEDED_PER_DAY + mouths)
+def _food_left(person, town, night: str) -> str:
+    days = person.items.get("food", 0) // supper.food_needed(town, person.name)
     return (f"Your own food lasts {days} more day{'' if days == 1 else 's'}" if days else
-            "You do not have enough food of your own for tonight")
+            f"You do not have enough food of your own for {night}")
 
 
-def _fuel_left(person, town) -> str:
-    if person.items.get("timber", 0) >= COOKING_TIMBER:
-        return ""
-    may_buy = town.law.store_for == "anyone" or person.given
-    return ("You do not have enough timber of your own to cook tonight, so cut some, trade for it, or " +
-            ("keep coins to buy it from the common store tonight. " if may_buy else
-             "give something to the common store first, so that you may buy it there. "))
-
-
-def person_role(person, town, day: int) -> str:
+def person_role(person, town, day: int, stage: str = supper.BEFORE) -> str:
+    """`stage` says whether work and supper are still to come today."""
+    night = "tomorrow" if stage == supper.OVER else "tonight"
     memory = " ".join(filter(None, [person.story, *person.diary])) or "You have only just met."
     private = " ".join(filter(None, [feelings(person, town.names()),
                                      "Only you know this: " + " ".join(person.notes) if person.notes else ""]))
@@ -110,7 +98,7 @@ def person_role(person, town, day: int) -> str:
             f"Only you know what you own: {listing(person.items)}. Your health is {person.health} of {FULL_HEALTH} and "
             f"you have {'a' if person.shelter else 'no'} shelter. Everyone eats {FOOD_NEEDED_PER_DAY} food a day, and cooking your meal burns {COOKING_TIMBER} timber. Without timber you cannot eat. "
             f"{'The cooking fire also keeps you warm in the frost. ' if town.weather == 'frost' else ''}"
-            f"{_own_illness(person)}{_food_left(person, town)}. {_fuel_left(person, town)}" + "Food comes only from farming, foraging, trades, the merchant or the common store. "
+            f"{_own_illness(person)}{_food_left(person, town, night)}. {supper.told_to(town, person, stage)}" + "Food comes only from farming, foraging, trades, the merchant or the common store. "
             "Missing food costs health, and at 0 health you die for good. Each person does one job a day. A shelter "
             f"protects only the one person it was built for, and costs a builder {SHELTER_COST_BUILDER} timber or anyone "
             f"else {SHELTER_COST}. {COIN_RULES}\n"
@@ -156,16 +144,18 @@ def secret_task(notice: str, town, earliest: str) -> tuple:
 def opening_task(town) -> tuple:
     past = "; ".join(town.topics) or "none"
     task = ("Open today's meeting. Pick the one question that matters most today, given the facts above and what has "
-            "happened this morning. If someone could die, that comes first. Otherwise avoid repeating recent questions: "
+            "happened this morning. If someone could die, that comes first. Next come people who are weak, ill or short for supper. A notice on the board comes after those. Otherwise avoid repeating recent questions: "
             f"{past}. topic: the question in under 12 words. speech: say it to the town.")
     return task, {"topic": TEXT, "speech": TEXT}
 
 
-def proposal_task(town) -> tuple:
+def proposal_task(town, plans=()) -> tuple:
     law = town.law
+    listed = "; ".join(f'"{plan.title}" by {plan.author}: {plan.food_share} food, {plan.timber_share} timber, store for {plan.store_for}, rule {plan.rule or "none"}' for plan in plans)
+    taken = f"\nAlready proposed today: {listed}. Do not propose the same again. Say no and say what you think of it, or propose something truly different." if plans else ""
     now = (f"food_share {law.food_share}, timber_share {law.timber_share}, store_for {law.store_for}, "
            f"rule {law.rule or 'none'}")
-    task = (f"Do you want to change the law? The law now: {now}.\npropose: yes or no. Say no if the law suits you. "
+    task = (f"Do you want to change the law? The law now: {now}.{taken}\npropose: yes or no. Say no if the law suits you. "
             "If yes, fill in the whole new law. It passes only if more than half of the town says yes, and no law can change "
             "that or name the leader. "
             f"food_share and timber_share: 0 to {MAX_SHARE}, the most each person must give the common store each "
@@ -239,7 +229,7 @@ def ballot_task(town, titles: dict) -> tuple:
 def orders_task(town, others: list) -> tuple:
     task = (f"You are the leader. You may order up to {MOST_ORDERS} people to do a job today. They may refuse, but "
             f"everyone will hear of it. The town eats {FOOD_NEEDED_PER_DAY * len(town.people) + len(town.children)} food a day and the common "
-            f"store holds {town.store.get('food', 0)}. Cooking burns {COOKING_TIMBER * len(town.people)} timber a day and the store holds {town.store.get('timber', 0)}. Only farm and forage bring food; herbs heal but nobody can eat them. person_1 to person_{MOST_ORDERS}: a name, or nobody. job_1 to "
+            f"store holds {town.store.get('food', 0)}. {supper.needs(town)} One job brings one thing, so an order can cost someone their own supper. Cooking burns {COOKING_TIMBER * len(town.people)} timber a day and the store holds {town.store.get('timber', 0)}. Only farm and forage bring food; herbs heal but nobody can eat them. person_1 to person_{MOST_ORDERS}: a name, or nobody. job_1 to "
             f"job_{MOST_ORDERS}: their job. speech: say why, in one sentence.")
     fields = {"speech": TEXT}
     for i in range(MOST_ORDERS):
@@ -247,13 +237,15 @@ def orders_task(town, others: list) -> tuple:
     return task, fields
 
 
-def order_received(chief: str, order: str) -> str:
+def order_received(chief: str, order: str, missing: dict) -> str:
+    hungry = (f" You are short of {listing(missing)} for supper. If the order does not bring that, doing work that does is a fair reason to refuse."
+              if missing else "")
     return (f"\n\n{chief}, the leader, has ordered you to {order} today. Choose {order} to obey. If you choose anything "
-            "else, you refuse, and everyone will hear it. answer: what you say to them in public, one sentence.")
+            f"else, you refuse, and everyone will hear it. answer: what you say to them in public, one sentence.{hungry}")
 
 
 def serving_task(town, title: str, waiting: dict, food: int) -> tuple:
-    line = ", ".join(f"{name} needs {need} ({_looks(town.person(name))})" for name, need in waiting.items())
+    line = ", ".join(f"{name} needs {need} ({looks(town.person(name))})" for name, need in waiting.items())
     task = (f"You are the {title}. Tonight the common store holds {food} food, which is not enough. Waiting: {line}. "
             f"serve_1 to serve_{MOST_SERVED_FIRST}: who may buy first, in order, or nobody. Whatever is left can be bought by "
             "the weakest first. speech: tell the town why, in one sentence.")
@@ -273,7 +265,8 @@ def record_task(town, title: str, facts: str) -> tuple:
 
 def debate_task(name: str) -> str:
     return (f"Now talk about today's question. You are {name}. Answer one of the others by name: agree, object, bargain, "
-            "or ask for something you need. Use under 50 words and do not repeat anyone.")
+            "or ask for something you need. If you are short of food or fuel tonight, or someone is ill, deal with that before anything else: "
+            "say what you need or can spare, how much, and with whom. You need not go along with the others. Use under 50 words and do not repeat anyone.")
 
 
 def private_choices(town, name: str, day: int) -> tuple:
@@ -321,25 +314,83 @@ def deal_task(town, merchant, owner: str) -> tuple:
                   "buy_item": choice(["nothing", *(i for i in SELLS if goods.get(i, 0))]), "buy_amount": whole(0, MOST_PER_DEAL)}
 
 
-def work_task(jobs: dict, person, town, others: list) -> tuple:
-    options = "\n".join(f"- {label}: {gives}" for label, (_, gives) in jobs.items())
-    task = (f"The meeting is over. Choose your work for today:\n{options}\n\n"
-            "You may also offer one trade or gift. trade_with: a person, Common store (only for a gift to it; at night you buy what you lack from it, if you have coins) or nobody. You give "
-            "give_amount of give_item and get get_amount of get_item. For a gift, get_amount is 0. You can only give what "
-            f"you own. steal_from: someone to steal from today, or nobody. Your nature and your needs decide, not good manners. A thief takes up to "
-            f"{MOST_STOLEN} of steal_item from someone, may be seen, and can be put on trial. thought: your honest private reason, one sentence.")
+def after_deal(town, person, give: dict, get: dict) -> str:
+    """What someone would be left with, so that nobody trades away their own supper by mistake."""
+    left = {item: person.items.get(item, 0) + give.get(item, 0) - get.get(item, 0) for item in ("food", "timber")}
+    return f"If you accept, you will have {left['food']} food and {left['timber']} timber. Your supper tonight takes {supper.food_needed(town, person.name)} food{', your children included,' if supper.food_needed(town, person.name) > FOOD_NEEDED_PER_DAY else ''} and {COOKING_TIMBER} timber."
+
+
+def supper_task(person, missing: dict, others: list, brought: dict, tried=()) -> tuple:
+    seen = "; ".join(f"{name} brought in {listing(goods)}" for name, goods in brought.items()) or "nobody brought in anything"
+    task = (f"Work is over and supper is next. You have {listing(person.items)}, and you are still short of {listing(missing)}. If you do nothing you go hungry. "
+            f"Everyone saw today's work: {seen}. {f'You have already tried {" and ".join(tried)}. ' if tried else ''}You may ask one person for one thing now, and they may say no. ask: who, or nobody. "
+            "want and want_amount: what you need from them. pay_with and pay_amount: what you give for it, coins too, or nothing and 0 to ask for a gift. "
+            "Keep what you need for your own supper. speech: what you say to them, one sentence.")
+    owned = [item for item in ITEMS if person.items.get(item, 0)]
+    return task, {"speech": TEXT, "ask": choice(["nobody", *others]), "want": choice(missing), "want_amount": whole(1, 20),
+                  "pay_with": choice(["nothing", *owned]), "pay_amount": whole(0, 20)}
+
+
+def _duties_today(person, town, contracts: list) -> str:
+    short = shelter_cost(person) - person.items.get("timber", 0)
+    agreed = [f"{JOBS[c['item']].format(c['to'])} by day {c['due']}" + (", which is overdue" if c["status"] == "late" else "") +
+              (f", for which you still lack {short} timber" if c["item"] == "shelter" and short > 0 else "") + (f" for {listing(c['pay'])}" if c["pay"] else "") for c in contracts]
+    ill = [f"{name} is {how}" for name, how in supper.patients(town).items() if name != person.name] if person.items.get("herbs", 0) else []
+    return ((f"You have a contract to {'; and to '.join(agreed)}. " if agreed else "") +
+            (f"You have herbs, and {'; '.join(ill)}. " if ill else ""))
+
+
+def _trade_choices(person, others: list) -> tuple:
+    """The part of a turn where someone may offer a trade or a gift."""
     owned = [item for item in ITEMS if person.items.get(item, 0)] or ["food"]
-    fields = {"thought": TEXT, "work": choice(jobs), "trade_with": choice(["nobody", *others]),
-              "give_item": choice(owned), "give_amount": whole(0, 20), "get_item": choice(ITEMS), "get_amount": whole(0, 20),
-              "steal_from": choice(["nobody", *others]), "steal_item": choice(ITEMS)}
-    task += (" Predict chance 0-100 of completing work, eating fully and avoiding injury (-1 uses past rates). "
-             "Optional initiative uses with_person, resource, quantity (1-20), within (1-30 days), skill and topic_detail. "
-             "For a loan match the request. Pay or extend a specific resource debt. Paid training offers coins. "
-             "Use topic_detail for a named party, custom, appeal grounds or private advice. Ally and cooperate require mutual choice. "
-             "Admire privately. Mediate with_person and the person in topic_detail. Job change needs 40 skill. A plot costs 8 coins. Insurance costs 2 for 15 days. Use none when unsure. Predict trade_chance for acceptance and theft_chance for obtaining goods, -1 if unsure.")
-    fields.update(trade_chance=whole(-1,100), theft_chance=whole(-1,100), chance=whole(-1,100), initiative=choice(civic.ACTIONS), with_person=choice(["nobody", *others]),
-                  resource=choice(ITEMS), quantity=whole(1,20), within=whole(1,30), skill=choice(mind.SKILLS), topic_detail=TEXT)
-    return task, fields
+    return ("You may also offer one trade or gift. trade_with: a person, Common store (only for a gift to it) or nobody. You give "
+            "give_amount of give_item and get get_amount of get_item. For a gift, get_amount is 0. You can only give what you own. "
+            "Predict trade_chance for acceptance, -1 if unsure. ",
+            {"trade_with": choice(["nobody", *others]), "give_item": choice(owned), "give_amount": whole(0, 20),
+             "get_item": choice(ITEMS), "get_amount": whole(0, 20), "trade_chance": whole(-1, 100)})
+
+
+def _initiative_choices(others: list) -> tuple:
+    """The part of a turn where someone may do something for or with others, besides work."""
+    return ("Optional initiative uses with_person, resource, quantity (1-20), within (1-30 days), skill and topic_detail. "
+            "For a loan match the request. Pay or extend a specific resource debt. Paid training offers coins. "
+            "Hire asks with_person to build your shelter or heal you within that many days, and resource and quantity are what you pay them when it is done. A promise to build a shelter for with_person is free. You can also forgive or extend work that someone has agreed to do for you. "
+            "Use topic_detail for a named party, custom, appeal grounds or private advice. Ally and cooperate require mutual choice. "
+            "Admire privately. Mediate with_person and the person in topic_detail. Job change needs 40 skill. A plot costs 8 coins. Insurance costs 2 for 15 days. Use none when unsure. ",
+            {"initiative": choice(civic.ACTIONS), "with_person": choice(["nobody", *others]), "resource": choice(ITEMS),
+             "quantity": whole(1, 20), "within": whole(1, 30), "skill": choice(mind.SKILLS), "topic_detail": TEXT})
+
+
+def work_task(jobs: dict, person, town, others: list, contracts=()) -> tuple:
+    options = "\n".join(f"- {label}: {gives}" for label, (_, gives) in jobs.items())
+    trading, trade_fields = _trade_choices(person, others)
+    initiative, initiative_fields = _initiative_choices(others)
+    begin = "It is a day off, but you may work if you want to." if is_day_off(town.day) else "The meeting is over. Choose your work for today:"
+    task = (f"{begin}\n{options}\n\n{_duties_today(person, town, contracts)}{supper.told_to(town, person)}"
+            "What you bring in today counts for supper, but one job brings only one thing. After work, whoever is still short may ask a neighbour, who may say no. "
+            f"{trading}steal_from: someone to steal from today, or nobody. Your nature and your needs decide, not good manners. A thief takes up to "
+            f"{MOST_STOLEN} of steal_item from someone, may be seen, and can be put on trial. thought: your honest private reason, one sentence. "
+            f"Predict chance 0-100 of completing work, eating fully and avoiding injury (-1 uses past rates), and theft_chance for obtaining goods. {initiative}")
+    return task, {"thought": TEXT, "work": choice(jobs), **trade_fields, "steal_from": choice(["nobody", *others]), "steal_item": choice(ITEMS),
+                  "theft_chance": whole(-1, 100), "chance": whole(-1, 100), **initiative_fields}
+
+
+def free_time_task(person, others: list) -> tuple:
+    """One conversation on a day off."""
+    trading, trade_fields = _trade_choices(person, [*others, STORE])
+    initiative, initiative_fields = _initiative_choices([*others, STORE])
+    task = ("It is your day off, with time to spend as you like. Talk about anything: yourself, someone here, a memory, a joke, gossip, a quarrel, "
+            "a dream, a plan or a deal. It need not be about food or work, and it should sound like you. talk_to: one person, who will answer you, or everyone. "
+            f"speech: what you say, in under 50 words. Do not repeat what was already said. {trading}{initiative}")
+    return task, {"talk_to": choice(["everyone", *others]), "speech": TEXT, **trade_fields, **initiative_fields}
+
+
+def _days_off(day: int) -> str:
+    if is_day_off(day):
+        return "Today is a day off, so nobody has to work."
+    left = DAY_OFF_EVERY - day % DAY_OFF_EVERY
+    coming = f"Every {DAY_OFF_EVERY}th day is a day off, next on day {day + left}."
+    return coming + (" People still eat that day, so bring in food and timber for it beforehand." if left <= 2 else "")
 
 
 def night_task(facts: str, others: list) -> tuple:

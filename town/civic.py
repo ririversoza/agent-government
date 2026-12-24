@@ -18,12 +18,17 @@ from town.mind import (
     shift,
     standing,
 )
+from town.pledges import JOBS as WORK
+from town.pledges import is_needed, owed
 from town.work import trade
 from town.world import ITEMS, STORE, add_items, tidy
 
 ACTIONS = (
     "none",
     "promise",
+    "hire to build shelter",
+    "hire to heal",
+    "promise to build shelter",
     "pay",
     "forgive debt",
     "request loan",
@@ -59,7 +64,7 @@ JOBS = {"farmer": "farm", "builder": "cut timber", "doctor": "heal", "hunter": "
 
 
 def announce(day, c, event):
-    msg = f"{c['by']} → {c['to']}, {c['left']} {c['item']} remaining by day {c['due']}. {event}."
+    msg = f"{c['by']} → {c['to']}, {owed(c)} by day {c['due']}. {event}."
     day._public("pledge", c["by"], msg, dict(c))
     for p in day.town.people:
         m = day.town.society["minds"][p.name]
@@ -71,8 +76,8 @@ def announce(day, c, event):
                         e["unresolved"] = False
             elif event == "Promised":
                 remember(m, day.day, "commitment", msg, c["by"], 90, "agreement", True)["contract"] = c["id"]
-        if event in ("Paid", "Overdue"):
-            delta = 9 if event == "Paid" else -10
+        if event in ("Paid", "Done", "Overdue"):
+            delta = -10 if event == "Overdue" else 9
             shift(standing(m, c["by"]), reliability=delta, credit=delta, honesty=delta // 2)
             if p.name == c["to"]:
                 change(day.town, p.name, c["by"], 1 if delta > 0 else -1, msg)
@@ -136,6 +141,9 @@ def settle(day):
         if not day.town.person(c["by"]) or (c["to"] != STORE and not day.town.person(c["to"])):
             c["status"] = "closed"
             announce(day, c, "Party no longer here")
+        elif c["item"] in WORK and not is_needed(day.town, c["to"], c["item"]):
+            c["status"] = "closed"
+            announce(day, c, "No longer needed")
         elif day.day > c["due"] and c["status"] == "open":
             c["status"] = "late"
             announce(day, c, "Overdue")
@@ -183,9 +191,9 @@ def act(day, name, reply):
         return promise(day, name, other, item, amount, days)
     if action in ("pay", "forgive debt", "extend"):
         by, to = (name, other) if action == "pay" else (other, name)
-        for c in s["contracts"]:
-            if (c["by"], c["to"], c["item"]) != (by, to, item) or c["status"] not in ("open", "late"):
-                continue
+        between = [c for c in s["contracts"] if (c["by"], c["to"]) == (by, to) and c["status"] in ("open", "late")]
+        # work cannot be handed over like goods, but it can be forgiven or given more time
+        for c in [c for c in between if c["item"] == item] or [c for c in between if c["item"] in WORK and action != "pay"]:
             if action == "pay":
                 n = min(amount, c["left"], p.items.get(item, 0))
                 if not n:
@@ -259,6 +267,14 @@ def act(day, name, reply):
     if not q or q == p:
         return
     peer = s["minds"][other]
+    if action.startswith("hire to "):
+        from town import hire
+
+        return hire.hire(day, name, other, "heal" if action.endswith("heal") else "shelter", days, {item: amount})
+    if action == "promise to build shelter":
+        from town import hire
+
+        return hire.promise(day, name, other, "shelter", days)
     if action == "admire" and not related(day.town, name, other):
         shift(bond(m, other), attraction=14, affection=5)
         react(m, day.day, other, love=7)

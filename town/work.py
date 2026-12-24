@@ -122,7 +122,7 @@ def _fuel_warning(left: int, weather: str) -> str:
     return f"; DANGER: leaves you {left} timber of your own, and cooking tonight takes {COOKING_TIMBER}" if left < COOKING_TIMBER else ""
 
 
-def _do_work(town: Town, works: dict, weather: str, luck) -> tuple:
+def do_work(town: Town, works: dict, weather: str, luck) -> tuple:
     """Return town, descriptions, healing, output quantities and names who completed work."""
     did, healing, made, produced, completed, care = {}, {}, 0, {}, set(), []
     for name in town.names():
@@ -175,12 +175,22 @@ def _mouths(town: Town, name: str) -> int:
     return sum(name in child.parents for child in town.children)
 
 
+def feeders(town: Town) -> list:
+    """Who feeds each child tonight: the parent with most food left, or None for a child without parents."""
+    left, chosen = {p.name: p.items.get("food", 0) for p in town.people}, []
+    for child in town.children:
+        parents = [name for name in left if name in child.parents]
+        chosen.append(max(parents, key=left.get) if parents else None)
+        if parents:
+            left[chosen[-1]] = max(0, left[chosen[-1]] - 1)
+    return chosen
+
+
 def _feed_children(town: Town) -> Town:
     """Each child eats 1 food: from the parent who has most, or from the common store if there is no parent."""
-    for child in town.children:
-        parents = [p for p in town.people if p.name in child.parents]
-        if parents:
-            parent = max(parents, key=lambda p: p.items.get("food", 0))
+    for name in feeders(town):
+        if name:
+            parent = town.person(name)
             if parent.items.get("food", 0):
                 town = town.with_person(replace(parent, items=add_items(parent.items, {"food": -1})))
         elif town.store.get("food", 0):
@@ -209,7 +219,7 @@ def _may_use_store(town: Town) -> list:
 
 def store_queue(town: Town, weather: str, works: dict, luck) -> tuple:
     """Who will need the store tonight, looking ahead without changing anything. Returns ({name: food needed}, food there)."""
-    town, *_ = _do_work(town, works, weather, luck)
+    town, *_ = do_work(town, works, weather, luck)
     town, _ = _collect(town, town.law)
     town = _feed_children(town)
     town = _get_fuel(town)
@@ -302,10 +312,23 @@ def _cause(hunger: int, harm: int, illness: str, weather: str) -> str:
     return " and ".join(filter(None, [", ".join(causes[:-1]), causes[-1]])) if causes else "weakness"
 
 
+def would_go_hungry(town: Town, first: tuple = ()) -> list:
+    """Who would miss a full meal if supper were now, counting what the law collects and the store can sell."""
+    town, _ = _collect(town, town.law)
+    _, ate, _ = _dine(_feed_children(town), first)
+    return [name for name, food in ate.items() if food < FOOD_NEEDED_PER_DAY]
+
+
 def live_day(town: Town, weather: str, works: dict, luck, first: tuple = ()) -> tuple:
     """Work, share, eat, face the weather. `luck()` gives numbers from 0 to 1. `first` eat first from the store. Returns (town, reports, gifts)."""
+    town, *done = do_work(town, works, weather, luck)
+    return live_night(town, weather, done, luck, first)
+
+
+def live_night(town: Town, weather: str, done: list, luck, first: tuple = ()) -> tuple:
+    """Everything after work. `done` is what `do_work` returned besides the town."""
+    did, healing, produced, completed = done
     start = {p.name: p.health for p in town.people}
-    town, did, healing, produced, completed = _do_work(town, works, weather, luck)
     town, given = _collect(town, town.law)
     town = _feed_children(town)
     town, ate, uncooked = _dine(town, first)

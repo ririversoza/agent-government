@@ -1,0 +1,101 @@
+"""Tonight's supper: what each person still lacks, who is told about it, and the market between work and supper."""
+from town.sickness import looks
+from town.work import PRODUCT, feeders, makes, would_go_hungry
+from town.world import COOKING_TIMBER, FOOD_NEEDED_PER_DAY, listing
+
+ROUNDS = 3              # someone may lack both food and timber, or be turned down once
+BEFORE, AFTER_WORK, OVER = "before", "after work", "over"      # how far the day is, for what someone can still do about supper
+
+
+def food_needed(town, name: str) -> int:
+    """One night's food for someone and the children they will feed."""
+    return FOOD_NEEDED_PER_DAY + feeders(town).count(name)
+
+
+def shortage(town, name: str) -> dict:
+    """What someone's own goods lack for one night, their children's food included."""
+    items = town.person(name).items
+    missing = {"food": food_needed(town, name) - items.get("food", 0), "timber": COOKING_TIMBER - items.get("timber", 0)}
+    return {item: n for item, n in missing.items() if n > 0}
+
+
+def told_to(town, person, stage: str = BEFORE) -> str:
+    """What one person is told about their own supper. The store is only mentioned as a way out if it can really help."""
+    night = "tomorrow" if stage == OVER else "tonight"
+    missing = shortage(town, person.name)
+    if not missing:
+        return f"You have enough of your own for supper {night}. "
+    lacking = f"For supper {night} YOU ARE STILL SHORT OF {listing(missing)}. Without both food and fuel you do not eat. "
+    if stage == AFTER_WORK:
+        return lacking + "Work is over, so what the common store cannot sell you must come from a neighbour. "
+    # food is sold one piece at a time, but timber only if there is enough for a fire
+    sold = {item: town.store[item] for item, n in missing.items() if town.store.get(item, 0) >= (n if item == "timber" else 1)}
+    rest = [item for item, n in missing.items() if sold.get(item, 0) < n]
+    if sold and (town.law.store_for == "anyone" or person.given):
+        lacking += f"The common store holds {listing(sold)}, so you could keep coins to buy it there {night}, if others do not buy it first. "
+    elif sold:
+        lacking += f"The common store holds {listing(sold)}, but you must give something to the store first, so that you may buy it there. "
+    return lacking + (f"The common store cannot sell you enough {' or '.join(rest)}, so that must come from work, a trade or a gift. " if rest else "")
+
+
+def patients(town) -> dict:
+    """{name: how they look} for everyone who is ill or weak, as anyone can see."""
+    worst_first = sorted(town.people, key=lambda p: p.health)
+    return {p.name: looks(p) for p in worst_first if looks(p) != "healthy"}
+
+
+def needs(town) -> str:
+    """Everyone's urgent needs, said out loud. Empty if there are none."""
+    short = [f"{p.name} needs {listing(shortage(town, p.name))}" for p in town.people if shortage(town, p.name)]
+    sick = [f"{name} is {how}" for name, how in patients(town).items()]
+    return " ".join(filter(None, [f"Still short for supper tonight: {'; '.join(short)}." if short else "",
+                                  f"In need of care: {'; '.join(sick)}." if sick else ""]))
+
+
+def is_fair_refusal(town, name: str, ordered: str, chosen: str) -> bool:
+    """Someone short of supper may turn down an order that would not bring what they lack, to do work that does."""
+    missing, person = shortage(town, name), town.person(name)
+
+    def helps(kind):
+        return PRODUCT.get(kind) in missing and makes(person, kind, town, town.weather) > 0
+    return helps(chosen) and not helps(ordered)
+
+
+def _someone_has_spare(town, name: str, missing: dict) -> bool:
+    return any(p.items.get(item, 0) > (food_needed(town, p.name) if item == "food" else COOKING_TIMBER)
+               for p in town.people if p.name != name for item in missing)
+
+
+def open_market(day, brought: dict, first: tuple = ()):
+    """After work and before supper, whoever would go without asks a neighbour, weakest first. Nobody has to help."""
+    from town import prompts as p       # it needs this file too
+    gave_up, turned_down = set(), {}
+    for _ in range(ROUNDS):
+        for name in sorted(would_go_hungry(day.town, first), key=lambda n: day.town.person(n).health):
+            missing = shortage(day.town, name)
+            if name in gave_up or name not in would_go_hungry(day.town, first) or not _someone_has_spare(day.town, name, missing):
+                continue
+            others = [n for n in day.town.names() if n != name and n not in turned_down.get(name, ())]
+            if not others:
+                continue
+            task, fields = p.supper_task(day.town.person(name), missing, others, brought, turned_down.get(name, ()))
+            reply = day._turn(day._as(name), task, fields)
+            if not reply or reply["ask"] == "nobody":
+                gave_up.add(name)
+                continue
+            if not _ask(day, name, reply):
+                turned_down[name] = (*turned_down.get(name, ()), reply["ask"])
+
+
+def _ask(day, name: str, reply: dict) -> bool:
+    """Ask one neighbour. Returns whether they agreed."""
+    seller, item = reply["ask"], reply["want"]
+    wanted, there = reply["want_amount"], day.town.person(seller).items.get(item, 0)
+    if not there:
+        day._private("trouble", name, f"Asked {seller} for {listing({item: wanted})}, but {seller} has none.")      # nobody is told what others own
+        return False
+    amount, coin = min(wanted, there), reply["pay_with"]
+    offered = 0 if coin in ("nothing", item) else min(reply["pay_amount"], day.town.person(name).items.get(coin, 0))
+    pay = -(-offered * amount // wanted)        # less than was asked for costs less, rounded up
+    asked = ({coin: offered} if offered else {}, {item: wanted})
+    return day.bargain(name, seller, {coin: pay} if pay else {}, {item: amount}, day.clean(reply["speech"]), asked=asked)

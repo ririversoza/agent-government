@@ -115,10 +115,17 @@ You can post public announcements on the page or from a terminal.
    accuse someone, and rally against whoever is in power. A trial comes first if there is one. Then they decide on
    the laws the way the current law says.
 3. **Work.** People deal with the merchant if they are here. The work chief, if there is one, may give orders. Each
-   person picks one job, may offer a trade, and may steal.
-4. **Night.** Work is paid, the law collects shares, everyone cooks and eats their own food or buys from the common store, and illness and the weather hurt whoever is not protected.
+   person picks one job, may offer a trade, and may steal. Anyone short of food or fuel may turn down an order that would
+   leave them hungry, without being blamed for it.
+4. **Night.** Work is paid. Whoever still lacks food or timber for supper may ask a neighbour, for coins, goods or as a gift, and the neighbour may say no. Then the law collects shares, everyone cooks and eats their own food or buys from the common store, and illness and the weather hurt whoever is not protected.
 5. **Diary.** The secretary, if there is one, rewrites the town record. Each person writes a diary line and may change
    one line of their own `AGENTS.md`, note how they feel about someone, and pick who to spend the evening with.
+
+## Days off
+
+Every 7th day is a day off, with no meeting, orders or laws. People talk to each other, trade, make promises and plan. They still
+eat, so they are reminded two days ahead to stock up. Whoever has no supper may work anyway, and so may anyone with a herb
+when someone is ill or close to death. Elections and the merchant still come on their own days.
 
 ## Weather and newcomers
 
@@ -237,6 +244,9 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/prompts.py` | Everything the agents are told |
 | `town/government.py`, `town/offices.py` | Who holds which post, elections and rallies, and the turns of each office |
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
+| `town/day_off.py` | What people do on a day off |
+| `town/supper.py` | What each person lacks for supper, and asking neighbours before it |
+| `town/hire.py`, `town/pledges.py` | Contracts for work, and what people have promised in words |
 | `town/family.py`, `town/ties.py` | Homes, children and old age; friends and grudges |
 | `town/dealings.py` | The turns for the merchant, trials, whispers and evenings |
 | `town/stories.py` | Whether an accusation or whisper is about the right person |
