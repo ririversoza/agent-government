@@ -158,6 +158,8 @@ def change_feeling(day, name: str, reply: dict):
 def evening(day, picks: dict):
     """What follows from who spent the evening with whom. Nobody is told the rules behind it."""
     previous = {p.name:p.partner for p in day.town.people}
+    _, pairs, _ = spend_evening(day.town, picks)
+    did_by = {pair: evenings.together(day, *pair) for pair in pairs}      # before any new home, which they learn of afterwards
     day.town, pairs, new_homes = spend_evening(day.town, picks)
     for name, other in picks.items():
         if other in day.town.names() and name != other and picks.get(other) != name:
@@ -165,7 +167,7 @@ def evening(day, picks: dict):
             mind.react(m, day.day, other, loneliness=6, sadness=4)
             mind.remember(m, day.day, "invitation", f"I wanted to spend time with {other}. We did not meet.", other, 38)
     for a, b in pairs:
-        did = evenings.together(day, a, b)
+        did = did_by[a, b]
         for one, other in ((a, b), (b, a)):
             mind.company(day.town, one, other)
             learning.record(day.town.society["minds"][one],day.day,"evening","Spent time with " + other + (f": {did}" if did else ""),target=other,

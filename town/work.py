@@ -91,7 +91,7 @@ def timber_used(person: Person, work) -> int:
     """How much of their own timber a chosen job will take before supper."""
     if work is None:
         return 0
-    return {"improve the fields": FIELD_COST, "shelter": shelter_cost(person), "make tools": 1}.get(work.kind, 0)
+    return {**dict.fromkeys(USES_TIMBER, 2), "make tools": 1, "improve the fields": FIELD_COST, "shelter": shelter_cost(person)}.get(work.kind, 0)
 
 
 def possible_work(person: Person, town: Town, weather: str) -> dict:
@@ -111,8 +111,7 @@ def possible_work(person: Person, town: Town, weather: str) -> dict:
                  for p in town.people if p.health < FULL_HEALTH or p.ill]
     jobs.extend((Work(k), desc) for k, desc in environment.available(town, person))
     jobs.append((REST, "gives you 1 extra health"))
-    uses = {**dict.fromkeys(USES_TIMBER, 2), "make tools": 1, "improve the fields": FIELD_COST, "shelter": shelter_cost(person)}
-    jobs = [(work, gives + _fuel_warning(fires.fuel(town, person.name) - uses[work.kind], weather, len(fires.around(town, person.name)) > 1) if work.kind in uses else gives) for work, gives in jobs]
+    jobs = [(work, gives + _fuel_warning(fires.fuel(town, person.name) - timber_used(person, work), weather, len(fires.around(town, person.name)) > 1) if work.kind in USES_TIMBER else gives) for work, gives in jobs]
     return {work.label(person.name): (work, gives) for work, gives in jobs}
 
 

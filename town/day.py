@@ -125,7 +125,7 @@ class Day:
 
     def _as(self, name):
         def role():
-            return p.person_role(self.town.person(name), self.town, self.day, self.stage)
+            return p.person_role(self.town.person(name), self.town, self.day, self.stage, self.works)
         role.resident = name
         return role
 
@@ -378,7 +378,7 @@ class Day:
         person = self.town.person(name)
         jobs = possible_work(person, self.town, self.town.weather)
         others = [n for n in self.town.names() if n != name] + [STORE]
-        task, fields = p.work_task(jobs, person, self.town, others, work_owed_by(self.town, name))
+        task, fields = p.work_task(jobs, person, self.town, others, work_owed_by(self.town, name), self.works)
         recommended, why = strategy.advice(self.town, person, jobs)
         task += f" Your experience suggests {recommended} ({why}). Choose this or any other valid job."
         chief = holder(self.town, "leader")
@@ -510,7 +510,7 @@ class Day:
         self.night_facts = "\n".join(facts)
         self._show()
         if not is_market_night(self.day):       # on market nights they have talked all evening
-            evenings.supper_talk(self)
+            evenings.supper_talk(self, {report.name for report in reports if report.ate})
 
     def _show(self):
         """Refresh the cards on the page. Not a save: only `finish_day` moves the town forward."""

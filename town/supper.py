@@ -20,7 +20,7 @@ def shortage(town, name: str) -> dict:
     return {item: n for item, n in missing.items() if n > 0}
 
 
-def told_to(town, person, stage: str = BEFORE) -> str:
+def told_to(town, person, stage: str = BEFORE, works: dict | None = None) -> str:
     """What one person is told about their own supper. The store is only mentioned as a way out if it can really help."""
     from town import shop       # it needs this file too
     night = "tomorrow" if stage == OVER else "tonight"
@@ -30,10 +30,11 @@ def told_to(town, person, stage: str = BEFORE) -> str:
     lacking = f"For supper {night} YOU ARE STILL SHORT OF {listing(missing)}{' for the fire you share' if 'timber' in missing and len(fires.around(town, person.name)) > 1 else ''}. Without both food and fuel you do not eat. "
     if stage == AFTER_WORK:
         return lacking + "Work is over, so what the common store cannot sell you must come from a neighbour. "
-    # food is sold one piece at a time, but timber only if there is enough for a fire
-    sold = {item: town.store[item] for item, n in missing.items() if town.store.get(item, 0) >= (n if item == "timber" else 1)}
+    least = {item: n if item == "timber" else 1 for item, n in missing.items()}      # some food helps, but half a fire does not
+    sold = {item: town.store[item] for item in missing if town.store.get(item, 0) >= least[item]}
     rest = [item for item, n in missing.items() if sold.get(item, 0) < n]
-    now = stage == BEFORE and any(item in shop.for_sale(town, person.name) for item in sold)      # by day it holds back what others still need
+    by_day = shop.for_sale(town, person.name, works) if stage == BEFORE else {}
+    now = all(by_day.get(item, 0) >= least[item] for item in sold)      # by day it holds back what others still need
     if sold and (town.law.store_for == "anyone" or person.given):
         lacking += f"The common store holds {listing(sold)}, so you could {'buy it there when you choose your work, or ' if now else ''}keep coins to buy it there {night}, if others do not buy it first. "
     elif sold:

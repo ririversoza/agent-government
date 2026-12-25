@@ -25,7 +25,7 @@ def spend(day):
 def _talk(day, name: str, may_appeal: bool = False) -> str:
     """One person starts a conversation. Returns what they also ask the town for, or no."""
     others = [n for n in day.town.names() if n != name]
-    task, fields = p.free_time_task(day.town, day.town.person(name), others)
+    task, fields = p.free_time_task(day.town, day.town.person(name), others, day.works)
     if may_appeal and taxes.appeal_answers(day.town):
         task, fields = task + p.appeal_choice(day.town), {**fields, "appeal": p.choice(taxes.appeal_answers(day.town))}
     said = {}

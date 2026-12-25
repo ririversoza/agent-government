@@ -31,6 +31,12 @@ class ObserverTests(unittest.TestCase):
         finally:
             r.close()
 
+    def test_the_day_compared_with_keeps_everyones_private_things_private(self):
+        for viewer in ("", "Tamsin"):
+            seen = self.view(viewer=viewer)["previous_realm"]
+            self.assertTrue(seen["people"])
+            self.assertTrue(all(set(person) == {"name"} for person in seen["people"]))
+
     def test_public(self):
         x = self.view(viewer="")
         self.assertFalse(any(e["private"] for e in x["events"]))

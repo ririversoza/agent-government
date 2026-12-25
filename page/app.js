@@ -121,6 +121,7 @@ function participantsOf(event) {
   if (event.kind === "whisper" && typeof event.data === "string") names.add(event.data);
   if (event.kind === "feeling" && typeof event.data === "string") names.add(event.data);
   if ((event.kind === "accusation" || event.kind === "verdict") && Array.isArray(event.data) && event.data[0]) names.add(event.data[0]);
+  if (event.kind === "evening" && Array.isArray(event.data)) event.data.forEach((n) => names.add(n));
   if (event.kind === "rally" && Array.isArray(event.data)) event.data.forEach((n) => names.add(n));
   if (event.kind === "order" && event.data && typeof event.data === "object") Object.keys(event.data).forEach((n) => names.add(n));
   if (event.kind === "serving" && Array.isArray(event.data)) event.data.forEach((n) => names.add(n));

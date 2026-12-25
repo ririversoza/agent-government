@@ -44,6 +44,8 @@ def visible(p,viewer):
     return {k:v for k,v in p.items() if k not in PRIVATE}
 
 
+SHARED="(kind='evening' AND json_type(data)='array' AND EXISTS (SELECT 1 FROM json_each(events.data) WHERE value=?))"      # an evening belongs to both
+
 def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,offset=0,ids=(),section="",without=""):
     clauses=["day BETWEEN ? AND ?"]
     args=[first,day]
@@ -51,9 +53,9 @@ def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,of
         if not viewer:
             clauses.append("private=0")
         else:
-            clauses.append("""(private=0 OR (kind NOT IN ('truth','secret','trouble','thinking') AND
-                (speaker=? OR (kind='whisper' AND json_extract(data,'$')=?))))""")
-            args.extend([viewer,viewer])
+            clauses.append(f"""(private=0 OR (kind NOT IN ('truth','secret','trouble','thinking') AND
+                (speaker=? OR (kind='whisper' AND json_extract(data,'$')=?) OR {SHARED})))""")
+            args.extend([viewer,viewer,viewer])
     if kinds:
         clauses.append("kind IN (SELECT value FROM json_each(?))")
         args.append(json.dumps(kinds))
@@ -76,8 +78,8 @@ def events(record,viewer,day,*,first=0,kinds=(),query="",speaker="",limit=500,of
         clauses.append("(instr(lower(text),lower(?)) OR instr(lower(speaker),lower(?)))")
         args.extend([query,query])
     if speaker:
-        clauses.append("speaker=?")
-        args.append(speaker)
+        clauses.append(f"(speaker=? OR {SHARED})")
+        args.extend([speaker,speaker])
     rows=record._rows("SELECT * FROM events WHERE "+" AND ".join(clauses)+" ORDER BY id DESC LIMIT ? OFFSET ?",(*args,limit,offset))
     for r in rows:
         r["data"]=json.loads(r["data"])
@@ -192,6 +194,6 @@ def read(record,params):
     compare=record.day(min(day,number("compare",max(0,day-1))))
     previous={p["name"]:visible(p,viewer) for p in compare["town"]["people"]} if compare else {}
     selected["phases"]=dict(db.execute("SELECT phase,first_id FROM phases WHERE day=?", (day,)))
-    selected.update(viewer=viewer,community=community,previous=previous,previous_law=compare["town"]["law"] if compare else {},previous_realm={k:compare["town"].get(k) for k in ("realm","people")} if compare else {},scope=scope,
+    selected.update(viewer=viewer,community=community,previous=previous,previous_law=compare["town"]["law"] if compare else {},previous_realm={"realm":compare["town"].get("realm"),"people":[{"name":p["name"]} for p in compare["town"]["people"]]} if compare else {},scope=scope,
                     events=events(record,viewer,day,first=day,limit=-1)[::-1])
     return selected

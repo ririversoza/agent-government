@@ -89,7 +89,7 @@ def _food_left(person, town, night: str) -> str:
             f"You do not have enough food of your own for {night}")
 
 
-def person_role(person, town, day: int, stage: str = supper.BEFORE) -> str:
+def person_role(person, town, day: int, stage: str = supper.BEFORE, works=None) -> str:
     """`stage` says whether work and supper are still to come today."""
     night = "tomorrow" if stage == supper.OVER else "tonight"
     memory = " ".join(filter(None, [person.story, *person.diary])) or "You have only just met."
@@ -104,7 +104,7 @@ def person_role(person, town, day: int, stage: str = supper.BEFORE) -> str:
             f"Only you know what you own: {listing(person.items)}. Your health is {person.health} of {FULL_HEALTH} and "
             f"you have {'a' if person.shelter else 'no'} shelter. Everyone eats {FOOD_NEEDED_PER_DAY} food a day, cooked over a fire. {fires.told_to(town, person.name)}Without timber you cannot eat. "
             f"{'The cooking fire also keeps you warm in the frost. ' if town.weather == 'frost' else ''}"
-            f"{_own_illness(person)}{_food_left(person, town, night)}. {supper.told_to(town, person, stage)}" + "Food comes only from farming, foraging, trades, the merchant or the common store. "
+            f"{_own_illness(person)}{_food_left(person, town, night)}. {supper.told_to(town, person, stage, works)}" + "Food comes only from farming, foraging, trades, the merchant or the common store. "
             "Missing food costs health, and at 0 health you die for good. Each person does one job a day. A shelter "
             f"protects only the one person it was built for, and costs a builder {SHELTER_COST_BUILDER} timber or anyone "
             f"else {SHELTER_COST}. {COIN_RULES}\n"
@@ -423,9 +423,9 @@ def _trade_choices(person, others: list) -> tuple:
              "get_item": choice(ITEMS), "get_amount": whole(0, 20), "trade_chance": whole(-1, 100)})
 
 
-def _store_choices(town, person) -> tuple:
+def _store_choices(town, person, works=None) -> tuple:
     """The part of a turn where someone may buy from the common store."""
-    left, coins = shop.for_sale(town, person.name), person.items.get("coins", 0)
+    left, coins = shop.for_sale(town, person.name, works), person.items.get("coins", 0)
     if not left or not coins:
         return "", {}
     after_law = [f"{n} {item}" for item, n in (("food", town.law.food_share), ("timber", town.law.timber_share)) if n]
@@ -446,13 +446,13 @@ def _initiative_choices(others: list) -> tuple:
              "quantity": whole(1, 20), "within": whole(1, 30), "skill": choice(mind.SKILLS), "topic_detail": TEXT})
 
 
-def work_task(jobs: dict, person, town, others: list, contracts=()) -> tuple:
+def work_task(jobs: dict, person, town, others: list, contracts=(), works=None) -> tuple:
     options = "\n".join(f"- {label}: {gives}" for label, (_, gives) in jobs.items())
     trading, trade_fields = _trade_choices(person, others)
-    buying, store_fields = _store_choices(town, person)
+    buying, store_fields = _store_choices(town, person, works)
     initiative, initiative_fields = _initiative_choices(others)
     begin = "It is a day off, but you may work if you want to." if is_day_off(town.day) else "The meeting is over. Choose your work for today:"
-    task = (f"{begin}\n{options}\n\n{_duties_today(person, town, contracts)}{supper.told_to(town, person)}"
+    task = (f"{begin}\n{options}\n\n{_duties_today(person, town, contracts)}{supper.told_to(town, person, works=works)}"
             "What you bring in today counts for supper, but one job brings only one thing. After work, whoever is still short may ask a neighbour, who may say no. "
             f"{buying}{trading}steal_from: someone to steal from today, or nobody. Your nature and your needs decide, not good manners. A thief takes up to "
             f"{MOST_STOLEN} of steal_item from someone, may be seen, and can be put on trial. thought: your honest private reason, one sentence. "
@@ -461,11 +461,11 @@ def work_task(jobs: dict, person, town, others: list, contracts=()) -> tuple:
                   "theft_chance": whole(-1, 100), "chance": whole(-1, 100), **initiative_fields}
 
 
-def free_time_task(town, person, others: list) -> tuple:
+def free_time_task(town, person, others: list, works=None) -> tuple:
     """One conversation on a day off."""
     trading, trade_fields = _trade_choices(person, [*others, STORE])
     initiative, initiative_fields = _initiative_choices([*others, STORE])
-    buying, store_fields = _store_choices(town, person)
+    buying, store_fields = _store_choices(town, person, works)
     task = ("It is your day off, with time to spend as you like. Talk about anything: yourself, someone here, a memory, a joke, gossip, a quarrel, "
             "a dream, a plan, a deal or something the town could build together. It need not be about food or work, and it should sound like you. talk_to: one person, who will answer you, or everyone. "
             f"speech: what you say, in under 50 words. Do not repeat what was already said. {buying}{trading}{initiative}")

@@ -9,7 +9,7 @@ from town import projects, prompts, shop, supper
 from town.day import Day
 from town.people import starting_town
 from town.record import Record
-from town.work import Work
+from town.work import Work, possible_work
 from town.world import STORE, Child, Law
 
 FED = {"food": 5, "timber": 5, "coins": 9}
@@ -78,6 +78,28 @@ class Shopping(unittest.TestCase):
         town = replace(owning(self.town, Tamsin={"food": 5, "timber": 2}, Wren={"food": 5, "timber": 5}), store={"food": 0, "timber": 6})
         self.assertEqual(shop.for_sale(town, "Odo")["timber"], 6)
         self.assertEqual(shop.for_sale(town, "Odo", {"Tamsin": Work("make tools")})["timber"], 5)
+
+    def test_upkeep_of_a_building_counts_as_a_job_that_uses_timber(self):
+        town = replace(owning(self.town, Odo={"food": 5, "timber": 2}, Wren={"food": 5, "timber": 5}, Tamsin={"food": 5, "timber": 5}), store={"timber": 2})
+        town = self.day(town).town
+        town = replace(town, society={**town.society, "projects": {"granary": 10}})
+        self.assertIn("maintain granary", possible_work(town.person("Odo"), town, "clear"))
+        self.assertEqual(shop.for_sale(town, "Wren")["timber"], 2)
+        self.assertEqual(shop.for_sale(town, "Wren", {"Odo": Work("maintain granary")}), {})
+
+    def test_nobody_is_promised_timber_that_a_chosen_job_will_need(self):
+        town = replace(owning(self.town, Odo={"food": 5, "coins": 5}, Tamsin={"food": 5, "timber": 2}, Wren={"food": 5, "timber": 5}), store={"food": 0, "timber": 2})
+        day = self.day(town)
+        self.assertIn("when you choose your work", day._as("Odo")())
+        day.works = {"Tamsin": Work("make tools")}
+        role, (task, fields) = day._as("Odo")(), prompts.work_task({"rest": (None, "")}, town.person("Odo"), town, ["Wren"], works=day.works)
+        self.assertNotIn("when you choose your work", role + task)
+        self.assertIn("up to 1 timber", task)
+
+    def test_someone_short_of_two_things_is_not_sent_for_one_that_is_held_back(self):
+        town = replace(owning(self.town, Odo={"coins": 9}, Tamsin={"food": 5}, Wren={"food": 5, "timber": 5}), store={"food": 2, "timber": 2})
+        self.assertEqual(shop.for_sale(town, "Odo"), {"food": 2})
+        self.assertNotIn("when you choose your work", supper.told_to(town, town.person("Odo")))
 
     def test_an_offer_of_coins_buys_only_what_it_pays_for(self):
         day = self.day()

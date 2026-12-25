@@ -13,10 +13,11 @@ def _names(names) -> str:
     return f"{', '.join(most)} and {last}" if most else last
 
 
-def supper_talk(day):
-    """Everyone who shares a fire says one thing to the others there. A different person starts each night."""
+def supper_talk(day, ate: set):
+    """Everyone who shares a fire says one thing to the others there. A different person starts each night.
+    A fire where nobody of `ate` sits never burned."""
     for around in fires.every_fire(day.town):
-        if len(around) < 2:
+        if len(around) < 2 or not ate & set(around):
             continue
         shift = day.day % len(around)
         day._public("supper", TOWN, f"{_names(around)} sit around their fire after supper.", list(around))
@@ -41,7 +42,7 @@ def together(day, a: str, b: str) -> str:
 
     began = day._turn(day._as(first), task, fields, check)
     if not began:
-        day._private("evening", TOWN, f"{a} and {b} spend the evening together.")
+        day._private("evening", TOWN, f"{a} and {b} spend the evening together.", [a, b])
         return ""
     did, said = day.clean(began["we_do"])[:LONGEST_PASTIME].strip(" ."), day.clean(began["speech"])
     task, fields = p.together_answer(day.town, second, first, did, said)
