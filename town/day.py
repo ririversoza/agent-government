@@ -602,6 +602,8 @@ class Day:
         orders, chief = {} if off else offices.give_orders(self), holder(self.town, "leader")
         for name in () if off else self.town.names():
             self.works = {**self.works, name: self._choose_work(name, orders.get(name) if chief and holder(self.town, "leader") == chief else None)}
+            if name in orders and self.works[name].kind == orders[name]:      # the pay is set aside, so it holds even if the ruler has stepped down since
+                self.obeyed = (*self.obeyed, name)
             self._warn()        # a job can use up the timber someone needs tonight
         self._show()
         phase("Night", self.day)

@@ -49,6 +49,13 @@ class RoyalPay(unittest.TestCase):
         self.assertEqual([(e["speaker"], e["data"]["name"]) for e in self.paid(running)], [("Ben", "Cy"), ("Ben", "Dee")])
         self.assertTrue(any("As queen you may promise pay" in prompt for _, prompt in running.ask.seen))
 
+    def test_the_pay_holds_when_the_ruler_steps_down_that_day(self):
+        for day, ruler in ((KINGS_DAY, "Ada"), (QUEENS_DAY, "Ben")):
+            self.setUp()
+            running, _, after = self.reign(day=day, initiative=lambda role, _: "renounce office" if speaker(role) == ruler else "none")
+            self.assertNotIn(ruler, realm.rulers(after))
+            self.assertEqual([e["data"]["name"] for e in self.paid(running)], ["Cy", "Dee"])
+
     def test_an_elected_leader_cannot_pay_this_way(self):
         town = realm.end(self.crowned().town)
         town = replace(town, day=10, law=replace(town.law, leader="Ada"))

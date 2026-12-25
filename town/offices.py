@@ -171,7 +171,6 @@ def give_orders(day) -> dict:
 def answer_order(day, name: str, order: str, work, answer: str):
     """Refusing is allowed, but everybody hears about it."""
     if work.kind == order:
-        day.obeyed = (*day.obeyed, name)
         return
     chief = holder(day.town, "leader")
     if is_fair_refusal(day.town, name, order, work.kind, day.royal_pay):
