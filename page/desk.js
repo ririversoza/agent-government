@@ -416,8 +416,8 @@ function quick(q){
 let sortKey="name",ascending=true,query="",viewCards=pref("cards",false);
 function residentTable(brief=false){
  const t=data.town;
- const keys=pref("columns",["job","health","food","timber","coins","mood"]);
- const all=["job","health","food","timber","coins","herbs","tools","mood","shelter","faction","age"];
+ const keys=["age",...pref("columns",["job","health","food","timber","coins","mood"]).filter(k=>k!=="age")];     // the age always shows
+ const all=["job","health","food","timber","coins","herbs","tools","mood","shelter","faction"];
  const compare=select("Compare holdings",[["1","Yesterday"],["7","7 days ago"],["30","30 days ago"],["arrival","Arrival"],["custom","Custom day"]],pref("compare","1"),v=>{
   if(v==="custom"){
    const day=input("Comparison day","number",pref("customDay",0));day.max=data.day;day.min=0;
