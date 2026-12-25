@@ -19,12 +19,12 @@ const KINDS = { // kind: [label, look, is it a main event?]
   thought: ["Private thought", "private", false], thinking: ["Thinking", "private", false], diary: ["Diary", "private", false],
   election_call: ["Election called", "news", true], election: ["Election result", "law", true],
   rally: ["Rally", "alarm", true], ruling: ["Clerk's ruling", "news", true], recall: ["Vote on those in power", "law", true],
-  day_off: ["Day off", "news", true], night_market: ["Night market", "news", true], stall: ["Puts out a stall", "news", true], order: ["Work orders", "news", true], needs: ["Urgent needs", "news", true], excused: ["Needs to eat first", "news", true], defiance: ["Refuses an order", "alarm", true],
+  day_off: ["Day off", "news", true], night_market: ["Night market", "news", true], supper: ["Around the fire", "news", true], stall: ["Puts out a stall", "news", true], order: ["Work orders", "news", true], needs: ["Urgent needs", "news", true], excused: ["Needs to eat first", "news", true], defiance: ["Refuses an order", "alarm", true],
   serving: ["Shares out scarce food", "news", true], chronicle: ["Official town record", "news", true],
   food_count: ["Food count", "news", true], merchant: ["The merchant", "news", true], deal: ["Deals with the merchant", "news", false],
   theft: ["Theft", "alarm", true], truth: ["The truth", "private", true], accusation: ["Accusation", "alarm", true],
   trial: ["Trial", "alarm", true], verdict: ["Verdict", "law", true], whisper: ["Whisper", "private", true],
-  feeling: ["Change of heart", "private", false], evening: ["Evening", "private", false], home: ["New home", "law", true],
+  feeling: ["Change of heart", "private", false], evening: ["Evening together", "private", true], home: ["New home", "law", true],
   birth: ["Birth", "law", true], pledge: ["Agreement", "news", true], project: ["Public works", "news", true], built: ["Building finished", "news", true], fire: ["Cooking fire", "news", false], tax: ["Town tax", "news", false], appeal: ["Appeal to the town", "news", true],
   alliance: ["Civic life", "news", true], culture: ["Tradition", "news", true],
   agents_file: ["Edits their AGENTS.md", "private", true], trouble: ["Small problem", "private", false],
@@ -98,7 +98,7 @@ function phaseFor(kind, current) {
   let next = Math.max(0, current);
   if (kind === "food_count" || kind === "clerk") next = Math.max(next, 1);
   else if (["deal", "order", "thought", "trade", "refusal", "theft", "defiance"].includes(kind)) next = Math.max(next, 2);
-  else if (kind === "serving" || kind === "work" || kind === "night_market") next = Math.max(next, 3);
+  else if (kind === "serving" || kind === "work" || kind === "night_market" || kind === "supper") next = Math.max(next, 3);
   else if (["chronicle", "feeling", "diary", "agents_file", "evening", "home", "birth"].includes(kind)) next = Math.max(next, 4);
   return next;
 }

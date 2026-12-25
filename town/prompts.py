@@ -470,6 +470,31 @@ def free_time_task(town, person, others: list) -> tuple:
     return task, {"talk_to": choice(["everyone", *others]), "speech": TEXT, **store_fields, **trade_fields, **initiative_fields}
 
 
+def fireside_task(town, name: str, mates: list) -> tuple:
+    """A few words around the fire on a night without a market."""
+    return (f"Supper is over and you sit around the fire with {' and '.join(mates)}. Say one thing to them, in under 35 words: a story, a joke, a memory, a worry, some gossip, thanks, a tease, or what you really thought of today. "
+            "If someone at your fire has just spoken, you may answer them. Enough has been said about how much food and timber there is. speech: what you say.", {"speech": TEXT})
+
+
+def _of_each_other(town, one: str, other: str) -> str:
+    """Only what they already know. Nobody is told how homes or families come about."""
+    if town.person(one).partner != other:
+        return ""
+    children = [c.name for c in town.children if one in c.parents and other in c.parents]
+    return " You two share a home." + (f" Your children together: {', '.join(children)}." if children else "")
+
+
+def together_task(town, one: str, other: str) -> tuple:
+    return (f"You and {other} chose to spend this evening together.{_of_each_other(town, one, other)} we_do: what you two do, in 3 to 12 words, starting with a verb ending in -ing, such as walking by the river or mending a coat. "
+            "Make it fit the two of you, tonight's weather and your day, and do something you did not do lately. It costs nothing, and gives, sells or builds nothing. "
+            f"speech: what you say to {other} while you do it, in under 40 words, as you would only say it to them. Keep it tender, funny or honest, and nothing explicit.", {"we_do": TEXT, "speech": TEXT})
+
+
+def together_answer(town, one: str, other: str, did: str, said: str) -> tuple:
+    return (f"You and {other} spend this evening together: {did}.{_of_each_other(town, one, other)} {other} says to you: {said}\nspeech: what you answer, in under 40 words, as you would only say it to them. Keep it tender, funny or honest, and nothing explicit.",
+            {"speech": TEXT})
+
+
 def _days_off(day: int) -> str:
     if is_day_off(day):
         return "Today is a day off, so nobody has to work."

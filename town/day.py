@@ -2,7 +2,7 @@
 import re
 from dataclasses import asdict, replace
 
-from town import strategy, consequences, civic, environment, learning, mind, dealings, offices, prompts as p
+from town import strategy, consequences, civic, environment, evenings, learning, mind, dealings, offices, prompts as p
 from town.agents_file import edit_lines
 from town.brain import BadReply
 from town.danger import find_dangers
@@ -508,6 +508,8 @@ class Day:
                 dealings.remember_kindness(self, work.target, name, "healed me")
         self.night_facts = "\n".join(facts)
         self._show()
+        if not is_market_night(self.day):       # on market nights they have talked all evening
+            evenings.supper_talk(self)
 
     def _show(self):
         """Refresh the cards on the page. Not a save: only `finish_day` moves the town forward."""

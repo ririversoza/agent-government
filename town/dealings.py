@@ -4,7 +4,7 @@ Each function takes the running `Day` and uses its `_turn`, `_public` and `_priv
 """
 from dataclasses import replace
 
-from town import strategy, mind, learning
+from town import evenings, learning, mind, strategy
 from town import prompts as p
 from town.family import children_born, grow_old, grown_up, spend_evening
 from town.government import holder
@@ -165,14 +165,14 @@ def evening(day, picks: dict):
             mind.react(m, day.day, other, loneliness=6, sadness=4)
             mind.remember(m, day.day, "invitation", f"I wanted to spend time with {other}. We did not meet.", other, 38)
     for a, b in pairs:
-        day._private("evening", TOWN, f"{a} and {b} spend the evening together.")
+        did = evenings.together(day, a, b)
         for one, other in ((a, b), (b, a)):
             mind.company(day.town, one, other)
-            learning.record(day.town.society["minds"][one],day.day,"evening","Spent time with " + other,target=other,
+            learning.record(day.town.society["minds"][one],day.day,"evening","Spent time with " + other + (f": {did}" if did else ""),target=other,
                             chain="home:" + "|".join((a,b)))
             person = day.town.person(one)
             if person.diary:        # they both know how the evening went; what follows from it, they must find out
-                page = f"{person.diary[-1]} I spent the evening with {other}."
+                page = f"{person.diary[-1]} I spent the evening with {other}{f': {did}' if did else ''}."
                 day.town = day.town.with_person(replace(person, diary=(*person.diary[:-1], page)))
     for a, b, left in new_homes:
         for old in left:

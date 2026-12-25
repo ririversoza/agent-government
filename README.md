@@ -119,8 +119,10 @@ You can post public announcements on the page or from a terminal.
    person picks one job, may offer a trade, and may steal. Anyone short of food or fuel may turn down an order that would
    leave them hungry, without being blamed for it.
 4. **Night.** Work is paid, and every 3rd evening there is a night market. Whoever still lacks food or timber for supper may ask a neighbour, for coins, goods or as a gift, and the neighbour may say no. Then the law collects shares, everyone cooks and eats their own food or buys from the common store, and illness and the weather hurt whoever is not protected.
+   On nights without a market, people who share a fire then sit together and each say something.
 5. **Diary.** The secretary, if there is one, rewrites the town record. Each person writes a diary line and may change
    one line of their own `AGENTS.md`, note how they feel about someone, and pick who to spend the evening with.
+   When two people pick each other, one chooses what they do together and both say something. Only you and the two of them see it.
 
 ## The night market
 
@@ -293,6 +295,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/government.py`, `town/offices.py` | Who holds which post, elections and rallies, and the turns of each office |
 | `town/realm.py`, `town/royals.py` | The rules of a kingdom, and the turns of its crown and council |
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
+| `town/evenings.py` | Talk around the fire after supper, and what two people do with an evening together |
 | `town/night_market.py` | Stalls, haggling and talk every 3rd evening |
 | `town/day_off.py` | What people do on a day off |
 | `town/fires.py` | Shared cooking fires: who cooks with whom, and whose timber is burned |
