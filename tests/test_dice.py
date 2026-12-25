@@ -9,7 +9,7 @@ from tests.test_day import DayTests, only
 from tests.test_needs import owning
 from town import dice, mind, work
 from town.people import starting_town
-from town.world import Law
+from town.world import Child, Law
 
 RICH = {"food": 9, "timber": 9, "coins": 20}
 
@@ -49,37 +49,42 @@ class Dice(DayTests):
         town = owning(starting_town(), Odo={**RICH, "coins": 2}, Wren=RICH, Tamsin=RICH)
         self.evening(town)
         self.assertEqual(self.events("dice", 3)[0]["data"]["stake"], 2)
-        self.assertIn("You have only 2 coins,", " ".join(prompt for _, prompt in self.model.seen))
+        self.assertIn("You can stake only 2 coins", " ".join(prompt for _, prompt in self.model.seen))
 
     def test_the_coins_for_supper_are_set_aside(self):
         town = replace(starting_town(), store={"food": 50, "timber": 50, "coins": 0}, law=Law("x", "Old", leader="Wren", day=1))
         for food, timber, coins, most in ((2, 2, 4, 4), (9, 9, 20, 10), (1, 5, 9, 6), (0, 5, 9, 3), (0, 5, 6, 0), (0, 0, 40, 10), (5, 5, 0, 0)):
             self.assertEqual(dice.most_to_lose(owning(town, Odo={"food": food, "timber": timber, "coins": coins}), "Odo"), most, (food, timber, coins))
+        scarce = replace(owning(town, Odo={"food": 1, "timber": 5, "coins": 50}, Tamsin={"food": 0, "timber": 5}), store={"food": 3, "timber": 50, "coins": 0})
+        self.assertEqual(dice.most_to_lose(scarce, "Odo"), 0)       # someone else may be served first
         empty = replace(owning(town, Odo={"food": 0, "timber": 5, "coins": 50}), store={})
         self.assertEqual(dice.most_to_lose(empty, "Odo"), 0)        # they may need every coin to buy from a neighbour
 
     def test_no_roll_changes_what_anyone_eats(self):
         luck, games = random.Random(5), 0
-        for _ in range(1500):
+        for _ in range(2500):
             town = starting_town(luck.randrange(99), 6)
             town = owning(town, **{n: {"food": luck.choice((0, 0, 1, 2, 5)), "timber": luck.choice((0, 0, 1, 2, 4)), "coins": luck.choice((0, 1, 3, 8, 15, 30))} for n in town.names()})
-            town = replace(town, store={"food": luck.randrange(9), "timber": luck.randrange(9), "coins": 0},
-                           law=Law("x", "Old", leader=town.names()[0], day=1, food_share=luck.choice((0, 0, 1)), timber_share=luck.choice((0, 0, 1))),
+            town = replace(town, store={"food": luck.randrange(40), "timber": luck.randrange(40), "coins": 0},
+                           law=Law("x", "Old", leader=town.names()[0], day=1, food_share=luck.choice((0, 1, 2)), timber_share=luck.choice((0, 0, 1))),
                            people=tuple(replace(p, health=luck.randint(1, 10)) for p in town.people),
                            society={**(town.society or {}), "fires": [{"members": town.names()[:luck.choice((0, 2, 3))], "given": {}}]})
-            one, two = luck.sample(town.names(), 2)
+            names = town.names()
+            town = replace(town, children=tuple(Child(f"Kid{i}", 1, tuple(luck.sample(names, 2)), "farmer") for i in range(luck.choice((0, 0, 2)))))
+            one, two = luck.sample(names, 2)
+            first = tuple(luck.sample(names, luck.choice((0, 2, 3))))       # whoever the storekeeper serves first
             stake = min(dice.most_to_lose(town, one), dice.most_to_lose(town, two))
             if not stake:
                 continue
             games += 1
-            before = self.eaten(town)
+            before = self.eaten(town, first)
             for loser, winner in ((one, two), (two, one)):
-                self.assertEqual(self.eaten(work.trade(town, loser, winner, {"coins": stake}, {})), before)
+                self.assertEqual(self.eaten(work.trade(town, loser, winner, {"coins": stake}, {}), first), before)
         self.assertGreater(games, 150)
 
-    def eaten(self, town):
+    def eaten(self, town, first):
         town, _ = work._collect(town, town.law)
-        return work._dine(work._feed_children(town), ())[1]
+        return work._dine(work._feed_children(town), first)[1]
 
     def test_games_that_cannot_be_played_are_refused_before_anyone_is_asked(self):
         town = owning(starting_town(), Odo=RICH, Wren={**RICH, "coins": 6}, Tamsin=RICH)
@@ -93,9 +98,12 @@ class Dice(DayTests):
         self.evening(owning(starting_town(), Odo={**RICH, "coins": 0}, Wren=RICH, Tamsin=RICH))
         asked = next(prompt for role, prompt in self.model.seen if role.startswith("You are Wren") and "Dice:" in prompt)
         self.assertIn("You could ask Odo", asked.replace("Tamsin, Odo", "Odo, Tamsin"))
-        refusal = self.events("refusal", 3)[0]["text"]
-        self.assertTrue(refusal.endswith("Odo is not playing now."), refusal)
+        self.assertIn("Odo refused: ", self.events("refusal", 3)[0]["text"])      # the same words as any other no
         self.assertEqual(self.events("dice", 3), [])
+
+    def test_a_short_yes_is_still_a_yes(self):
+        self.evening(speech=lambda role, prompt: "Yes" if role.startswith("You are Odo") else f"Yes, a fine evening {len(prompt)}")
+        self.assertEqual(len(self.events("dice", 3)), 2)
 
     def test_losing_does_not_cheer_anyone_up(self):
         for stake in (1, 10):

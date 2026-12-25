@@ -21,7 +21,7 @@ town, so your own is safe:
 
 - **Code keeps the facts.** Agents talk, choose and vote. Only code moves items, counts votes and applies laws.
 - **The clerk's secret stays secret.** Townspeople must never learn that the clerk can change the weather or bring in people.
-- **Agents never learn who writes the announcements,** and people outside the town can only post announcements.
+- **Agents never learn who writes the announcements,** and people outside the town can only post announcements and set off sudden events. Agents never learn that anyone sets those off.
 - **Families are found out, not explained.** No prompt may tell agents about homes, children or ageing.
 - **Nobody dies of hunger or weather without a warning first.**
 - **Nothing leaves the computer unless its owner chooses a cloud model.** The local model is the default. Agents get no

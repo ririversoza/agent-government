@@ -343,6 +343,11 @@ def _cause(hunger: int, harm: int, illness: str, weather: str) -> str:
     return " and ".join(filter(None, [", ".join(causes[:-1]), causes[-1]])) if causes else "weakness"
 
 
+def after_shares(town: Town) -> Town:
+    """The town once the law has taken its shares."""
+    return _collect(town, town.law)[0]
+
+
 def would_go_hungry(town: Town, first: tuple = ()) -> list:
     """Who would miss a full meal if supper were now, counting what the law collects and the store can sell."""
     town, _ = _collect(town, town.law)

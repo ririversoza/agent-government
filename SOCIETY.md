@@ -43,7 +43,7 @@ separately from a recorded transfer. These observer joins never enter the agent 
 ## What residents can do
 
 Residents can take a civic initiative alongside work, trading and the existing political turns. These are choices
-presented to the model. Announcements remain the user’s only intervention in the simulation.
+presented to the model. Announcements and sudden events are the user’s only interventions in the simulation.
 
 | Area | Rules and consequences |
 |---|---|

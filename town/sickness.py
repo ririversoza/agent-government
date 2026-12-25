@@ -62,10 +62,14 @@ def _fever_chance(town, person) -> float:
     return CHANCE_OF_FEVER * (2 if exposed or person.health < WEAK_BELOW else 1)
 
 
+def can_catch_plague(person, day: int) -> bool:
+    return person.ill != PLAGUE and person.plague_safe_until <= day
+
+
 def dawn(town, day: int) -> tuple:
     """Who wakes up ill today. Returns (town, their names). The same day always goes the same way."""
     luck = day_luck(town.seed, day, "sickness")
-    could_catch = [p.name for p in town.people if p.ill != PLAGUE and p.plague_safe_until <= day]
+    could_catch = [p.name for p in town.people if can_catch_plague(p, day)]
     ill = {p.name for p in town.people if p.ill == PLAGUE}
     struck = {name: PLAGUE for name in could_catch if ill and _catches_plague(town, town.person(name), ill, luck)}
     called = day in town.plagues

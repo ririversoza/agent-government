@@ -45,6 +45,7 @@ class Day:
         self.morning = True
         self.listening = True    # nobody reads the board at night, so late news waits for the morning
         self.warned = set()
+        self.new_weather = False         # has a sudden event changed today's weather already?
         self.games = []         # both players of every game of dice today
         self.ballot_chain = None
         self.stage = supper.BEFORE       # how far the day is, for what someone can still do about supper
@@ -581,7 +582,8 @@ class Day:
         phase("Meeting", self.day)
         off = is_day_off(self.day)
         day_off.spend(self) if off else self._meet()
-        sudden.after_meeting(self)
+        if not off:
+            sudden.after_meeting(self)
         delegates.receive(self)
         self._show()
         fires.gather(self)

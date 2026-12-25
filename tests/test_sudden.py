@@ -114,6 +114,45 @@ class Sudden(DayTests):
         self.record.begin_day(4)
         self.assertEqual([r["event"] for r in self.record.waiting_sudden()], ["fire"])
 
+    def test_nothing_strikes_in_the_middle_of_a_day_off(self):
+        self.play(day=7, late=["storm"], health=2)
+        self.assertEqual((self.seen(7), [r["event"] for r in self.record.waiting_sudden()]), ([], ["storm"]))
+        self.assertEqual(self.events("death", 7), [])
+
+    def test_a_second_kind_of_weather_waits_for_another_day(self):
+        for more in ({"late": ["flood"]}, {}):
+            self.setUp()
+            self.play(*(("storm",) if more else ("storm", "flood")), **more)
+            self.assertEqual([r["event"] for r in self.record.waiting_sudden()], ["flood"])
+            self.assertEqual([e["data"]["weather"] for e in self.events("weather", 4)], ["storm"])
+
+    def test_an_event_pressed_again_does_not_strike_twice_when_the_day_is_played_again(self):
+        self.record.post_sudden("fire")
+        self.record.take_sudden(4, ["fire"])
+        self.record.post_sudden("fire")
+        self.record.begin_day(4)
+        self.assertEqual([r["event"] for r in self.record.waiting_sudden()], ["fire"])
+
+    def test_the_page_says_why_a_plague_did_not_come(self):
+        town = starting_town()
+        town = replace(town, day=3, voted_on=3, law=Law("x", "Old", leader="Wren", day=1), people=tuple(replace(p, plague_safe_until=40) for p in town.people))
+        self.record.post_sudden("plague")
+        self.live(town, FakeModel(work="rest"))
+        self.assertIn("The plague did not come", " ".join(e["text"] for e in self.events("trouble", 4)))
+
+    def test_new_delegates_wait_until_the_present_ones_have_left(self):
+        after = self.play("delegates")
+        self.assertTrue(after.society["abroad"]["visit"])
+        self.record.post_sudden("delegates")
+        self.live(after, FakeModel(work="rest"))
+        self.assertEqual([r["event"] for r in self.record.waiting_sudden()], ["delegates"])
+
+    def test_a_cart_for_an_empty_town_is_not_lost(self):
+        town = replace(starting_town(), day=3, people=(), store={})
+        self.record.post_sudden("supplies")
+        self.live(town, FakeModel(work="rest"))
+        self.assertIn("6 food and 3 timber", self.seen()[0])
+
 
 if __name__ == "__main__":
     unittest.main()

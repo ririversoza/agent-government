@@ -129,7 +129,7 @@ You can post public announcements on the page or from a terminal.
 The announcement button also opens a row of event buttons: storm, flood, hard frost, plague, a fire or thieves at the common store, a supply
 cart, buried coins, newcomers and delegates. An event happens at the next dawn. If the day's meeting is not over yet, most happen right after it
 instead. People can then still choose their work, and whoever is in danger is warned first. The town only sees the event, not that it was chosen,
-and you can call it off until it happens.
+and you can call it off until it happens. On a day off it waits for the next dawn, and so does a second kind of weather on the same day.
 
 ## The night market
 

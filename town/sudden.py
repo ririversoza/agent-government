@@ -1,10 +1,10 @@
 """Sudden events, set off with a button on the page. The townspeople only see them happen, never that somebody chose them.
 
-An event strikes at dawn, or right after the meeting while people can still choose their work, so whoever it puts in danger is warned first."""
+An event strikes at dawn, or right after the meeting while people can still choose their work (never in the middle of a day off, when few of them work), so whoever it puts in danger is warned first."""
 from dataclasses import dataclass, replace
 
 from town import abroad, sickness
-from town.people import call_newcomers
+from town.people import SMALLEST_TOWN, call_newcomers
 from town.weather import WEATHER, plan_weather
 from town.world import add_items, listing
 
@@ -29,7 +29,7 @@ EVENTS = {
     "storm": Event("Storm", "A violent storm for 1 day. It hurts anyone without a shelter.", "Weather", True, ("storm", 1), text="The sky turns black and a violent storm breaks over the town."),
     "flood": Event("Flood", "The fields are under water for 3 days and no crops grow.", "Weather", True, ("flood", 3), text="The river bursts its banks and floods the fields."),
     "frost": Event("Hard frost", "Two days of frost. It hurts anyone who cannot make a fire.", "Weather", True, ("frost", 2), text="A bitter cold comes down on the town without warning."),
-    "plague": Event("Plague", "Two people wake up with the plague, and it can spread.", "Trouble", True, at_dawn=True),
+    "plague": Event("Plague", "Up to two people wake up with the plague, and it can spread. Whoever had it lately is safe.", "Trouble", True, at_dawn=True),
     "fire": Event("Store fire", "Half of the food and timber in the common store burns.", "Trouble", True, loses=("food", "timber"), text="A fire breaks out in the common store. {items} burn before it is put out."),
     "thieves": Event("Thieves", "Strangers steal half of the town's coins.", "Trouble", True, loses=("coins",), text="Strangers from outside the town broke into the common store and got away with {items}."),
     "supplies": Event("Supply cart", "A cart brings the common store 2 food and 1 timber for each person.", "Good news", brings=(("food", 2), ("timber", 1)), text="A lost supply cart rolls into town and nobody claims it. Its {items} go to the common store."),
@@ -48,12 +48,21 @@ def buttons() -> list:
 def strike(day, dawn: bool) -> list:
     """Let every waiting event happen, one after another. Returns [(what the town sees, what the page is told)]. At dawn the caller tells them after the weather."""
     seen = []
-    for name in day.record.take_sudden(day.day, [n for n, e in EVENTS.items() if dawn or not e.at_dawn]):
+    for name in day.record.take_sudden(day.day, _ready(day, dawn)):
         event = EVENTS[name]
+        day.new_weather = day.new_weather or bool(event.weather)
         text = _happen(day, name, event, dawn)
         if text:
             seen.append((text, {"event": name, "bad": event.bad}))
     return seen
+
+
+def _ready(day, dawn: bool) -> list:
+    """What can happen now. The rest keeps waiting: a second kind of weather for another day, and new delegates until the present ones have left."""
+    ready = [n for n, e in EVENTS.items() if (dawn or not e.at_dawn) and not (n == "delegates" and abroad.visit(day.town))]
+    weather = [row["event"] for row in day.record.waiting_sudden() if row["event"] in ready and EVENTS[row["event"]].weather]
+    too_many = weather if day.new_weather else weather[1:]
+    return [n for n in ready if n not in too_many]
 
 
 def tell(day, seen: list):
@@ -82,7 +91,10 @@ def _happen(day, name: str, event: Event, dawn: bool) -> str:
     if event.weather:
         day.town = plan_weather(town, event.weather[0], day.day, event.weather[1])
     elif name == "plague":
-        day.town = sickness.call_plague(town, day.day)
+        if any(sickness.can_catch_plague(q, day.day) for q in town.people):
+            day.town = sickness.call_plague(town, day.day)
+        else:
+            day._private("trouble", TOWN, "The plague did not come, because everyone is still safe from the last one.")
     elif name == "newcomers":
         day.town, room = call_newcomers(town, NEWCOMERS, [], "", day.day)
         if not room:
@@ -93,7 +105,7 @@ def _happen(day, name: str, event: Event, dawn: bool) -> str:
             day._private("trouble", TOWN, "The delegates did not come, because too many are already on their way.")
     else:
         lost = {item: -((town.store.get(item, 0) + 1) // 2) for item in event.loses}
-        found = {item: n * len(town.people) for item, n in event.brings}
+        found = {item: n * (len(town.people) or SMALLEST_TOWN) for item, n in event.brings}
         items = {item: abs(n) for item, n in {**lost, **found}.items() if n}
         if not items:
             day._private("trouble", TOWN, f"{event.label}: there was nothing in the common store to lose.")

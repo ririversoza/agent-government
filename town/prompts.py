@@ -560,8 +560,11 @@ def _dice_rules(gamblers: list, most: int) -> str:
 
 
 def dice_question(person, asker: str, asked: int, stake: int, said: str) -> str:
-    less = f" You have only {in_coins(stake)}, so it would be for that." if stake < asked else ""
-    return (f"{asker} asks you to play dice for {in_coins(asked)} each. They say: {said}\nYou have {listing(person.items)}.{less} You each roll two dice, and the higher total takes both stakes. "
+    begin = f"{asker} asks you to play dice for {in_coins(asked)} each. They say: {said}\nYou have {listing(person.items)}."
+    if not stake:
+        return f"{begin} You cannot play, because you have no coins beyond what tonight's supper may need. accept: no. Give a short answer to them, in under 25 words. You need not tell them why."
+    less = f" You can stake only {in_coins(stake)}, so it would be for that." if stake < asked else ""
+    return (f"{begin}{less} You each roll two dice, and the higher total takes both stakes. "
             "It is pure luck, and each of you is as likely to win. Do you accept? Give a short answer to them, in under 25 words. Sound like yourself.")
 
 

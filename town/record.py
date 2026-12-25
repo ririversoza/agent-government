@@ -37,6 +37,7 @@ CREATE INDEX IF NOT EXISTS events_by_kind ON events(kind, id);
 CREATE TABLE IF NOT EXISTS lives(name TEXT, day INTEGER, sample TEXT, archive TEXT, PRIMARY KEY(name, day));
 CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY AUTOINCREMENT, posted TEXT, text TEXT, read_day INTEGER);
 CREATE TABLE IF NOT EXISTS sudden(id INTEGER PRIMARY KEY AUTOINCREMENT, posted TEXT, event TEXT, read_day INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS sudden_waits_once ON sudden(event) WHERE read_day IS NULL;
 CREATE TABLE IF NOT EXISTS phases(day INTEGER, phase TEXT, first_id INTEGER, PRIMARY KEY(day,phase));
 CREATE TABLE IF NOT EXISTS portraits(day INTEGER, name TEXT, payload BLOB, PRIMARY KEY(day,name));
 CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT);
@@ -202,6 +203,8 @@ class Record:
             self.db.execute("DELETE FROM portraits WHERE day >= ?", (day,))
             self.db.execute("DELETE FROM lives WHERE day >= ?", (day,))
             self.db.execute("UPDATE notices SET read_day = NULL WHERE read_day >= ?", (day,))
+            self.db.execute("DELETE FROM sudden WHERE (read_day IS NULL OR read_day >= ?1) AND id NOT IN "
+                            "(SELECT MIN(id) FROM sudden WHERE read_day IS NULL OR read_day >= ?1 GROUP BY event)", (day,))      # each waits only once
             self.db.execute("UPDATE sudden SET read_day = NULL WHERE read_day >= ?", (day,))
 
     def mark_phase(self, phase, day):
@@ -262,9 +265,10 @@ class Record:
         """Each event waits only once, so a double press cannot start two."""
         if event not in EVENTS:
             raise ValueError("There is no such event.")
-        if any(row["event"] == event for row in self.waiting_sudden()):
-            raise ValueError("That event is already on its way.")
-        return self._write("INSERT INTO sudden(posted, event) VALUES(?, ?)", (_now(), event))
+        try:
+            return self._write("INSERT INTO sudden(posted, event) VALUES(?, ?)", (_now(), event))
+        except sqlite3.IntegrityError:
+            raise ValueError("That event is already on its way.") from None
 
     def cancel_sudden(self, event: str):
         with self.db:
@@ -273,9 +277,8 @@ class Record:
 
     def take_sudden(self, day: int, kinds: list) -> list:
         rows = [row for row in self.waiting_sudden() if row["event"] in kinds]
-        with self.db:
-            self.db.executemany("UPDATE sudden SET read_day = ? WHERE id = ?", [(day, r["id"]) for r in rows])
-        return [r["event"] for r in rows]
+        with self.db:       # only what was not called off in the meantime
+            return [r["event"] for r in rows if self.db.execute("UPDATE sudden SET read_day = ? WHERE id = ? AND read_day IS NULL", (day, r["id"])).rowcount]
 
     def waiting_sudden(self) -> list:
         return self._rows("SELECT id, posted, event FROM sudden WHERE read_day IS NULL ORDER BY id")
