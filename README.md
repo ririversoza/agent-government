@@ -140,7 +140,8 @@ or only to talk. Goods change hands at once. A treatment or a shelter becomes a 
 
 People can also play dice there, and on days off. Both put in the same stake, 1 to 10 coins, each rolls two dice, and the higher total takes
 both. The program rolls, so nobody can cheat, and the other person may say no. Coins that
-someone still needs for tonight's supper cannot be staked, so no roll can cost a meal. The limit is 3 games a day.
+someone still needs for tonight's supper are set aside with a
+wide margin, and nobody who lacks supper can play while the common store is short. The limit is 3 games a day.
 
 ## Days off
 

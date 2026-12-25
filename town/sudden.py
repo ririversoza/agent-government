@@ -41,7 +41,7 @@ EVENTS = {
 
 def buttons() -> list:
     """What the page shows."""
-    return [{"name": name, "label": e.label, "about": e.about, "group": e.group, "when": "at the next dawn" if e.at_dawn else "at the next dawn, or right after today's meeting"}
+    return [{"name": name, "label": e.label, "about": e.about, "group": e.group, "when": "at the next dawn" if e.at_dawn else "at the next dawn, or right after the meeting if today's is not over yet"}
             for name, e in EVENTS.items()]
 
 

@@ -21,7 +21,7 @@ def players(day, name: str) -> list:
 
 def most_to_lose(town, name: str) -> int:
     """The largest stake: only what is left after setting aside the coins for tonight's supper.
-    So no roll can cost anyone a meal: a loser can still buy theirs, and a winner could already afford theirs."""
+    It leaves a wide margin rather than a guarantee: 3 coins for each thing they lack, and only while the store holds twice what the whole town lacks."""
     if {*fires.around(town, name)} & {*would_go_hungry(town)}:
         return 0
     later = after_shares(town)      # the law takes its share first, and that can change who feeds a child
