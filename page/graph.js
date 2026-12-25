@@ -11,9 +11,13 @@ function svg(tag, attrs = {}, text) {
   return node;
 }
 
-function postsOf(name, law) {
+function postsOf(name, law, realm) {
   const held = Object.values(law?.posts ?? {}).filter(([who]) => who === name).map(([, title]) => title);
-  if (law?.leader === name) held.unshift("Leader");
+  if (realm) {
+    if (realm.council.includes(name)) held.unshift("Councillor");
+    if (realm.queen === name) held.unshift("Queen");
+    if (realm.king === name) held.unshift("King");
+  } else if (law?.leader === name) held.unshift("Leader");
   if (law?.method === "council" && (law.council ?? []).includes(name)) held.unshift(law.council_name || "Council");
   return held;
 }
@@ -245,7 +249,7 @@ export function relationshipGraph(town, options = {}) {
   // Resident nodes
   for (const person of people) {
     const p = pos.get(person.name);
-    const held = postsOf(person.name, town.law);
+    const held = postsOf(person.name, town.law, town.realm);
     const g = svg("g", {
       class: held.length ? "person-node official" : "person-node",
       tabindex: "0",
@@ -337,7 +341,7 @@ export function relationshipGraph(town, options = {}) {
 
     readout.replaceChildren();
     const person = people.find((p) => p.name === name);
-    const held = postsOf(name, town.law);
+    const held = postsOf(name, town.law, town.realm);
     const title = document.createElement("p");
     title.className = "readout-title";
     title.textContent = `${name} (${person.job}${held.length ? `, ${held.join(", ")}` : ""}${person.partner && alive.has(person.partner) ? ` · shares a home with ${person.partner}` : ""})`;

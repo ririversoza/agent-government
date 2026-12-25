@@ -28,7 +28,7 @@ If something kills it outright, the model stays loaded until it has been idle fo
 | `--days 20` | Stop after day 20 |
 | `--keep-awake` | Stop the computer from sleeping while it runs (Windows and macOS) |
 | `--db data/other.db` | Use a different town. A new file name starts a new town |
-| `--people 5` | How many people a new town starts with, 3 to 14 (default 3). Each new town gets its own weather and luck |
+| `--people 5` | How many people a new town starts with, 3 to 24 (default 3). Each new town gets its own weather and luck |
 | `--port 8751` | Use another port |
 | `--provider azure` / `--provider local` | Choose the local model (default) or Azure Foundry OpenAI |
 | `--endpoint URL` | Override `AZURE_OPENAI_ENDPOINT` (or the address of a local model on this computer, which you start yourself) |
@@ -141,7 +141,7 @@ when someone is ill or close to death. Elections and the merchant still come on 
 
 - A flood stops all crops, but people can still forage. Floods only come if you announce one. Announced weather can last
   up to 10 days and start up to 3 days ahead.
-- Announced newcomers can arrive until the town has 14 adults.
+- Announced newcomers can arrive until the town has 24 adults.
 
 ## Cooking and sickness
 
@@ -251,7 +251,7 @@ once, for a king and a queen, who then rule for life. There are no more election
 | Royal storekeeper, royal scribe | Named by the crown | The same as the storekeeper and secretary |
 
 No seat may stay empty: the crown fills it the next morning, and lots decide if it does not. When one ruler dies, the other names a
-new one. If both are gone, a grown child of theirs inherits, or else the first of the council. A town with fewer than 9 people has a
+new one. If both are gone, a grown child of theirs inherits, or else the first of the council. A town with fewer than 8 people has a
 smaller council, and with fewer than 5 the kingdom ends.
 
 Everyone else can still speak, trade, refuse orders and accuse people. If more than half of the town rallies against the crown on one

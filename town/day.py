@@ -357,11 +357,12 @@ class Day:
             return
         self.ballot_chain = f"law:{self.day}"
         winner = self._vote(plans)
-        if winner is not None and royals.blocked_by(self, plans[winner]):
-            winner = None
+        blocker = royals.blocked_by(self, plans[winner]) if winner is not None else None
+        if blocker:
+            blocked, winner = f'{realm.title(self.town, blocker).capitalize()} {blocker} blocked "{plans[winner].title}". ', None
         if winner is None:
             old = "There is still no law." if not self.town.law.day else f'"{self.town.law.title}" stays.'
-            self._public("result", CLERK, f"No new plan passed. {old}")
+            self._public("result", CLERK, f"No new plan passed. {blocked if blocker else ''}{old}")
             self.changes.append("no new law passed")
             return
         self.town = replace(self.town, law=replace(realm.keep_posts(plans[winner], self.town) if realm.of(self.town) else plans[winner], leader=self.town.law.leader))
@@ -567,9 +568,9 @@ class Day:
         dealings.open_market(self, self.town.names())
         if off:
             day_off.choose_works(self)
-        orders = {} if off else offices.give_orders(self)
+        orders, chief = {} if off else offices.give_orders(self), holder(self.town, "leader")
         for name in () if off else self.town.names():
-            self.works = {**self.works, name: self._choose_work(name, orders.get(name) if holder(self.town, "leader") else None)}
+            self.works = {**self.works, name: self._choose_work(name, orders.get(name) if chief and holder(self.town, "leader") == chief else None)}
             self._warn()        # a job can use up the timber someone needs tonight
         self._show()
         phase("Night", self.day)

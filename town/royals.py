@@ -89,7 +89,8 @@ def _fill_court(day, luck):
     """King and queen share the naming. Lots fill what they leave open, because no seat may stay empty."""
     seats, crown = realm.empty_seats(day.town), realm.rulers(day.town)
     for turn, ruler in enumerate(crown):
-        mine, free = seats[turn::len(crown)], realm.without_seat(day.town, ruler)
+        mine = seats[turn::len(crown)]
+        free = realm.without_seat(day.town, ruler) or [n for n in realm.council(day.town) if realm.COUNCILLOR not in mine]
         if not mine:
             continue
         reply = None
@@ -103,6 +104,8 @@ def _fill_court(day, luck):
                 continue
             wanted = reply[f"seat_{i + 1}"] if reply else None
             chosen = wanted if wanted in free else free[int(luck() * len(free))]
+            if post != realm.COUNCILLOR:
+                day.town = realm.unseat(day.town, chosen)       # in a small town a councillor may have to take a post instead
             day.town = realm.seat(day.town, post, chosen)
             named.append(f"{chosen} as {realm.ROYAL_TITLES.get(post, post)}")
         if named:

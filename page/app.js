@@ -673,7 +673,8 @@ function renderRelationshipMap(town) {
   );
 }
 
-function lawMethodText(law) {
+function lawMethodText(law, summary = "") {
+  if (summary.includes("more than half of the council must say yes")) return "More than half of the council, unless the king or queen blocks it";
   if (law.method === "leader") return `${law.leader || "Nobody"} decides alone`;
   if (law.method === "council") {
     const members = (law.council ?? []).join(", ");
@@ -717,7 +718,7 @@ function renderLawHistory(payload) {
     const offices = Object.values(law.posts ?? {}).map(([who, title]) => `${title}: ${who}`).join(" · ");
     const storePolicy = law.store_for === "givers" ? "givers only" : "anyone may buy";
     const termsBits = [
-      lawMethodText(law),
+      lawMethodText(law, entry.summary),
       `share up to ${law.food_share} food / ${law.timber_share} timber${law.tax == null && !entry.active ? "" : `, tax ${law.tax ?? 1}`}`,
       `store: ${storePolicy}`,
     ];

@@ -17,10 +17,12 @@ COLLECTIONS = {
 PRIVATE = {"notes","instructions","ties","thefts","mood","connections","items","start_items","given"}
 
 
+NOT_IN_COMMUNITY=("minds","education","kingdom_from")      # the last is the clerk's secret until its day comes
+
 def archive(db,town):
     # Keep enough state for historical profiles without duplicating event diaries.
     s = town.society
-    community = {k:v for k,v in s.items() if k not in ("minds","education")}
+    community = {k:v for k,v in s.items() if k not in NOT_IN_COMMUNITY}
     community["lineage"] = town.lineage
     rows = [("",community)]
     for name,m in s.get("minds",{}).items():
@@ -120,7 +122,7 @@ def read(record,params):
         if row:
             state=read_town(row[0])
             saved_minds=state.get("society",{}).get("minds",{})
-            community={k:v for k,v in state.get("society",{}).items() if k not in ("education","minds")}
+            community={k:v for k,v in state.get("society",{}).items() if k not in NOT_IN_COMMUNITY}
             community["lineage"]=state.get("lineage",{})
     if community:
         community["buildings"]=projects.overview(community)
@@ -190,6 +192,6 @@ def read(record,params):
     compare=record.day(min(day,number("compare",max(0,day-1))))
     previous={p["name"]:visible(p,viewer) for p in compare["town"]["people"]} if compare else {}
     selected["phases"]=dict(db.execute("SELECT phase,first_id FROM phases WHERE day=?", (day,)))
-    selected.update(viewer=viewer,community=community,previous=previous,previous_law=compare["town"]["law"] if compare else {},scope=scope,
+    selected.update(viewer=viewer,community=community,previous=previous,previous_law=compare["town"]["law"] if compare else {},previous_realm={k:compare["town"].get(k) for k in ("realm","people")} if compare else {},scope=scope,
                     events=events(record,viewer,day,first=day,limit=-1)[::-1])
     return selected

@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from tests.fake_model import FakeModel, speaker
 from tests.test_government import kill
-from town import offices, prompts, realm, royals
+from town import observer, offices, prompts, realm, royals
 from town.day import Day
 from town.government import holder, in_power, leader_needed, may_rally
 from town.justice import may_be_tried
@@ -149,6 +149,7 @@ class Kingdom(unittest.TestCase):
             self.meeting(day, propose=proposer, block=lambda role, _: "yes" if speaker(role) == blocker else "no")
             self.assertEqual(day.town.law.title, "Old law", blocker)
             self.assertIn(f"{blocker} blocks", " ".join(day.heard))
+            self.assertIn(f'{blocker} blocked "Fair"', " ".join(day.heard))
 
     def test_only_the_court_may_propose(self):
         day = self.crowned()
@@ -172,6 +173,29 @@ class Kingdom(unittest.TestCase):
         town = self.crowned().town
         self.assertFalse(may_be_tried(town, "Ada", 20))
         self.assertTrue(may_be_tried(town, realm.council(town)[0], 20))
+
+    def test_a_councillor_who_must_take_a_post_leaves_the_council(self):
+        day = self.crowned(NAMES[:8])
+        day.town = kill(day.town, *(name for name, _ in day.town.law.posts.values()))
+        royals.morning(day)
+        posts = {name for name, _ in day.town.law.posts.values()}
+        self.assertEqual(len(posts), 2)
+        self.assertFalse(posts & set(realm.council(day.town)))
+        self.assertEqual(realm.empty_seats(day.town), [])
+
+    def test_an_order_lapses_when_the_ruler_who_gave_it_steps_down(self):
+        day = self.crowned()
+        chief = holder(replace(day.town, day=10), "leader")
+        day = self.day(replace(day.town, day=10), person_1="Dee", initiative=lambda role, _: "renounce office" if speaker(role) == chief else "none")
+        day.live()
+        self.assertNotIn(chief, realm.rulers(day.town))
+        other, = realm.rulers(day.town)
+        self.assertNotRegex(" ".join(prompt for _, prompt in day.ask.seen), f"{other}, the (king|queen), has ordered you")
+
+    def test_nobody_is_said_to_rule_when_both_thrones_are_empty(self):
+        said = realm.described(kill(self.crowned().town, "Ada", "Ben"))
+        self.assertIn("Both thrones are empty", said)
+        self.assertNotIn("None", said)
 
     def test_a_ruler_can_give_up_the_throne(self):
         day = self.crowned()
@@ -200,6 +224,8 @@ class Kingdom(unittest.TestCase):
         day.live()
         self.assertIn("kingdom_from", day.town.society)
         self.assertNotIn("kingdom_from", str(snapshot(day.town)))
+        for viewer in ("", "Cy", "*"):
+            self.assertNotIn("kingdom_from", str(observer.read(self.record, {"viewer": [viewer]})))
         secret = self.record._rows("SELECT private FROM events WHERE text LIKE '%become a kingdom on day%'")
         self.assertTrue(secret and all(row["private"] for row in secret))
 

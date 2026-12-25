@@ -378,11 +378,14 @@ function rankOf(q){                      // what someone in power is called, or 
 const isLeader=q=>["Leader","King","Queen"].includes(rankOf(q));
 const leaderTag=q=>rankOf(q)?txt(rankOf(q),isLeader(q)?"leader-tag":"leader-tag council-tag"):null;
 const livingOf=t=>n=>n&&t.people.some(q=>q.name===n)?n:"nobody";
+function court(t){
+ const r=realmOf(t),alive=livingOf(t),held=Object.fromEntries(Object.values(t.law.posts??{}).map(([n,title])=>[cap(title),alive(n)]));
+ return {King:alive(r.king),Queen:alive(r.queen),Council:r.council.join(", ")||"empty",...held,"Kingdom since":"Day "+r.since,"Who decides":"More than half of the council, unless the king or queen blocks it"};
+}
 function lawFields(t){                   // in a kingdom the leader and posts are shown as the court instead
- const {leader,posts,...law}=t.law,r=realmOf(t),alive=livingOf(t);
- if(!r)return t.law;
- const held=Object.fromEntries(Object.values(posts??{}).map(([n,title])=>[cap(title),alive(n)]));
- return {King:alive(r.king),Queen:alive(r.queen),Council:r.council.join(", ")||"empty",...held,"Kingdom since":"Day "+r.since,"Who decides":"More than half of the council, unless the king or queen blocks it",...law};
+ if(!realmOf(t))return t.law;
+ const {leader,posts,...law}=t.law;
+ return {...court(t),...law};
 }
 function quick(q){
  const d=dialog(q.name,div("person-intro",portrait(q,data.day),div("",leaderTag(q),h(cap(q.job)+", "+age(q)),p([q.mood,q.partner&&"Home with "+q.partner,...risk(q)].filter(Boolean).join(" · ")))),pairs({health:q.health+"/10",shelter:q.shelter?"Yes":"No",...q.items}),div("tools",btn("Full profile",()=>profile(q.name),"primary"),btn("Activity",()=>{d.close();speakerFilter=q.name;go("overview")})));d.classList.add("quick");
@@ -534,8 +537,8 @@ function building(b){
 }
 function summary(k){
  const t=data.town,s=data.community;
- if(k==="laws")return panel(t.law.title,details(lawFields(t)),more("Compare with day "+comparisonDay(data.day),details(data.previous_law)));
- const fields={resources:{common_store:t.store,food_made:t.food_made,"Town coins":t.store.coins??0,"Tax from each day's wage":(t.law.tax??0)+" of 2 coins",...(t.law.tax==null?{}:{"Town coins pay for":s.spending||"town buildings"}),treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
+ if(k==="laws")return panel(t.law.title,details(lawFields(t)),more("Compare with day "+comparisonDay(data.day),details(data.previous_realm?.realm?lawFields({law:data.previous_law,...data.previous_realm}):data.previous_law)));
+ const fields={resources:{common_store:t.store,food_made:t.food_made,"Town coins":t.store.coins??0,"Tax from each day's wage":(t.law.tax??0)+" of 2 coins",...(t.law.tax==null?{}:{"Town coins pay for":s.spending||"town buildings"}),treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:realmOf(t)?{...court(t),Elections:"None while the kingdom lasts"}:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
  if(k==="institutions"&&s.buildings)return div("",panel("Town buildings",div("cards",s.buildings.map(building))),panel("Day "+data.scope,details(fields[k])));
  if(fields[k])return panel("Day "+data.scope,details(fields[k]));
 }
