@@ -69,7 +69,7 @@ def outcomes(town, works, reports):
         m = town.society["minds"][r.name]
         work = works[r.name]
         done = r.completed
-        safe = done and not (r.hunger_harm or r.weather_harm or r.died)
+        safe = done and not (r.hunger_harm or r.weather_harm or r.raid_harm or r.died)
         forecast = m.pop("forecast", dict(action=work.kind, chance=50, context=work.kind, reason="fallback"))
         learn(m, day, forecast["context"], safe)
         record(

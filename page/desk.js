@@ -213,7 +213,7 @@ function comparisonDay(d){
  const mode=pref("compare","1");return mode==="custom"?Math.min(d,pref("customDay",0)):Math.max(0,d-(Number(mode)||1));
 }
 
-const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling".split(" "));
+const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling guests threat raid peace".split(" "));
 const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town",guests:"Guests from another town",guest_talk:"A delegate speaks",threat:"Threat of war",raid:"Raid",peace:"Peace"};
 function phaseRows(events){
  let phase=0,market=false;
@@ -313,7 +313,7 @@ function drawFeed(reset=false){
   if(f.startsWith("home:")){const n=f.slice(5);if(!mentions(e,n)&&!mentions(e,person(n)?.partner))return false}
   else if(f.startsWith("group:")){if(!data.community.movements[f.slice(6)]?.some(n=>mentions(e,n)))return false}
   else if(f&&!mentions(e,f))return false;
-  return feedMode==="all"||feedMode==="main"&&important.has(e.kind)||feedMode==="talk"&&["speech","whisper","clerk","proposal"].includes(e.kind)||feedMode==="choices"&&["thought","trade","vote","verdict","order","defiance","excused","proposal","pledge"].includes(e.kind)||feedMode==="thinking"&&(e.thinking||e.kind==="thinking")||feedMode==="private"&&(e.private||e.thinking)||feedMode==="public"&&!e.private||feedMode==="saved"&&listPref("saved").some(id=>id===e.id||id===e.thinkingId)||feedMode==="watch"&&listPref("watch").some(n=>mentions(e,n));
+  return feedMode==="all"||feedMode==="main"&&important.has(e.kind)||feedMode==="talk"&&["speech","guest_talk","whisper","clerk","proposal"].includes(e.kind)||feedMode==="choices"&&["thought","trade","vote","verdict","order","defiance","excused","proposal","pledge"].includes(e.kind)||feedMode==="thinking"&&(e.thinking||e.kind==="thinking")||feedMode==="private"&&(e.private||e.thinking)||feedMode==="public"&&!e.private||feedMode==="saved"&&listPref("saved").some(id=>id===e.id||id===e.thinkingId)||feedMode==="watch"&&listPref("watch").some(n=>mentions(e,n));
  });
  const nodes=[];let last;
  if(data.done&&data.headline&&replayIndex===null)nodes.push(div("headline",data.headline));
@@ -537,7 +537,7 @@ function building(b){
 }
 function otherTowns(a){
  const v=a?.visit,signed=n=>(n>0?"+":"")+n;
- const here=v&&panel("Guests from "+v.from,div("inset",p(v.guests.map(g=>g.name+" is "+g.manner).join(". ")+"."),p("They came "+v.purpose+".")),
+ const here=v&&panel("Guests from "+v.from,div("inset",p(v.guests.map(g=>g.name+" is "+g.manner).join(". ")+"."),p("They came "+(v.purpose.startsWith("to ")?"":"for this: ")+v.purpose+".")),
   pairs({"Here until":"Day "+v.until,"Gift they brought":Object.entries(v.gift).map(([k,n])=>n+" "+k).join(", ")||"none","Suppers given":v.fed+" of "+v.days+" days","Place at a fire":v.warmed+" of "+v.days+" days","Robbed":v.stolen?v.stolen+" times":"no"}));
  const cards=(a?.towns??[]).map(o=>div("inset",el("strong","",o.name),p("Sees this town as "+o.word+" ("+signed(o.standing)+", from -10 to +10)."),
   o.war?p("Threatens war. "+(o.war.raids?o.war.raids+" of 3 raids so far, the next":"The first raid can come")+" from day "+o.war.next+", unless it is paid "+o.war.tribute+" food, timber or coins."):null,

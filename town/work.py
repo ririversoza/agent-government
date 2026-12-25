@@ -47,12 +47,14 @@ class DayReport:
     sick_harm: int = 0
     illness: str = ""
     uncooked: bool = False       # had food, but no timber to cook it
+    raid_harm: int = 0           # only what a lost raid did
 
     def text(self) -> str:
         meal = "ate well" if self.ate == FOOD_NEEDED_PER_DAY else "ate only half a meal" if self.ate else (
             "had food but no timber to cook it" if self.uncooked else "had nothing to eat")
         hurt = ", was hurt by the weather" if self.weather_harm else ""
         ill = f", was ill with {sickness.ILLNESSES[self.illness].called}" if self.illness else ""
+        hurt += ", was hurt in the raid" if self.raid_harm else ""
         return f"{self.name} {self.did}, {meal}{hurt}{ill}. Health {self.health} of {FULL_HEALTH} ({self.change:+d})."
 
 

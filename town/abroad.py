@@ -5,6 +5,7 @@ one first sends a threat. It raids only some days later, and stops as soon as it
 """
 from dataclasses import replace
 
+from town.agents_file import folder_name
 from town.weather import day_luck
 from town.world import ITEMS, STORE, Town, add_items, bury, is_day_off, listing
 
@@ -24,6 +25,8 @@ HARM_HELD, HARM_BEATEN = 1, 3   # health each defender loses if they hold, and i
 LOOT = 3                        # food, and timber, that each raider nobody stopped takes from the common store
 DEFEND = "defend the town"
 HISTORY_KEPT = 8
+WELL_TREATED = 3                # points for deeds, in one visit, that end a war whatever went before
+NO_NAME = ("", "nobody", "none", "any", "anyone", "unknown", "nothing", "no name")
 OTHER_TOWNS = ("Highmere", "Saltford", "Oxbarrow", "Thornwick", "Eastmarch", "Dunholt", "Millbeck", "Greyhaven")
 GUEST_NAMES = ("Ambrose", "Beatrix", "Casimir", "Delphine", "Evander", "Floria", "Gideon", "Honora", "Ignace", "Junia", "Konrad", "Lavinia",
                "Matthias", "Nerissa", "Osric", "Philippa", "Quentin", "Rosamund", "Sebastian", "Theodora", "Ulric", "Verena", "Walburga", "Zacharias")
@@ -77,14 +80,25 @@ def _clean(text: str, longest: int) -> str:
     return " ".join("".join(c for c in str(text) if c.isalpha() or c in " '-").split())[:longest].strip()
 
 
+def _key(name: str) -> str:
+    return folder_name(name).lower()
+
+
+def _without(name: str, *starts) -> str:
+    """The name without any of these words in front of it."""
+    for start in starts:
+        if name.lower().startswith(start + " "):
+            return _without(name[len(start) + 1:], *starts)
+    return name
+
+
 def _origin(town: Town, wished: str, luck) -> str:
     """The town that a notice names, or one that is made up."""
-    name = _clean(wished, 24)
-    name = name[4:] if name.lower().startswith("the ") else name
+    name = _without(_clean(wished, 40), "the", "a", *(f"{place} of" for place in ("town", "city", "village", "land", "kingdom")))[:24].strip()
     waiting = [plan["from"] for plan in (town.society or {}).get(COMING, ())]
     known = {other.lower(): other for other in (*OTHER_TOWNS, *waiting, *towns(town))}
     taken = {n.lower() for n in (*town.names(), STORE, "town", "clerk")}
-    if name.lower() in ("", "nobody", "none", "any", "unknown", "nowhere", "another town", "other town", "a town") or name.lower() in taken:
+    if name.lower() in (*NO_NAME, "nowhere", "another town", "other town", "town") or name.lower() in taken:
         return luck.choice([other for other in OTHER_TOWNS if other not in towns(town)] or OTHER_TOWNS)
     return known.get(name.lower(), name[0].upper() + name[1:])
 
@@ -96,8 +110,10 @@ def plan_visit(town: Town, day: int, origin: str, count: int, stay: int, gift: s
         return town, None
     luck = day_luck(town.seed, day, f"delegates {len(waiting)}")
     wants = " ".join(str(purpose).replace('"', "'").split())[:160].rstrip(". ")
-    plan = {"day": day, "from": _origin(town, origin, luck), "count": max(1, min(count, MOST_GUESTS)), "stay": max(1, min(stay, LONGEST_STAY)),
-            "gift": gift if gift in (*ITEMS, "none") else luck.choice(PAYS_IN), "name": _clean(name, 20),
+    place, called = _origin(town, origin, luck), _without(_clean(name, 24), "the")[:20].strip()
+    called = "" if called.lower() in NO_NAME or _key(called) == _key(place) else called
+    plan = {"day": day, "from": place, "count": max(1, min(count, MOST_GUESTS)), "stay": max(1, min(stay, LONGEST_STAY)),
+            "gift": gift if gift in (*ITEMS, "none") else luck.choice(PAYS_IN), "name": called,
             "purpose": PURPOSE if wants.lower() in ("", "none", "nothing", "unknown", "any") else wants}
     return replace(town, society={**town.society, COMING: [*waiting, plan]}), plan
 
@@ -110,11 +126,14 @@ def arrive(town: Town, day: int) -> tuple:
         return town, False
     waiting.remove(plan)
     luck = day_luck(town.seed, day, "guests")
-    used = {n.lower() for n in (*town.names(), *names_met(town), *(c.name for c in town.children), *(d[0] for d in town.dead), *(g[0] for g in town.gone),
-                                *town.lineage, STORE, "clerk", "town", "notice board", "nobody", "everyone")}
-    free = [name for name in GUEST_NAMES if name.lower() not in used] or [f"{name} {len(names_met(town))}" for name in GUEST_NAMES]
+    used = {_key(n) for n in (*town.names(), *names_met(town), *(c.name for c in town.children), *(d[0] for d in town.dead), *(g[0] for g in town.gone),
+                                *town.lineage, *towns(town), plan["from"], STORE, "Clerk", "Town", "Notice board", "nobody", "everyone")}
+    free, turn = [], 1
+    while len(free) < plan["count"]:        # after two dozen guests the names start again, with a number
+        free += [name for name in (f"{name} {turn}" if turn > 1 else name for name in GUEST_NAMES) if _key(name) not in used]
+        turn += 1
     names = luck.sample(free, plan["count"])
-    if plan["name"] and plan["name"].lower() not in used:
+    if plan["name"] and _key(plan["name"]) not in used:
         names = [plan["name"], *(n for n in names if n != plan["name"])][:plan["count"]]
     come = [{"name": name, "manner": manner, "items": {"food": 4, "coins": 4}} for name, manner in zip(names, luck.sample(MANNERS, len(names)))]
     amount = min(LARGEST_GIFT, GIFT + max(0, standing(town, plan["from"])))
@@ -181,6 +200,8 @@ def leave(town: Town, opinions: list, day: int) -> tuple:
     after = by_facts + said
     if by_facts > WAR_AT:
         after = max(after, WAR_AT + 1)      # words alone never start a war
+    if sum(points for points, _ in facts) >= WELL_TREATED:
+        after = max(after, WAR_AT + 1)      # guests who are treated well always end a war
     after = max(WORST, min(BEST, after))
     known = towns(town)[name]
     war = known["war"] if after <= WAR_AT else None
@@ -220,6 +241,15 @@ def raid_by(town: Town, day: int) -> str | None:
     if is_day_off(day):
         return None
     return next((name for name, war in wars(town).items() if war["told"] and war["next"] <= day), None)
+
+
+def one_raid_at_a_time(town: Town, day: int) -> Town:
+    """Only the town that is announced this morning can come tonight, even if it is paid off during the day. The others wait."""
+    first = raid_by(town, day)
+    for name, war in wars(town).items():
+        if first and name != first and war["told"] and war["next"] <= day:
+            town = with_war(town, name, next=day + 1)
+    return town
 
 
 def raiders(town: Town) -> int:
@@ -262,6 +292,8 @@ def described(town: Town) -> str:
     if now:
         until = "today" if now["until"] <= town.day else f"day {now['until']}"
         said.append(f"Guests from {now['from']} are here until {until}: {', '.join(guests(town))}. They do not live here, and cannot vote or work.")
+    if now and (towns(town)[now["from"]]["war"] or {}).get("told"):
+        said.append(f"{now['from']} has threatened this town with war. If its guests are treated well, there will be peace.")
     said += [told(war, name) for name, war in wars(town).items() if war["told"]]
     rest = [f"{name} is {word_for(known['standing'])}" for name, known in towns(town).items() if not known["war"] and known["history"]]
     if rest:

@@ -2,7 +2,9 @@
 
 Each function takes the running `Day` and uses its `_turn`, `_public` and `_private`, like `dealings`.
 """
-from town import abroad, delegate_prompts as ask, realm, supper
+from dataclasses import replace
+
+from town import abroad, delegate_prompts as ask, learning, realm, supper
 from town.government import holder
 from town.taxes import names_of
 from town.world import STORE, listing
@@ -34,6 +36,7 @@ def morning(day):
             told = abroad.told(abroad.towns(day.town)[name]["war"], name)
             day._public("threat", TOWN, f"A messenger rides in from {name}. {told}", {"town": name})
             day.changes.append(f"{name} threatened war")
+    day.town = abroad.one_raid_at_a_time(day.town, day.day)
     enemy = abroad.raid_by(day.town, day.day)
     if enemy:
         day._public("threat", TOWN, f"Raiders from {enemy} have been seen on the road and will be here TONIGHT. {abroad.raiders(day.town)} people on guard can drive them off. "
@@ -190,14 +193,14 @@ def farewell(day):
     if not stay or stay["until"] > day.day:
         return
     opinions, origin = [], stay["from"]
-    for guest in abroad.guests(day.town):
+    for guest in abroad.guests(day.town) if day.town.people else ():      # nobody may have lived through supper
         task, fields = ask.farewell_task(origin)
         reply = day._turn(_as_guest(day, guest), task, fields, day._own_words(guest))
         if reply:
             opinions.append(reply["opinion"])
             day._public("guest_talk", guest, reply["speech"], {"town": origin})
             day._private("thought", guest, f"{day.clean(reply['reason'])} (Judges the talks {reply['opinion']:+d}.)")
-    at_war = bool(abroad.towns(day.town)[origin]["war"])
+    at_war = (abroad.towns(day.town)[origin]["war"] or {}).get("told")
     day.town, before, after, why = abroad.leave(day.town, opinions, day.day)
     now = abroad.word_for(after)
     changed = f"It now sees this town as {now}." if now != abroad.word_for(before) else f"It still sees this town as {now}."
@@ -208,12 +211,19 @@ def farewell(day):
     day._show()
 
 
-def raid_tonight(day, works: dict) -> list:
+def guards_tonight(day, works: dict) -> list:
+    """Whoever is alive after supper and chose to stand guard."""
+    if not abroad.raid_by(day.town, day.day):
+        return []
+    return [name for name in day.town.names() if works.get(name) and works[name].kind == abroad.DEFEND]
+
+
+def raid_tonight(day, works: dict, reports: list) -> list:
     """After supper, when everyone's health for the night is known. Returns what happened, for the diaries."""
     enemy = abroad.raid_by(day.town, day.day)
     if not enemy:
         return []
-    guards = [name for name in day.town.names() if works.get(name) and works[name].kind == abroad.DEFEND]
+    guards = guards_tonight(day, works)
     spared = [name for name in guards if (name, "raid") not in day.warned]
     before = day.town
     day.town, held, loot, hurt, _ = abroad.raid(day.town, enemy, guards, spared)
@@ -223,6 +233,12 @@ def raid_tonight(day, works: dict) -> list:
     fact = f"Raiders from {enemy} come in the night. {who}, {end}.{harm}"
     day._public("raid", TOWN, fact, {"town": enemy, "guards": guards, "held": held, "loot": loot, "hurt": hurt})
     day.changes.append(f"the town {'drove off' if held else 'was raided by'} raiders from {enemy}")
+    learned = []        # what standing guard was like is only known now
+    for report in reports:
+        if report.name in hurt:
+            lost = hurt[report.name]
+            learned.append(replace(report, raid_harm=0 if held else lost, health=report.health - lost, change=report.change - lost, died=report.health <= lost))
+    learning.outcomes(day.town, works, learned)
     facts = [fact, *day._announce_deaths(before)]
     if not abroad.towns(day.town)[enemy]["war"]:
         day._public("peace", TOWN, f"The raiders of {enemy} have had enough and go home for good. There is peace, but {enemy} stays cold.", {"town": enemy})

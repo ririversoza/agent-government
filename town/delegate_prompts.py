@@ -32,7 +32,7 @@ def role(town, day: int, name: str, host: str, title: str) -> str:
             f"It is day {day}. You were sent {stay['purpose'] if stay['purpose'].startswith('to ') else 'for this: ' + stay['purpose']}.\n"
             f"{_who_rules(town, host, title)} The people here: {people}. {homes(town, day)}\n"
             f"Until now your town has seen this one as {abroad.word_for(abroad.standing(town, stay['from']))}. "
-            f"{'Your town has threatened this one with war, and may still make peace. ' if war else ''}{_so_far(stay)}\n"
+            f"{'Your town has threatened this one with war, and may still make peace. ' if war and war['told'] else ''}{_so_far(stay)}\n"
             "Speak as yourself, in plain words, in one or two short sentences. You do not live here, and you cannot vote, work or give orders. "
             "Never make up facts about this town. If something is unclear, ask.")
 

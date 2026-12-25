@@ -150,6 +150,73 @@ class Reception(unittest.TestCase):
         self.assertGreater(after, abroad.WAR_AT)
 
 
+class ReviewFindings(AbroadTests):
+    def test_guests_keep_coming_after_every_name_is_used(self):
+        town = stocked()
+        for day in range(3, 60):
+            town, _ = abroad.plan_visit(town, day, "Highmere", 3, 1, "none", "")
+            town, came = abroad.arrive(town, day)
+            self.assertTrue(came)
+            town, *_ = abroad.leave(town, [], day)
+        self.assertEqual(len(set(abroad.names_met(town))), 57 * 3)
+
+    def test_the_day_ends_even_if_nobody_lives_through_supper(self):
+        town = stocked(store={"food": 0, "timber": 0, "coins": 0})
+        town = replace(town, people=tuple(replace(p, health=1, items={}) for p in town.people))
+        after = self.live(town, "Delegates!", **{**VISIT, "visitors_gift": "none"}, **RUDE)
+        self.assertEqual((after.people, abroad.visit(after)), ((), None))
+
+    def test_paying_one_enemy_never_lets_another_come_unannounced(self):
+        town = enemy_of(stocked(), 3)
+        town = abroad._with_town(town, "Saltford", standing=-6, war={"since": 1, "told": True, "next": 3, "raids": 0, "tribute": 11})
+        after = self.live(town, answer=lambda role, prompt: "pay 11 food" if "Highmere has threatened" in prompt.split("\n\n")[-1] else "refuse")
+        self.assertIsNone(abroad.towns(after)["Highmere"]["war"])
+        self.assertEqual(self.texts("raid", 3), "")
+        self.assertNotIn("Saltford have been seen", self.texts("threat", 3))
+        self.assertEqual(abroad.towns(after)["Saltford"]["war"]["next"], 4)
+
+    def test_good_treatment_ends_a_war_from_any_depth(self):
+        town, _ = abroad.plan_visit(stocked(), 3, "Highmere", 2, 1, "none", "")
+        town, _ = abroad.arrive(town, 3)
+        town = abroad._with_town(abroad.treated(town, days=1, fed=1, warmed=1), "Highmere", standing=-10, war={"told": True, "next": 9, "raids": 0, "tribute": 8})
+        town, *_ = abroad.leave(town, [-2, -2], 3)
+        self.assertIsNone(abroad.towns(town)["Highmere"]["war"])
+
+    def test_names_that_are_no_names_or_belong_to_others(self):
+        for wished in ("none", "Any", "unknown", "the Clerk", "-Ada", "Ada'", "Highmere", "nobody"):
+            town, _ = abroad.plan_visit(stocked(), 3, "the town of Highmere", 1, 1, "none", "", wished)
+            town, _ = abroad.arrive(town, 3)
+            self.assertIn(abroad.guests(town)[0], abroad.GUEST_NAMES, wished)
+            self.assertEqual(abroad.visit(town)["from"], "Highmere")
+
+    def test_an_untold_threat_shows_nowhere(self):
+        town = self.live(stocked(), "Delegates!", **VISIT, **RUDE, opinion=-2)
+        self.assertFalse(abroad.towns(town)["Highmere"]["war"]["told"])
+        self.assertNotIn("tribute", str(snapshot(town)))
+        self.record.db.commit()
+        for viewer in ("*", "Ada"):
+            seen = observer.read(self.record, {"viewer": [viewer], "day": ["3"]})
+            self.record.db.commit()         # reading keeps the record still until it is closed
+            self.assertNotIn("tribute", str(seen))
+        self.assertNotIn("abroad", observer.frame(self.record.db, 3, ""))
+        town, _ = abroad.plan_visit(town, 4, "Highmere", 1, 1, "none", "")
+        after = self.live(town, **KIND)
+        self.assertNotIn("threatened", " ".join(role for role, _ in self.model.seen))
+        self.assertEqual(self.texts("peace", 4), "")
+        self.assertIsNone(abroad.towns(after)["Highmere"]["war"])
+
+    def test_what_the_host_says_is_remembered_as_their_words(self):
+        after = self.live(enemy_of(stocked(), 9), answer="refuse", speech="The Clerk proved Ben a thief.")
+        sources = {e["source"] for e in after.society["minds"]["Cy"]["episodes"] if "does not pay" in e["text"]}
+        self.assertEqual(sources, {"Kit said"})
+
+    def test_a_beaten_guard_learns_that_guarding_hurt(self):
+        for guards, success in ((("Ada",), False), (NAMES[:4], True)):
+            after = self.live(enemy_of(stocked(), 3), work=lambda role, prompt: "defend the town" if role.split(",")[0].removeprefix("You are ") in guards else "rest")
+            row = [d for d in after.society["minds"]["Ada"]["history"] + after.society["minds"]["Ada"]["decisions"] if d.get("action") == "defend the town"][-1]
+            self.assertEqual(row["success"], success)
+
+
 class War(AbroadTests):
     def test_a_snub_brings_a_threat_the_next_morning_and_days_of_grace(self):
         town = self.live(stocked(), "Delegates!", **VISIT, **RUDE, opinion=-2)

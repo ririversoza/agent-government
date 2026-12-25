@@ -362,10 +362,12 @@ def claim(m, day, speaker, text, subject, mode="hearsay"):
     )[-32:]
 
 
-def _in_their_words(kind, text) -> bool:
+def _in_their_words(kind, text, speaker) -> bool:
     """Public lines that carry what someone said are remembered as their words, not as a fact."""
     if kind in ("alliance", "culture", "trial"):
         return '"' in text
+    if kind in ("guests", "threat", "peace"):
+        return speaker != "Town"
     return kind in ("refusal", "defiance") or kind == "trade" and " accepted: " in text
 
 
@@ -467,5 +469,5 @@ def observe(town, day, kind, speaker, text, data):
             else 72
             if kind in ("law", "verdict", "theft", "threat", "raid", "peace")
             else 40,
-            f"{speaker} said" if _in_their_words(kind, text) else "public record",
+            f"{speaker} said" if _in_their_words(kind, text, speaker) else "public record",
         )
