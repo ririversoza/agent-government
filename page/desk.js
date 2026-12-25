@@ -366,12 +366,24 @@ function updateOverview(){
  const law=town.law;
  side.replaceChildren(state.recap&&state.day===null?div("paper inset",link("Catch up since day "+state.recap,()=>{const start=state.recap;state.recap=null;go("timeline",{start})})):document.createDocumentFragment(),div("paper",map,div("figures",...[[town.people.length,"Adults"],[town.children.length,"Children"],[foods,"Store food"],[town.store.timber??0,"Timber"]].map(([v,l])=>div("",el("strong","",v),txt(l))))),
  div("paper inset",div("line",h("Conditions"),link("Resources",()=>go("resources"))),...(rows.length?rows:[p("No visible warnings.")]),
- div("rule",txt("GOVERNMENT","kicker"),link(law.title,()=>go("laws")),txt("Leader · "+(town.people.some(q=>q.name===law.leader)?law.leader:"nobody")),txt("Election cycle · Day "+(data.day===0?1:(Math.floor(data.day/30)+1)*30)))));
+ div("rule",txt("GOVERNMENT","kicker"),link(law.title,()=>go("laws")),...(realmOf(town)?[txt("King · "+livingOf(town)(town.realm.king)),txt("Queen · "+livingOf(town)(town.realm.queen)),txt("Council · "+(town.realm.council.join(", ")||"empty"))]:[txt("Leader · "+livingOf(town)(law.leader)),txt("Election cycle · Day "+(data.day===0?1:(Math.floor(data.day/30)+1)*30))]))));
  drawFeed();$("ledger").replaceChildren(residentTable(true));
 }
 const namesOptions=()=>data.town.people.map(q=>[q.name,q.name]);
-const isLeader=q=>!!q&&data?.town?.law?.leader===q.name;
-const leaderTag=q=>isLeader(q)?txt("Leader","leader-tag"):null;
+const realmOf=t=>t?.realm??null;
+function rankOf(q){                      // what someone in power is called, or "" for everyone else
+ const t=data?.town,r=realmOf(t);if(!q||!t)return "";
+ return !r?(t.law?.leader===q.name?"Leader":""):r.king===q.name?"King":r.queen===q.name?"Queen":r.council.includes(q.name)?"Councillor":"";
+}
+const isLeader=q=>["Leader","King","Queen"].includes(rankOf(q));
+const leaderTag=q=>rankOf(q)?txt(rankOf(q),isLeader(q)?"leader-tag":"leader-tag council-tag"):null;
+const livingOf=t=>n=>n&&t.people.some(q=>q.name===n)?n:"nobody";
+function lawFields(t){                   // in a kingdom the leader and posts are shown as the court instead
+ const {leader,posts,...law}=t.law,r=realmOf(t),alive=livingOf(t);
+ if(!r)return t.law;
+ const held=Object.fromEntries(Object.values(posts??{}).map(([n,title])=>[cap(title),alive(n)]));
+ return {King:alive(r.king),Queen:alive(r.queen),Council:r.council.join(", ")||"empty",...held,"Kingdom since":"Day "+r.since,"Who decides":"More than half of the council, unless the king or queen blocks it",...law};
+}
 function quick(q){
  const d=dialog(q.name,div("person-intro",portrait(q,data.day),div("",leaderTag(q),h(cap(q.job)+", "+age(q)),p([q.mood,q.partner&&"Home with "+q.partner,...risk(q)].filter(Boolean).join(" · ")))),pairs({health:q.health+"/10",shelter:q.shelter?"Yes":"No",...q.items}),div("tools",btn("Full profile",()=>profile(q.name),"primary"),btn("Activity",()=>{d.close();speakerFilter=q.name;go("overview")})));d.classList.add("quick");
 }
@@ -394,7 +406,7 @@ function residentTable(brief=false){
  box.append(div("line",h("Residents"),div("tools",!brief&&search,txt("Compare"),compare,!brief&&change,!brief&&btn(viewCards?"Ledger":"Cards",()=>{viewCards=!viewCards;save("cards",viewCards);render(generation)}))),body);
  function value(q,k){return k==="age"?age(q):q.items?.[k]??q[k]}
  function draw(){
-  const people=t.people.filter(q=>brief||[q.name,q.job,q.faction,q.mood,isLeader(q)&&"leader"].join(" ").toLowerCase().includes(query.toLowerCase())).sort((a,b)=>isLeader(b)-isLeader(a)||String(value(a,sortKey)).localeCompare(String(value(b,sortKey)),undefined,{numeric:true})*(ascending?1:-1));
+  const people=t.people.filter(q=>brief||[q.name,q.job,q.faction,q.mood,rankOf(q)].join(" ").toLowerCase().includes(query.toLowerCase())).sort((a,b)=>isLeader(b)-isLeader(a)||!!rankOf(b)-!!rankOf(a)||String(value(a,sortKey)).localeCompare(String(value(b,sortKey)),undefined,{numeric:true})*(ascending?1:-1));
   const rows=people.map(q=>{
    const base=pref("compare")==="arrival"?q.start_items:data.previous[q.name]?.items;
    const title=div("person-name-line",portrait(q,data.day),btn(q.name,()=>profile(q.name),"link"),leaderTag(q));
@@ -522,7 +534,7 @@ function building(b){
 }
 function summary(k){
  const t=data.town,s=data.community;
- if(k==="laws")return panel(t.law.title,details(t.law),more("Compare with day "+comparisonDay(data.day),details(data.previous_law)));
+ if(k==="laws")return panel(t.law.title,details(lawFields(t)),more("Compare with day "+comparisonDay(data.day),details(data.previous_law)));
  const fields={resources:{common_store:t.store,food_made:t.food_made,"Town coins":t.store.coins??0,"Tax from each day's wage":(t.law.tax??0)+" of 2 coins",...(t.law.tax==null?{}:{"Town coins pay for":s.spending||"town buildings"}),treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
  if(k==="institutions"&&s.buildings)return div("",panel("Town buildings",div("cards",s.buildings.map(building))),panel("Day "+data.scope,details(fields[k])));
  if(fields[k])return panel("Day "+data.scope,details(fields[k]));

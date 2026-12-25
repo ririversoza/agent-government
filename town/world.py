@@ -15,7 +15,7 @@ MAX_TAX = 2             # coins from one day's wage
 UNTAXED = 4             # everyone keeps this many coins first: the price of a supper and its fuel
 MAX_FIELDS = 3
 SMALLEST_TOWN = 3
-MOST_PEOPLE = 20             # a limit of the model, not of the town: more would not fit in one prompt
+MOST_PEOPLE = 40             # a limit of the model, not of the town: more would not fit in one prompt
 WAGE, STORE_PRICE = 2, 1     # coins for a day of work, and for one food or timber from the common store
 ARRIVE_AGED = (20, 45)
 DAYS_PER_YEAR = 10          # of life: people grow a year older every 10 days (page/app.js has it too)
@@ -90,15 +90,15 @@ class Law:
         return (self.food_share, self.timber_share, self.tax, self.store_for, self.rule,
                 {post: held[0] for post, held in self.posts.items()})
 
-    def describe(self, alive: list) -> str:
-        """The law in words. `alive` names the living, so nobody dead is said to hold a post."""
+    def describe(self, alive: list, how: str | None = None) -> str:
+        """The law in words. `alive` names the living, so nobody dead is said to hold a post. `how` says who can change it, if that is not everyone."""
         held = [f"{name} is {title} and may {what.removeprefix('may ')}" if name in alive else f"The post of {title} is empty"
                 for post, what in POSTS.items() if post in self.posts for name, title in [self.posts[post]]]
         offices = f" {'. '.join(held)}." if held else ""
         extra = f' Promise: "{self.rule}"' if self.rule else ""
         share = (f"Each person gives up to {self.food_share} food and {self.timber_share} timber a day to the common store, but only from what they have left after setting aside tonight's supper and its timber."
                  if self.food_share or self.timber_share else "Nobody has to give food or timber.")
-        return (f"{MAJORITY} {share} The tax is {self.tax} of the {WAGE} coins from a day's work, but it never leaves anyone with fewer than {UNTAXED} coins. {STORE_RULES[self.store_for].capitalize()}.{offices}{extra}")
+        return (f"{how or MAJORITY} {share} The tax is {self.tax} of the {WAGE} coins from a day's work, but it never leaves anyone with fewer than {UNTAXED} coins. {STORE_RULES[self.store_for].capitalize()}.{offices}{extra}")
 
 
 NO_LAW = Law("nobody", "No law yet")

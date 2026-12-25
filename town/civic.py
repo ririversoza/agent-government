@@ -3,6 +3,7 @@
 import re
 from dataclasses import replace
 
+from town import realm
 from town.consequences import appeal
 from town.family import related
 from town.government import TAKEN
@@ -181,9 +182,11 @@ def act(day, name, reply):
     if action == "renounce office":
         from town.justice import without_posts
 
-        law = without_posts(day.town.law, name)
-        if law != day.town.law:
-            day.town = replace(day.town, law=law)
+        after = realm.renounce(day.town, name) if realm.of(day.town) else day.town
+        if name not in realm.rulers(day.town):
+            after = replace(after, law=without_posts(after.law, name))
+        if after != day.town:
+            day.town = after
             shift(m["politics"], power=-6)
             public("voluntarily stepped down from office")
         return

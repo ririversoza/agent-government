@@ -11,7 +11,7 @@ from town.market import food_count
 from town.pledges import work_owed_by
 from town.people import call_newcomers, welcome_newcomers
 from town.stories import has_no_proof, proof_fits, talks_past
-from town import day_off, fires, hire, night_market, projects, shop, sickness, supper, taxes
+from town import day_off, fires, hire, night_market, projects, realm, royals, shop, sickness, supper, taxes
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import PRODUCT, REST, do_work, live_night, possible_work, trade
 from town.world import STORE, count_approvals, is_day_off, is_market_night, leading_plans, make_law, runoff_winner
@@ -156,6 +156,10 @@ class Day:
             self.town, room = call_newcomers(self.town, arriving, jobs, name, first)
             did.append(f"Brings in {room} new {'person' if room == 1 else 'people'} on day {first}" if room
                        else "Would bring in new people, but the town is full")
+        if reply["kingdom"] == "yes" and not realm.of(self.town):
+            start = first + reply["kingdom_in_days"]
+            self.town = replace(self.town, society={**self.town.society, "kingdom_from": start})
+            did.append(f"Lets the town become a kingdom on day {start}")
         if reply["plague"] == "yes":
             start = first + reply["plague_in_days"]
             self.town = sickness.call_plague(self.town, start)
@@ -217,8 +221,13 @@ class Day:
             reply = self._own_words(name)(reply)
             wants = reply["propose"] == "yes"
             law = make_law(name, reply, self.day) if wants else None
-            return reply["speech"], law, reply["offices"]
+            return reply["speech"], law, reply.get("offices", KEEP)
 
+        if realm.of(self.town) and name not in realm.court(self.town):
+            task, fields = p.petition_task(self.town)
+            reply = self._turn(self._as(name), task, fields, self._own_words(name), otherwise={"speech": "(says nothing)"})
+            self._public("speech", name, reply["speech"])
+            return None
         task, fields = p.proposal_task(self.town, self.plans)
         speech, law, posts = self._turn(self._as(name), task, fields, check, otherwise=("(says nothing)", None, KEEP))
         if law:
@@ -231,7 +240,7 @@ class Day:
             self._public("speech", name, f'{speech} (Backs the plan "{same.title}" by {same.author}.)')
             return None
         self.plans = (*self.plans, law)
-        self._public("proposal", name, f'{speech}\nPlan "{law.title}": {law.describe(self.town.names())}', asdict(law))
+        self._public("proposal", name, f'{speech}\nPlan "{law.title}": {law.describe(self.town.names(), realm.how_laws_pass(self.town))}', asdict(law))
         return law
 
     def _fill_posts(self, name, law, posts):
@@ -249,7 +258,7 @@ class Day:
         """One speech, with what this person does alongside it. Returns {"rally": yes?, "appeal": what for, "accuse": (who, charge, proof) or None}."""
         more, choices = p.private_choices(self.town, name, self.day)
         task, fields = p.debate_task(name) + p.building_talk(self.town, name) + more, {"speech": p.TEXT, **choices}
-        asked = may_rally(self.town, self.day) and name != self.town.law.leader
+        asked = may_rally(self.town, self.day) and name not in in_power(self.town)
         if asked:
             task, fields = task + p.rally_choice(self.town), {**fields, "rally": p.YES_NO}
         if taxes.appeal_answers(self.town):
@@ -294,8 +303,7 @@ class Day:
         fields = {"reason": p.TEXT, **{f"plan_{i + 1}": p.YES_NO for i in range(len(plans))}}
         nothing = {"reason": "(no vote given)", **{f"plan_{i + 1}": "no" for i in range(len(plans))}}
         ballots = {}
-        voters = self.town.names()
-        for name in voters:
+        for name in realm.voters(self.town):
             reply = self._turn(self._as(name), f"Vote in secret, yes or no, on each plan:\n{listed}\n{p.own_plan(name, plans)}Say yes only to a plan "
                                "you prefer to the law you have now. Give a one-sentence reason first.", fields,
                                otherwise=nothing)
@@ -308,7 +316,7 @@ class Day:
         return self._runoff(plans, best) if len(best) > 1 else best[0] if best else None
 
     def _listed(self, plans):
-        lines = [f'Plan {i + 1} by {law.author}, "{law.title}": {law.describe(self.town.names())}'
+        lines = [f'Plan {i + 1} by {law.author}, "{law.title}": {law.describe(self.town.names(), realm.how_laws_pass(self.town))}'
                  for i, law in enumerate(plans)]
         if sum(map(len, lines)) > 14000:
             # Keep all terms, dropping repeated explanations of offices.
@@ -320,7 +328,7 @@ class Day:
         options = [f"plan {i + 1}" for i in tied]
         self._public("count", CLERK, f"{' and '.join(options)} are tied. Each voter now picks one.")
         picks = {}
-        for name in self.town.names():
+        for name in realm.voters(self.town):
             reply = self._turn(self._as(name), f"Vote in secret for one:\n{self._listed(plans)}\nYou may pick only: "
                                f"{', '.join(options)}. Reason first.", {"reason": p.TEXT, "pick": p.choice(options)})
             if reply:
@@ -336,25 +344,29 @@ class Day:
         names = self.town.names()
         shift = self.day % len(names)          # a different person speaks first each day, after the leader
         order = names[shift:] + names[:shift]
-        order = [*in_power(self.town), *(name for name in order if name not in in_power(self.town))]
+        first = [*in_power(self.town), *realm.council(self.town)]
+        order = [*first, *(name for name in order if name not in first)]
+        was_kingdom = bool(realm.of(self.town))
         plans = [law for law in map(self._propose, order) if law]
         said = {name: self._debate(name) for name in order}
         taxes.hear_appeals(self, {name: said[name]["appeal"] for name in order})
         offices.hear_rally(self, [name for name in order if said[name]["rally"]])
         convicted = dealings.hold_trial(self, [(name, *said[name]["accuse"]) for name in order if said[name]["accuse"]])
         plans = dealings.clean_plans(plans, convicted)
-        if not plans:
+        if not plans or was_kingdom and not realm.of(self.town):       # the court's plans fall with it
             return
         self.ballot_chain = f"law:{self.day}"
         winner = self._vote(plans)
+        if winner is not None and royals.blocked_by(self, plans[winner]):
+            winner = None
         if winner is None:
             old = "There is still no law." if not self.town.law.day else f'"{self.town.law.title}" stays.'
             self._public("result", CLERK, f"No new plan passed. {old}")
             self.changes.append("no new law passed")
             return
-        self.town = replace(self.town, law=replace(plans[winner], leader=self.town.law.leader))
+        self.town = replace(self.town, law=replace(realm.keep_posts(plans[winner], self.town) if realm.of(self.town) else plans[winner], leader=self.town.law.leader))
         self._public("law", CLERK, f'New law, "{self.town.law.title}" by {self.town.law.author}. '
-                     f"{self.town.law.describe(self.town.names())}", asdict(self.town.law))
+                     f"{self.town.law.describe(self.town.names(), realm.how_laws_pass(self.town))}", asdict(self.town.law))
         civic.enact(self)
         self.changes.append(f'new law "{self.town.law.title}" by {self.town.law.author}')
         self._warn()
@@ -370,7 +382,7 @@ class Day:
         task += f" Your experience suggests {recommended} ({why}). Choose this or any other valid job."
         chief = holder(self.town, "leader")
         if order:
-            task += p.order_received(chief, order, supper.shortage(self.town, name))
+            task += p.order_received(chief, order, supper.shortage(self.town, name), realm.title(self.town, chief))
             fields = {**fields, "answer": p.TEXT}
         reply = self._turn(self._as(name), task, fields)
         if reply is None:

@@ -8,6 +8,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
+from town import realm
 from town.agents_file import write_files
 from town.work import DayReport
 from town.world import STORE_RULES, town_from_dict, town_to_dict, with_new_jobs
@@ -61,6 +62,8 @@ def snapshot(town) -> dict:
         data["alliances"] = town.society["alliances"]
         data["environment"] = town.society["resources"]
         data["fires"] = town.society.get("fires", [])
+    if realm.of(town):
+        data["realm"] = {"king": None, "queen": None, **{realm.title(town, name): name for name in realm.rulers(town)}, "council": realm.council(town), "since": realm.of(town)["since"]}
     today = sum(day == town.day for _, _, day, _ in town.dead)      # all of today's, which are not in the saved town yet
     return {**data, "people": people, "dead": data["dead"][-max(DEATHS_SHOWN, today):]}
 

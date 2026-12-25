@@ -1,7 +1,7 @@
 """Buildings for the whole town. Anyone may add timber or an evening's help, so that nobody has to pay for one alone."""
 from dataclasses import replace
 
-from town import fires, taxes
+from town import fires, realm, taxes
 from town.mind import practice, shift
 from town.world import COOKING_TIMBER, STORE, Town, add_items, is_day_off, listing
 
@@ -103,7 +103,7 @@ def send_from_store(day, chief: str, project: str, amount: int):
     town = replace(day.town, store=add_items(day.town.store, {"timber": -timber}))
     day.town, _, _, finished = _put(town, STORE, project, timber, 0)
     repaired = project in day.town.society["projects"] and not finished
-    day._public("project", chief, f"As leader, {chief} sends {listing({'timber': timber})} from the common store to {'repair ' if repaired else ''}the {called(project)}." +
+    day._public("project", chief, f"As {realm.title(day.town, chief)}, {chief} sends {listing({'timber': timber})} from the common store to {'repair ' if repaired else ''}the {called(project)}." +
                 ("" if repaired or finished else f" It has {progress(day.town, project)}."))
     if finished:
         announce(day, project)
@@ -122,7 +122,7 @@ def described(town: Town) -> str:
     begun = "; ".join(f"{named(name)}, with {progress(town, name)} so far, from {', '.join(site['by'])}: {WHY[name]}" for name, site in sites.items())
     rest = "; ".join(f"{named(name)}: {why}" for name, why in WHY.items() if name not in standing and name not in sites)
     return (f"Town buildings are for everyone and need {TIMBER} timber and {HELP} help each, from anyone together. Any evening someone may add timber or an evening's help (1, or 2 on a day off), "
-            f"and a whole day's work gives {DAY_OF_HELP} help. The leader may also send spare timber from the common store. Standing: {built or 'none'}. {f'Being built: {begun}. ' if begun else ''}{f'Nobody has started: {rest}. ' if rest else ''}"
+            f"and a whole day's work gives {DAY_OF_HELP} help. {'The crown' if s.get('realm') else 'The leader'} may also send spare timber from the common store. Standing: {built or 'none'}. {f'Being built: {begun}. ' if begun else ''}{f'Nobody has started: {rest}. ' if rest else ''}"
             "Nobody has to build anything.")
 
 

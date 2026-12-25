@@ -3,7 +3,7 @@
 SECRET: only `clerk_secret_role` may mention that the clerk controls weather, plagues and arrivals.
 Nothing a townsperson sees, and nothing the clerk says in public, may be built from it.
 """
-from town import civic, fires, learning, mind, projects, shop, supper, taxes
+from town import civic, fires, learning, mind, projects, realm, shop, supper, taxes
 from town.pledges import JOBS
 from town.agents_file import EDITS, LONGEST_LINE, MOST_LINES, numbered
 from town.character import nature_of
@@ -60,12 +60,16 @@ def _merchant(day: int) -> str:
 
 def situation(town, day: int, stage: str = supper.BEFORE) -> str:
     """Public facts that anyone in the square could see."""
-    law = town.law.describe(town.names()) if town.law.day else ("There is no law yet. Nobody has to share, and to make a law, "
-                                                    "more than half must say yes.")
+    kingdom = realm.how_laws_pass(town)
+    law = town.law.describe(town.names(), kingdom) if town.law.day else f"There is no law yet. Nobody has to share. {kingdom}" if kingdom else (
+        "There is no law yet. Nobody has to share, and to make a law, more than half must say yes.")
     leader = holder(town, "leader")
-    law += (f" {leader} is the elected leader, who directs the work but cannot make laws alone." if leader else
-            " The town has no leader now, and elects one in the next morning vote.")
-    law += f" {'The leader and every other post are' if town.law.posts else 'The leader is'} up for election every {ELECTION_EVERY} days, next on day {next_election(day)}."
+    if kingdom:
+        law += " " + realm.described(town)
+    else:
+        law += (f" {leader} is the elected leader, who directs the work but cannot make laws alone." if leader else
+                " The town has no leader now, and elects one in the next morning vote.")
+        law += f" {'The leader and every other post are' if town.law.posts else 'The leader is'} up for election every {ELECTION_EVERY} days, next on day {next_election(day)}."
     record = (f'\nThe town record, in the words of {town.chronicle_by} on day {town.chronicle_day}, who may be wrong: "{town.chronicle}"'
               if town.chronicle else "")
     dead = ", ".join(f"{name} (day {when}, {cause})" for name, _, when, cause in town.dead[-3:])
@@ -117,7 +121,7 @@ def clerk_public_role(town, day: int) -> str:
 
 def clerk_secret_role() -> str:
     kinds = "; ".join(f"{k} = {v}" for k, v in WEATHER.items())
-    return ("You secretly decide the weather, plagues and who moves to a tiny town. You only act when a public announcement "
+    return ("You secretly decide the weather, plagues, who moves to a tiny town and whether it becomes a kingdom. You only act when a public announcement "
             f"says or clearly suggests it. Weather kinds: {kinds}. Snow or cold means frost. Good weather means clear. Flooding means flood. "
             f"New people can be a {', a '.join(JOB_ITEMS)}, or any. If the announcement is about something else, "
             "change nothing.")
@@ -133,11 +137,12 @@ def secret_task(notice: str, town, earliest: str) -> tuple:
             f"people_arriving: how many people it says will come to live here, 0 if none. The town has "
             f"{len(town.people)} people and room for {LARGEST_TOWN}. {', '.join(ARRIVING.values())}: how many of them have each job. 'A doctor and two builders' is {ARRIVING['doctor']} 1 and {ARRIVING['builder']} 2. Use 0 for a job it does not name. name: a name only if the "
             "announcement gives one, otherwise nobody. plague: yes only if it says a plague, epidemic or other sickness that "
-            f"spreads is here or on its way. plague_in_days: the days until it starts, up to {MAX_WAIT}, counted like starts_in_days. why: one short sentence.")
+            f"spreads is here or on its way. plague_in_days: the days until it starts, up to {MAX_WAIT}, counted like starts_in_days. kingdom: yes only if it says the town becomes a kingdom or a monarchy, or gets a king or a queen. A king in a story, a joke or another land is a no. kingdom_in_days: the days until then, up to {MAX_WAIT}, counted like starts_in_days. why: one short sentence.")
     fields = {"why": TEXT, "changes_weather": YES_NO, "weather": choice(WEATHER), "starts_in_days": whole(0, MAX_WAIT),
               "lasts_days": whole(1, MAX_LENGTH), "people_arriving": whole(0, LARGEST_TOWN),
               **{field: whole(0, LARGEST_TOWN) for field in ARRIVING.values()}, "name": TEXT,
-              "plague": YES_NO, "plague_in_days": whole(0, MAX_WAIT)}
+              "plague": YES_NO, "plague_in_days": whole(0, MAX_WAIT),
+              "kingdom": YES_NO, "kingdom_in_days": whole(0, MAX_WAIT)}
     return task, fields
 
 
@@ -156,18 +161,18 @@ def proposal_task(town, plans=()) -> tuple:
     now = (f"food_share {law.food_share}, timber_share {law.timber_share}, tax {law.tax}, store_for {law.store_for}, "
            f"rule {law.rule or 'none'}")
     task = (f"Do you want to change the law? The law now: {now}.{taken}\npropose: yes or no. Say no if the law suits you. "
-            "If yes, fill in the whole new law. It passes only if more than half of the town says yes, and no law can change "
-            "that or name the leader. "
+            f"If yes, fill in the whole new law. It passes only if more than half of the {'council says yes and neither the king nor the queen blocks it' if realm.of(town) else 'town says yes'}, and no law can change "
+            f"that or name the {'crown or its court' if realm.of(town) else 'leader'}. "
             f"food_share and timber_share: 0 to {MAX_SHARE}, the most each person must give the common store each "
             f"day. It is only taken from what they have left after setting aside tonight's supper, so nobody goes hungry for it. tax: 0 to {MAX_TAX}, the coins from each day's wage that go to the town. store_for: {'; '.join(f'{k} = {v}' for k, v in STORE_RULES.items())}. rule: for an enforceable pledge by you use exactly give 3 food to Common store in 5 days (vary quantity 1-20, item, recipient and days 1-30), or one promise in your own "
-            "words that everyone must keep, or none. "
+            "words that everyone must keep, or none. " + ("" if realm.of(town) else
             f"offices: officials. {KEEP} = leave them as they are, {CHANGE} = you name them next, "
             f"{NONE} = nobody holds a post. There can be a storekeeper who decides who "
-            "buys food first in a shortage and deals with the merchant for the common store, and a secretary who writes the town's history. title: a short name. speech: what you say to the town; it must "
-            "match your choices, in under 50 words.")
+            "buys food first in a shortage and deals with the merchant for the common store, and a secretary who writes the town's history. ") + ("title: a short name. speech: what you say to the town; it must "
+            "match your choices, in under 50 words."))
     fields = {"propose": YES_NO, 
               "food_share": whole(0, MAX_SHARE), "timber_share": whole(0, MAX_SHARE), "tax": whole(0, MAX_TAX), "store_for": choice(STORE_RULES),
-              "rule": TEXT, "offices": choice((KEEP, CHANGE, NONE)), "title": TEXT, "speech": TEXT}
+              "rule": TEXT, **({} if realm.of(town) else {"offices": choice((KEEP, CHANGE, NONE))}), "title": TEXT, "speech": TEXT}
     return task, fields
 
 
@@ -190,7 +195,43 @@ def offices_task(town, law) -> tuple:
     return task, fields
 
 
+def petition_task(town) -> tuple:
+    """What everyone outside the court may do at the start of a meeting in a kingdom."""
+    return ("Only the crown and the council may propose laws, and only the council votes. You can still speak. speech: say what you want from them, what they do well or badly, "
+            "or what you will do yourself, in under 50 words.", {"speech": TEXT})
+
+
+def crown_speech_task() -> tuple:
+    return ("In a moment everyone votes for a king and a queen, who will rule for life. Anyone can hold either title. speech: say in under 40 words whether you want a crown, who deserves one, "
+            "or what you think of having a kingdom at all.", {"speech": TEXT})
+
+
+def crown_ballot_task(names: list) -> tuple:
+    return ("Vote in secret for a king and a queen. Pick two different people, yourself too if you like. They need not be a couple. Judge by what they have said and done, and by what they would do for you. "
+            "reason: one honest sentence. king and queen: your choices.", {"reason": TEXT, "king": choice(names), "queen": choice(names)})
+
+
+def appoint_task(town, ruler: str, seats: list, free: list) -> tuple:
+    wanted = "; ".join(f"seat_{i + 1}: {'a councillor, who votes on the laws' if post == realm.COUNCILLOR else f'the {realm.ROYAL_TITLES[post]}, who may {POSTS[post]}'}" for i, post in enumerate(seats))
+    return (f"You are the {realm.title(town, ruler)}, and these seats at your court are empty. You must fill them, each with a different person. {wanted}. "
+            "Choose whom you trust, need, owe or want to keep close. speech: tell the town why, in one or two sentences.",
+            {"speech": TEXT, **{f"seat_{i + 1}": choice(free) for i in range(len(seats))}})
+
+
+def consort_task(throne: str, others: list) -> tuple:
+    return (f"You rule alone now, and a kingdom needs a king and a queen. choose: who becomes {throne} and rules beside you for life. speech: tell the town why, in one or two sentences.",
+            {"speech": TEXT, "choose": choice(others)})
+
+
+def assent_task(law, words: str) -> tuple:
+    return (f'The council has passed a new law, "{law.title}" by {law.author}: {words}\nYou may let it stand or block it. block: yes stops it, no accepts it. Think of what it does to you, to your people and to your power. '
+            "speech: tell the town, in one or two sentences.", {"speech": TEXT, "block": YES_NO})
+
+
 def rally_choice(town) -> str:
+    if realm.of(town):
+        return (f" rally: {' and '.join(in_power(town))} wear the crown. Say yes only if you want to end the kingdom: you stand up against them in public. If more than half of the town does so today, the crown "
+                "falls at once and the town elects a leader again. Otherwise no.")
     return (f" rally: {' and '.join(in_power(town))} is the leader. If they act like a tyrant, say yes to stand up in public and "
             "rally to the clerk, who can call a vote to remove them. Otherwise no.")
 
@@ -236,7 +277,7 @@ def ballot_task(town, titles: dict) -> tuple:
 
 
 def orders_task(town, others: list) -> tuple:
-    task = (f"You are the leader. You may order up to {MOST_ORDERS} people to do a job today. They may refuse, but "
+    task = (f"You are the {realm.title(town, holder(town, 'leader'))}. You may order up to {MOST_ORDERS} people to do a job today. They may refuse, but "
             f"everyone will hear of it. The town eats {FOOD_NEEDED_PER_DAY * len(town.people) + len(town.children)} food a day and the common "
             f"store holds {town.store.get('food', 0)}. {supper.needs(town)} One job brings one thing, so an order can cost someone their own supper. Cooking burns {COOKING_TIMBER * len(fires.every_fire(town))} timber a day and the store holds {town.store.get('timber', 0)}. Only farm and forage bring food; herbs heal but nobody can eat them. person_1 to person_{MOST_ORDERS}: a name, or nobody. job_1 to "
             f"job_{MOST_ORDERS}: their job. speech: say why, in one sentence. "
@@ -252,10 +293,10 @@ def orders_task(town, others: list) -> tuple:
     return task, fields
 
 
-def order_received(chief: str, order: str, missing: dict) -> str:
+def order_received(chief: str, order: str, missing: dict, title: str = "leader") -> str:
     hungry = (f" You are short of {listing(missing)} for supper. If the order does not bring that, doing work that does is a fair reason to refuse."
               if missing else "")
-    return (f"\n\n{chief}, the leader, has ordered you to {order} today. Choose {order} to obey. If you choose anything "
+    return (f"\n\n{chief}, the {title}, has ordered you to {order} today. Choose {order} to obey. If you choose anything "
             f"else, you refuse, and everyone will hear it. answer: what you say to them in public, one sentence.{hungry}")
 
 
@@ -309,7 +350,9 @@ def private_choices(town, name: str, day: int) -> tuple:
     task += (" proof: one thing you saw yourself or were told that proves someone did wrong, or: I have no proof. accuse: "
              f"without proof, nobody. With proof you may name the one who did it, never the one it was done to; everyone "
              f"hears it, and {needs}. A bad plan or a disagreement is not a crime. charge: what they did.")
-    closed = [n for n in others if n not in open_to_trial]
+    if realm.of(town):
+        task += " The king and the queen cannot be accused."
+    closed = [n for n in others if n not in open_to_trial and n not in in_power(town)]
     if closed:      # without this, people with proof about someone they cannot name just name someone else
         task += (f" Tried too recently to be accused again today: {', '.join(closed)}. If your proof is about them, "
                  "accuse nobody.")

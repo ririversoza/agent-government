@@ -18,7 +18,7 @@ from town.record import BACKUPS_KEPT
 from town.stories import has_no_proof, proof_fits, talks_past
 from town.ties import feel, feelings
 from town.work import Work, live_day
-from town.world import STORE, WAGE, Child, Law, Town, town_from_dict, town_to_dict
+from town.world import MOST_PEOPLE, STORE, WAGE, Child, Law, Town, town_from_dict, town_to_dict
 
 
 def robbed_town():
@@ -384,11 +384,11 @@ class ReviewFindings(DayTests):
         self.assertEqual(notices, ["goes to Wren.", "goes to the common store."])
 
     def test_the_town_never_grows_past_what_the_model_can_hold(self):
-        kids = tuple(Child(f"C{i}", 0, ("Odo",), "farmer") for i in range(17))
+        kids = tuple(Child(f"C{i}", 0, ("Odo",), "farmer") for i in range(MOST_PEOPLE - 3))
         full = replace(starting_town(), children=kids)
         self.assertEqual(call_newcomers(full, 5, (), "", 1)[1], 0)
         due = self.couple()
-        due = replace(due, children=kids[:16], coming=((1, "", ""),))
+        due = replace(due, children=kids[:MOST_PEOPLE - 4], coming=((1, "", ""),))
         self.assertEqual(family.children_born(due, [("Odo", "Wren")], Always(), free_name)[1], [])
 
     def test_growing_up_makes_no_coins(self):

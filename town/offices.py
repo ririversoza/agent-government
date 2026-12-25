@@ -5,7 +5,7 @@ Each function takes the running `Day` and uses its `_turn`, `_public` and `_priv
 from collections import Counter
 from dataclasses import replace
 
-from town import projects, prompts as p, taxes
+from town import projects, prompts as p, realm, royals, taxes
 from town.government import (after_recall, first_round, hold_election, holder, in_power, leader_needed, posts_to_fill,
                              rally_strength, second_round, title_of)
 from town.weather import day_luck
@@ -18,6 +18,9 @@ CLERK = "Clerk"
 
 def elect(day):
     """The town votes on its leader when it needs one, and on every post made by law on the fixed election days."""
+    if royals.morning(day):
+        day.town = replace(day.town, voted_on=day.day)
+        return
     leading, posts = leader_needed(day.town, day.day), posts_to_fill(day.town, day.day)
     if not leading and not posts:
         day.town = replace(day.town, voted_on=day.day)
@@ -103,6 +106,8 @@ def _elect_posts(day, posts: list, luck) -> dict:
 
 def hear_rally(day, rallied: list):
     """People have turned to the clerk against the leader. The clerk may call a vote; the town decides."""
+    if realm.of(day.town):
+        return royals.hear_uprising(day, rallied)
     strength = rally_strength(day.town, rallied)
     if not rallied:
         return
@@ -156,7 +161,7 @@ def give_orders(day) -> dict:
             orders.setdefault(name, reply[f"job_{i + 1}"])
     if orders:
         told = "; ".join(f"{name} is to {job}" for name, job in orders.items())
-        day._public("order", chief, f"As leader: {told}. {day.clean(reply['speech'])}", orders)
+        day._public("order", chief, f"As {realm.title(day.town, chief)}: {told}. {day.clean(reply['speech'])}", orders)
     return orders
 
 

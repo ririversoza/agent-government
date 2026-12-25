@@ -6,10 +6,12 @@ from town.character import FIRST_WORDS
 from town.weather import day_luck
 from town.world import ITEMS, MOST_PEOPLE, SMALLEST_TOWN, STORE, Person, Town, add_items, age_on_arrival
 
-LARGEST_TOWN = 14            # newcomers stop here; children of the town do not
+LARGEST_TOWN = 24            # newcomers stop here; children of the town do not
 RESERVED = ("Clerk", "Notice board", "Town", "nobody")
 NAMES = ("Bram", "Isolde", "Corin", "Maren", "Alder", "Petra", "Joss", "Linnea", "Rufus", "Sable", "Edda", "Hollis",
-         "Nim", "Greta", "Tobiah", "Yarrow", "Quill", "Dagny", "Fenn", "Oriel")
+         "Nim", "Greta", "Tobiah", "Yarrow", "Quill", "Dagny", "Fenn", "Oriel",
+         "Cassia", "Leif", "Maud", "Piers", "Saskia", "Orrin", "Thora", "Wilf", "Ines", "Cormac", "Della", "Ansel",
+         "Birgit", "Silas", "Ottilie", "Roan", "Elke", "Jory", "Vesna", "Tavish")
 NATURES = tuple(FIRST_WORDS)
 WANTS = ("to be respected and never go hungry again", "to own more than anyone else",
          "a fair town where rules apply to everyone", "to be left alone with as few rules as possible",

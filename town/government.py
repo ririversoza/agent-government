@@ -8,6 +8,7 @@ The clerk can only call a vote; only the town can remove anyone.
 from collections import Counter
 from dataclasses import replace
 
+from town import realm
 from town.world import ELECTION_EVERY, POSTS, Law, Town, tidy
 
 LONGEST_TITLE = 30
@@ -19,6 +20,8 @@ KEEP, CHANGE, NONE = "same as now", "change them", "none"
 def holder(town: Town, post: str) -> str | None:
     """The living person who holds this post, if any."""
     if post == "leader":
+        if realm.of(town):
+            return realm.orders_today(town)
         return town.law.leader if town.law.leader in town.names() else None
     name = town.law.posts.get(post, (None, ""))[0]
     return name if name in town.names() else None
@@ -31,7 +34,9 @@ def title_of(law: Law, post: str) -> str:
 def duties(town: Town, name: str) -> list:
     """What this person's posts let them do, in words."""
     law, found = town.law, []
-    if law.leader == name:
+    if realm.of(town):
+        found += realm.duties(town, name)
+    elif law.leader == name:
         found.append("You are the elected leader: you speak first at meetings and may order people to do a job, but they may "
                      "refuse, and your vote on the law counts no more than anyone else's.")
     return found + [f"You are the {title_of(law, post)}: you {what}." for post, what in POSTS.items()
@@ -61,7 +66,9 @@ def with_offices(law: Law, reply: dict, names: list) -> Law:
 
 
 def in_power(town: Town) -> tuple:
-    """The living leader, or nobody."""
+    """The living leader, the king and queen of a kingdom, or nobody."""
+    if realm.of(town):
+        return realm.rulers(town)
     return tuple(filter(None, [holder(town, "leader")]))
 
 
@@ -102,7 +109,7 @@ def posts_to_fill(town: Town, day: int) -> list:
     return [] if day % ELECTION_EVERY else list(town.law.posts)
 
 def may_rally(town: Town, day: int) -> bool:
-    return bool(in_power(town)) and (not town.kept_on or day > town.kept_on + QUIET_DAYS)
+    return bool(in_power(town)) and (bool(realm.of(town)) or not town.kept_on or day > town.kept_on + QUIET_DAYS)
 
 
 def rally_strength(town: Town, rallied: list) -> str:

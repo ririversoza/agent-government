@@ -87,7 +87,7 @@ Start the town with `--phone`, open System on the page, and open the link there 
 
 ## Elections
 
-The town always has an elected leader. It votes on day 1, every 30 days, and the morning after the leader dies, is banished, steps down or is removed. Everyone speaks once, then votes in secret. The winner needs more than half of the votes cast. If nobody has that, the two people with the most votes face a second vote; people who are level draw lots for a place in it, and lots also settle a tie in the second vote.
+Unless it has become a kingdom (see [Government](#government)), the town always has an elected leader. It votes on day 1, every 30 days, and the morning after the leader dies, is banished, steps down or is removed. Everyone speaks once, then votes in secret. The winner needs more than half of the votes cast. If nobody has that, the two people with the most votes face a second vote; people who are level draw lots for a place in it, and lots also settle a tie in the second vote.
 
 ## Observer interface
 
@@ -222,6 +222,9 @@ The agents are not told any of this. They only see it happen.
 - From 70, people may die in their sleep on the day they turn a year older: 2% at 70, then 2% more each year. There is no
   warning for this. Their things go to their partner, then a grown child, then the common store.
 
+The town holds up to 40 people, children included. Announcements can bring newcomers until there are 24 adults. A bigger town costs more to run: a day with 24 adults
+sends about twice as much text to the model as a day with 11.
+
 ## Government
 
 A town starts with no law. More than half of the town must say yes to make or change one, and no law can change that.
@@ -233,6 +236,24 @@ A town starts with no law. More than half of the town must say yes to make or ch
 | Secretary | Writes the town record that everyone reads, newcomers too |
 
 The agents decide whether to have a storekeeper and a secretary, and what they are called. They face a vote every 30 days.
+
+### A kingdom
+
+An announcement can turn the town into a kingdom, for example "The town will become a kingdom in two days." The town votes
+once, for a king and a queen, who then rule for life. There are no more elections.
+
+| Seat | How it is filled | What it does |
+|---|---|---|
+| King and queen | One vote of the whole town. Most votes wins, and lots settle a tie | Speak first, take turns day by day at giving orders and spending the tax, and can each block a law. Nobody can put them on trial |
+| Council of four | Named by the crown | The only ones who vote on laws. More than half must say yes. They and the crown may propose laws |
+| Royal storekeeper, royal scribe | Named by the crown | The same as the storekeeper and secretary |
+
+No seat may stay empty: the crown fills it the next morning, and lots decide if it does not. When one ruler dies, the other names a
+new one. If both are gone, a grown child of theirs inherits, or else the first of the council. A town with fewer than 9 people has a
+smaller council, and with fewer than 5 the kingdom ends.
+
+Everyone else can still speak, trade, refuse orders and accuse people. If more than half of the town rallies against the crown on one
+day, the kingdom ends at once and the town elects a leader the next morning. The law itself stays.
 
 **Against a tyrant.** People can rally to the clerk against the leader in the debate. If at least two people and a third of
 the town do, the clerk judges whether to call a vote. If more than half do, there must be one. More than half of the whole
@@ -270,6 +291,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/people.py`, `town/agents_file.py` | Who lives here, newcomers, and each person's `AGENTS.md` |
 | `town/prompts.py` | Everything the agents are told |
 | `town/government.py`, `town/offices.py` | Who holds which post, elections and rallies, and the turns of each office |
+| `town/realm.py`, `town/royals.py` | The rules of a kingdom, and the turns of its crown and council |
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
 | `town/night_market.py` | Stalls, haggling and talk every 3rd evening |
 | `town/day_off.py` | What people do on a day off |

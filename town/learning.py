@@ -1,5 +1,6 @@
 """Predictions, feedback, personal goals and bounded recall for the next decision."""
 
+from town.government import in_power
 from town.pledges import owed
 from town.mind import (
     clamp,
@@ -145,16 +146,16 @@ def outcomes(town, works, reports):
                     )
             if r.hunger_harm and who.name != r.name:
                 react(observer, day, r.name, empathy=observer["traits"]["empathy"] // 6)
-            if town.law.leader and town.person(town.law.leader):
-                shift(standing(observer, town.law.leader), leadership=-5 if r.hunger_harm else 1)
+            for ruler in in_power(town):
+                shift(standing(observer, ruler), leadership=-5 if r.hunger_harm else 1)
                 if r.hunger_harm and who.name == r.name:
-                    react(observer, day, town.law.leader, outrage=10)
+                    react(observer, day, ruler, outrage=10)
                     remember(
                         observer,
                         day,
                         "leadership",
-                        f"I went hungry under {town.law.leader}. Cause uncertain.",
-                        town.law.leader,
+                        f"I went hungry under {ruler}. Cause uncertain.",
+                        ruler,
                         78,
                         "personal impression",
                     )
@@ -205,7 +206,7 @@ def reflect(town, p, reply):
             "own a shelter": 100 * p.shelter,
             "save 50 coins": 2 * p.items.get("coins", 0),
             "master a skill": max(m["skills"].values()),
-            "lead town": 100 * (town.law.leader == p.name),
+            "lead town": 100 * (p.name in in_power(town)),
             "teach successors": m["skills"]["teaching"] * 4,
             "support the store": 10 * p.given,
             "repair trust": m["bonds"].get(goal["target"], {}).get("trust", 0) * 1.25,
@@ -233,7 +234,7 @@ def reflect(town, p, reply):
             )
         ]
     )[-6:]
-    if p.name == town.law.leader:
+    if p.name in in_power(town):
         practice(m, "leadership", day)
         if day % 5 == 0:
             shift(m["traits"], dominance=1, confidence=1)

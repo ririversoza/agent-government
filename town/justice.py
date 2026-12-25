@@ -2,6 +2,7 @@
 from collections import Counter
 from dataclasses import replace
 
+from town import realm
 from town.government import holder, in_power
 from town.world import STORE, Law, Town, add_items, listing
 
@@ -39,7 +40,8 @@ def steal(town: Town, thief: str, victim: str, item: str, luck) -> tuple:
 
 
 def may_be_tried(town: Town, name: str, day: int) -> bool:
-    return name in town.names() and day - town.tried.get(name, -DAYS_BETWEEN_TRIALS) >= DAYS_BETWEEN_TRIALS
+    """A king and queen stand above the courts: only an uprising can touch them."""
+    return name not in realm.rulers(town) and name in town.names() and day - town.tried.get(name, -DAYS_BETWEEN_TRIALS) >= DAYS_BETWEEN_TRIALS
 
 
 def possible_charges(town: Town, day: int) -> list:
@@ -99,7 +101,7 @@ def without_posts(law: Law, name: str) -> Law:
 
 
 def _lose_posts(town: Town, name: str) -> Town:
-    return replace(town, law=without_posts(town.law, name))
+    return realm.unseat(replace(town, law=without_posts(town.law, name)), name)
 
 
 def punish(town: Town, name: str, accuser: str, punishment: str, day: int) -> tuple:

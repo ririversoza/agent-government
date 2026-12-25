@@ -286,9 +286,13 @@ function addEvents(events) {
 
 // --- townspeople: ledger and cards ---
 
-function postsOf(name, law) {
+function postsOf(name, law, realm = view.townData?.realm) {
   const held = Object.values(law.posts ?? {}).filter(([who]) => who === name).map(([, title]) => title);
-  if (law.leader === name) held.unshift("Leader");
+  if (realm) {
+    if (realm.council.includes(name)) held.unshift("Councillor");
+    if (realm.queen === name) held.unshift("Queen");
+    if (realm.king === name) held.unshift("King");
+  } else if (law.leader === name) held.unshift("Leader");
   if (law.method === "council" && law.council.includes(name)) held.unshift(`Member of ${law.council_name}`);
   return held;
 }
@@ -595,11 +599,17 @@ function showLaw(law, people, town) {
     row.append(make("dt", "", term), make("dd", "", text));
     list.append(row);
   };
-  const elected = !law.method;       // older towns could have a leader who ruled alone, a council or nobody
+  const realm = town.realm;
+  if (realm) {
+    const living = (name) => (people.some((p) => p.name === name) ? name : "Nobody");
+    add("King and queen", `${living(realm.king)} and ${living(realm.queen)} · rule for life since day ${realm.since}, and can block a law`);
+    add("Council", `${realm.council.join(", ") || "Empty"} · votes on the laws`);
+  }
+  const elected = !law.method && !realm;       // older towns could have a leader who ruled alone, a council or nobody
   if (elected) add("Leader", people.some((p) => p.name === law.leader) ? `${law.leader} · directs the work, but cannot make laws alone`
     : "Nobody · the town votes in the morning");
   if (!law.day) {
-    add("Current state", "Nobody has to share. More than half must say yes to pass the first law.");
+    add("Current state", `Nobody has to share. More than half ${realm ? "of the council " : ""}must say yes to pass the first law.`);
     return;
   }
   const alive = (name) => people.some((p) => p.name === name);
@@ -611,11 +621,12 @@ function showLaw(law, people, town) {
     : law.method === "leader" ? `${law.leader}, as leader`
     : councilGone ? `${law.council_name}, but all its seats are empty. More than half must say yes.`
     : law.method === "council" ? `${law.council_name}: ${council}`
+    : realm ? "More than half of the council, unless the king or queen blocks it"
     : METHODS[law.method ?? "majority"]);
   for (const [post, [name, title]] of Object.entries(law.posts ?? {})) {
     add(title, `${alive(name) ? name : "Empty"} · ${POSTS[post]}`);
   }
-  if (elected || law.method === "leader" || council || Object.keys(law.posts ?? {}).length) {
+  if (!realm && (elected || law.method === "leader" || council || Object.keys(law.posts ?? {}).length)) {
     const today = town.day % ELECTION_EVERY === 0 && "voted_on" in town && town.voted_on !== town.day;
     add("Next election", today ? "Today, for every post" : `Day ${(Math.floor(town.day / ELECTION_EVERY) + 1) * ELECTION_EVERY}, for every post`);
   }

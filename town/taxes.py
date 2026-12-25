@@ -46,7 +46,7 @@ def pay_helper(town: Town, name: str, given: int) -> tuple:
 
 def described(town: Town) -> str:
     return (f"The tax: {town.law.tax} of the {WAGE} coins earned by a day's work goes to the town. It never leaves anyone with fewer than {UNTAXED} coins after their wage, and never takes goods or savings. The town has {coins(purse(town))} in its common store, "
-            f"and these now pay for {spending(town)}: {SPENDING[spending(town)]}. An elected leader can change that, but only a law can change the tax. "
+            f"and these now pay for {spending(town)}: {SPENDING[spending(town)]}. {'The crown' if town.society.get('realm') else 'An elected leader'} can change that, but only a law can change the tax. "
             f"With more than {APPEAL_COST} coins the town can also answer an appeal for food or timber.")
 
 
