@@ -297,12 +297,22 @@ function drawFeed(reset=false){
  const feed=$("feed");if(!feed)return;
  const old=feed.scrollTop,nearEnd=feed.scrollHeight-old-feed.clientHeight<48;
  const previous=Number(feed.dataset.last||0);
- const all=withThinking(phaseRows(data.events).slice(0,replayIndex??undefined)).map(e=>feedMode==="public"?{...e,thinking:""}:e);
+ const showThinking=feedMode==="thinking"||pref("thinking",true);
+ const all=withThinking(phaseRows(data.events).slice(0,replayIndex??undefined)).map(e=>feedMode==="public"||!showThinking?{...e,thinking:""}:e).filter(e=>showThinking||e.kind!=="thinking");
  const controls=$("feedFilters");
  const filter=select("Activity filter",[["all","All activity"],["main","Important"],["talk","Conversations"],["choices","Decisions"],["thinking","Thinking"],["private","Private"],["public","Public"],["saved","Bookmarked"],["watch","Watchlist"]],feedMode,v=>{feedMode=v;save("feedMode",v);drawFeed(true)});
  const groups=Object.entries(data.community.movements||{}).map(([k])=>["group:"+k,k]);
  const voices=select("Resident or group",[["","Everyone"],...data.town.people.map(q=>[q.name,q.name]),...data.town.people.filter(q=>q.partner&&q.name<q.partner).map(q=>["home:"+q.name,q.name+" & "+q.partner]),...groups],speakerFilter,v=>{speakerFilter=v;drawFeed(true)});
- controls.replaceChildren(filter,voices,ib(playback?"pause":"play",playback?"Stop replay":"Replay this day",()=>{
+ const thoughts=btn("Thinking",()=>{
+  const reading=[...feed.querySelectorAll(".entry")].find(n=>n.getBoundingClientRect().bottom>feed.getBoundingClientRect().top+30),id=reading?.dataset.id;
+  const place=reading?.getBoundingClientRect().top;
+  save("thinking",!pref("thinking",true));drawFeed(true);
+  const same=id&&feed.querySelector('.entry[data-id="'+id+'"]');      // keep the reader's place
+  if(same?.offsetParent)feed.scrollTop+=same.getBoundingClientRect().top-place;
+  $("thinkingSwitch").focus({preventScroll:true});
+ },"switch","Thinking under each entry");
+ thoughts.id="thinkingSwitch";thoughts.setAttribute("role","switch");thoughts.setAttribute("aria-checked",String(showThinking&&feedMode!=="public"));thoughts.disabled=feedMode==="thinking"||feedMode==="public";
+ controls.replaceChildren(filter,voices,thoughts,ib(playback?"pause":"play",playback?"Stop replay":"Replay this day",()=>{
   if(playback){stopReplay();drawFeed(true);return}
   replayIndex=0;
   playback=setInterval(()=>{if(++replayIndex>=data.events.length)stopReplay();drawFeed(false)},pref("speed",1000));drawFeed(true);

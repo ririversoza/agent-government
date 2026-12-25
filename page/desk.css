@@ -75,6 +75,8 @@ h2{font-size:23px}
 .entry-copy{min-width:0}
 .thinking{margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--private-wash,var(--surface-subtle));font-size:.9em}
 .thinking p{margin:4px 0 0}
+.switch::before{content:"";width:26px;height:14px;border-radius:7px;background:radial-gradient(circle at 7px 7px,var(--surface) 5px,transparent 5.5px) var(--border-strong)}
+.switch[aria-checked=true]::before{background:radial-gradient(circle at 19px 7px,var(--surface) 5px,transparent 5.5px) var(--accent)}
 .portrait,.stamp{width:38px;height:40px;flex:none;border-radius:4px}
 .stamp{display:grid;place-items:center;background:var(--accent-wash);color:var(--accent)}
 .byline{font-size:15px;flex-wrap:wrap;gap:4px 10px;margin-bottom:4px}

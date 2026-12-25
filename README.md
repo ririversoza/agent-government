@@ -74,7 +74,7 @@ This sends the town's words to OpenAI and costs money. On a Mac, save your key o
     python3.12 run.py --provider openai --spend-limit 2
 
 - **The limit** is the most dollars that all towns on this computer may ever spend. Before each question the town sets aside the most it could cost, and stops if that would pass the limit. The day in progress is then played again from its morning when you restart with a higher limit. The count is kept in `~/.agent-government`.
-- **Thinking** is set to low (`--reasoning-effort` changes it). OpenAI shares a short summary of it, which the page shows under what each person did. Nobody in town can see it.
+- **Thinking** is set to low (`--reasoning-effort` changes it). OpenAI shares a short summary of it, which the page shows under what each person did; the "Thinking" button above the activity hides or shows it. Nobody in town can see it.
 - The town also stops if OpenAI gives nothing usable five times in a row.
 
 ### A slower pace
