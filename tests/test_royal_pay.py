@@ -1,4 +1,4 @@
-"""The king pays with food and coins from the common store for work done on the king's orders."""
+"""A king or queen pays with food and coins from the common store for work done on their orders."""
 import unittest
 from dataclasses import replace
 
@@ -39,10 +39,10 @@ class RoyalPay(unittest.TestCase):
         running, *_ = self.reign(refuse=("Dee",))
         self.assertEqual([e["data"]["name"] for e in self.paid(running)], ["Cy"])
 
-    def test_the_queen_gives_orders_without_this_pay(self):
+    def test_the_queen_pays_too_when_giving_the_orders(self):
         running, *_ = self.reign(day=QUEENS_DAY)
-        self.assertEqual(self.paid(running), [])
-        self.assertFalse(any("pay_food" in prompt for _, prompt in running.ask.seen))
+        self.assertEqual([(e["speaker"], e["data"]["name"]) for e in self.paid(running)], [("Ben", "Cy"), ("Ben", "Dee")])
+        self.assertTrue(any("As queen you may promise pay" in prompt for _, prompt in running.ask.seen))
 
     def test_an_elected_leader_cannot_pay_this_way(self):
         town = realm.end(self.crowned().town)
@@ -67,7 +67,7 @@ class RoyalPay(unittest.TestCase):
         self.assertEqual(running.town.person("Cy").items["food"], 11)
         self.assertEqual((running.town.store["food"], running.town.store["coins"]), (2, 5))       # what nobody earned
 
-    def test_the_king_leaves_the_coins_that_help_people_buy_supper(self):
+    def test_the_crown_leaves_the_coins_that_help_people_buy_supper(self):
         town = self.crowned().town
         town = replace(town, day=KINGS_DAY, store={"food": 90, "coins": 30}, society={**town.society, "spending": taxes.SUPPER})
         self.assertEqual(royal_pay.most(town, 3)["coins"], (30 - 2 * len(NAMES)) // 3)
@@ -80,10 +80,11 @@ class RoyalPay(unittest.TestCase):
         self.assertFalse(supper.is_fair_refusal(town, "Cy", "cut timber", "forage", {"food": 3}))
         self.assertNotIn("fair reason", prompts.order_received("Ada", "cut timber", {"food": 2}, "king", {"food": 3}))
 
-    def test_the_town_hears_of_the_kings_pay_only_while_there_is_a_king(self):
+    def test_the_town_hears_that_either_ruler_may_pay(self):
         town = self.crowned().town
-        self.assertIn("king may pay", realm.described(town))
-        self.assertNotIn("king may pay", realm.described(kill(town, "Ada")))
+        self.assertIn("may pay for the work", realm.described(town))
+        self.assertIn("may pay for the work", realm.described(kill(town, "Ada")))
+        self.assertNotIn("may pay for the work", realm.described(kill(town, "Ada", "Ben")))
 
     def test_ordered_work_that_could_not_be_done_is_not_paid(self):
         running = self.promised({"coins": 5}, workers=1)

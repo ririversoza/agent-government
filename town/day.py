@@ -48,8 +48,8 @@ class Day:
         self.new_weather = False         # has a sudden event changed today's weather already?
         self.plague_called = False       # by a sudden event
         self.games = []         # both players of every game of dice today
-        self.royal_pay = {}      # what the king promised each person who does the job they were given
-        self.paid_by = ""        # the king who promised it
+        self.royal_pay = {}      # what the king or queen promised each person who does the job they were given
+        self.paid_by = ""        # the ruler who promised it
         self.set_aside = 0       # for how many people it is kept
         self.obeyed = ()         # who chose to do the job they were ordered to
         self.ballot_chain = None
