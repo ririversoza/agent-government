@@ -10,7 +10,7 @@ COLLECTIONS = {
     "elections": ("election_call","election","rally","recall","vote","ruling","alliance"),
     "justice": ("theft","accusation","trial","defence","verdict","ruling","truth","vote","speech"),
     "contracts": ("pledge","trade","refusal"),
-    "institutions": ("project","built","tax","appeal","culture","alliance"),
+    "institutions": ("project","built","tax","royal_pay","appeal","culture","alliance"),
     "factions": ("alliance","election","rally","recall"),
     "timeline": ("birth","death","home","arrival","law","election","recall","theft","verdict","trial","pledge","project","built","fire","appeal","culture","alliance","weather","warning","illness","sudden","guests","threat","raid","peace"),
     "abroad": ("guests","guest_talk","threat","raid","peace"),

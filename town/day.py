@@ -11,7 +11,7 @@ from town.market import food_count
 from town.pledges import work_owed_by
 from town.people import call_newcomers, welcome_newcomers
 from town.stories import has_no_proof, proof_fits, talks_past
-from town import day_off, fires, hire, night_market, projects, realm, royals, shop, sickness, sudden, supper, taxes
+from town import day_off, fires, hire, night_market, projects, realm, royal_pay, royals, shop, sickness, sudden, supper, taxes
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import PRODUCT, REST, do_work, live_night, possible_work, trade
 from town.world import STORE, count_approvals, is_day_off, is_market_night, leading_plans, make_law, runoff_winner, shorten
@@ -48,6 +48,9 @@ class Day:
         self.new_weather = False         # has a sudden event changed today's weather already?
         self.plague_called = False       # by a sudden event
         self.games = []         # both players of every game of dice today
+        self.royal_pay = {}      # what the king promised each person who does the job they were given
+        self.paid_by = ""        # the king who promised it
+        self.obeyed = ()         # who chose to do the job they were ordered to
         self.ballot_chain = None
         self.stage = supper.BEFORE       # how far the day is, for what someone can still do about supper
         self.plans = ()          # the laws proposed today
@@ -398,7 +401,7 @@ class Day:
         task += f" Your experience suggests {recommended} ({why}). Choose this or any other valid job."
         chief = holder(self.town, "leader")
         if order:
-            task += p.order_received(chief, order, supper.shortage(self.town, name), realm.title(self.town, chief))
+            task += p.order_received(chief, order, supper.shortage(self.town, name), realm.title(self.town, chief), self.royal_pay)
             fields = {**fields, "answer": p.TEXT}
         reply = self._turn(self._as(name), task, fields)
         if reply is None:
@@ -494,6 +497,7 @@ class Day:
         for project in [name for name in self.town.society["projects"] if name not in standing]:
             projects.announce(self, project)
         hire.settle(self, works, completed)
+        royal_pay.settle(self, completed)
         self._show()
         if is_market_night(self.day):
             night_market.hold(self, done[1])

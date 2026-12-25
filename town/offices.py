@@ -5,7 +5,7 @@ Each function takes the running `Day` and uses its `_turn`, `_public` and `_priv
 from collections import Counter
 from dataclasses import replace
 
-from town import projects, prompts as p, realm, royals, taxes
+from town import projects, prompts as p, realm, royal_pay, royals, taxes
 from town.government import (after_recall, first_round, hold_election, holder, in_power, leader_needed, posts_to_fill,
                              rally_strength, second_round, title_of)
 from town.weather import day_luck
@@ -149,6 +149,8 @@ def give_orders(day) -> dict:
     if not chief or not others:
         return {}
     task, fields = p.orders_task(day.town, others)
+    pay, pay_fields = royal_pay.question(day.town, p.MOST_ORDERS)
+    task, fields = task + pay, {**fields, **pay_fields}
     reply = day._turn(day._as(chief), task, fields)
     if not reply:
         return {}
@@ -160,14 +162,16 @@ def give_orders(day) -> dict:
         if name in others:
             orders.setdefault(name, reply[f"job_{i + 1}"])
     if orders:
+        royal_pay.promise(day, chief, reply)
         told = "; ".join(f"{name} is to {job}" for name, job in orders.items())
-        day._public("order", chief, f"As {realm.title(day.town, chief)}: {told}. {day.clean(reply['speech'])}", orders)
+        day._public("order", chief, f"As {realm.title(day.town, chief)}: {told}.{royal_pay.told(day)} {day.clean(reply['speech'])}", orders)
     return orders
 
 
 def answer_order(day, name: str, order: str, work, answer: str):
     """Refusing is allowed, but everybody hears about it."""
     if work.kind == order:
+        day.obeyed = (*day.obeyed, name)
         return
     chief = holder(day.town, "leader")
     if is_fair_refusal(day.town, name, order, work.kind):

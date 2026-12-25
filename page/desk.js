@@ -227,7 +227,7 @@ function comparisonDay(d){
 }
 
 const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling guests threat raid peace sudden".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",dice:"Game of dice",sudden:"Sudden event",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town",guests:"Guests from another town",guest_talk:"A delegate speaks",threat:"Threat of war",raid:"Raid",peace:"Peace"};
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",dice:"Game of dice",sudden:"Sudden event",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",royal_pay:"The king's pay",appeal:"Appeal to the town",guests:"Guests from another town",guest_talk:"A delegate speaks",threat:"Threat of war",raid:"Raid",peace:"Peace"};
 function phaseRows(events){
  let phase=0,market=false;
  return events.map(e=>{

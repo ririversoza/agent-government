@@ -146,7 +146,7 @@ def described(town: Town) -> str:
     """Who rules, for everyone to know."""
     crown = " and ".join(f"{title(town, name).capitalize()} {name}" for name in rulers(town))
     posts = "; ".join(f"{name} is the {called}" for name, called in town.law.posts.values() if name in town.names())
-    now = (f"{crown} rule{'s' if len(rulers(town)) == 1 else ''} for life and may order people to work; {orders_today(town)} gives the orders today." if crown else
+    now = (f"{crown} rule{'s' if len(rulers(town)) == 1 else ''} for life and may order people to work; {orders_today(town)} gives the orders today. When the king gives them, the king may pay for the work with food and coins from the common store." if crown else
            "Both thrones are empty and nobody gives orders; an heir takes the crown the next morning.")
     return (f"This town has been a kingdom since day {of(town)['since']}. {now} "
             f"The council is {', '.join(council(town)) or 'empty'}. {f'{posts}. ' if posts else ''}The crown names them all, and fills an empty seat the next morning. "
@@ -156,7 +156,8 @@ def described(town: Town) -> str:
 def duties(town: Town, name: str) -> list:
     if name in rulers(town):
         return [f"You are the {title(town, name)}, for life: you speak first at meetings, may block any law the council passes, name the council, the storekeeper and the scribe, "
-                "and take turns with your co-ruler at giving orders. People may refuse them, and they can bring you down if more than half rally on one day."]
+                "and take turns with your co-ruler at giving orders. "
+                f"{'When you give them, you may pay whoever does the work with food and coins from the common store. ' if title(town, name) == KING else ''}People may refuse them, and they can bring you down if more than half rally on one day."]
     if name in council(town):
         return ["You sit on the council: only its members vote on the laws, and you may propose them. The crown gave you this seat, but your vote is secret and your own."]
     return ["You have no vote on the laws. You can still speak, persuade, make deals, refuse orders or rally against the crown."] if of(town) else []

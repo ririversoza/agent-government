@@ -260,6 +260,7 @@ once, for a king and a queen, who then rule for life. There are no more election
 | Seat | How it is filled | What it does |
 |---|---|---|
 | King and queen | One vote of the whole town. Most votes wins, and lots settle a tie | Speak first, take turns day by day at giving orders and spending the tax, and can each block a law. Nobody can put them on trial |
+| King | As above | On the days the king gives the orders, may promise up to 3 food and 10 coins from the common store to each person who does the job. It is paid when the work is done, before supper. A full day of food for the town always stays in the store |
 | Council of four | Named by the crown | The only ones who vote on laws. More than half must say yes. They and the crown may propose laws |
 | Royal storekeeper, royal scribe | Named by the crown | The same as the storekeeper and secretary |
 
@@ -338,6 +339,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/people.py`, `town/agents_file.py` | Who lives here, newcomers, and each person's `AGENTS.md` |
 | `town/prompts.py` | Everything the agents are told |
 | `town/government.py`, `town/offices.py` | Who holds which post, elections and rallies, and the turns of each office |
+| `town/royal_pay.py` | What the king pays people for doing the work they were ordered to |
 | `town/realm.py`, `town/royals.py` | The rules of a kingdom, and the turns of its crown and council |
 | `town/abroad.py`, `town/delegates.py`, `town/delegate_prompts.py` | Other towns: the rules for visits and war, the turns they bring, and what delegates are told |
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
