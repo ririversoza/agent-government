@@ -33,7 +33,7 @@ def question(town: Town, workers: int) -> tuple:
     limits = most(town, workers)
     if not limits:
         return "", {}
-    return (f" As {realm.title(town, holder(town, 'leader'))} you may promise pay from the common store to each person who does the job you order. They get it when the work is done, before supper, "
+    return (f" As {realm.title(town, holder(town, 'leader'))} you may promise pay from the common store to each person who does the job you order; without it, obeying you earns them nothing extra. They get it when the work is done, before supper, "
             f"on top of their usual wage, and whoever refuses gets nothing. {' '.join(f'pay_{item}: 0 to {n} {item} for each.' for item, n in limits.items())} "
             f"It is set aside at once. The store always keeps a day of food and {taxes.coins(taxes.MOST_RELIEF)} for everyone. Everyone will hear of it, and it is your choice.",
             {f"pay_{item}": p.whole(0, n) for item, n in limits.items()})
