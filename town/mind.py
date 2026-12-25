@@ -400,6 +400,7 @@ def observe(town, day, kind, speaker, text, data):
         "threat",
         "raid",
         "peace",
+        "dice",
     }:
         return
     for p in town.people:

@@ -1,5 +1,5 @@
 """The day off: no meeting, no orders and no work. People talk, trade, make promises and plan."""
-from town import mind, prompts as p, shop, supper, taxes
+from town import dice, mind, prompts as p, shop, supper, taxes
 from town.work import REST
 
 TALKED = "Talked on our day off with"
@@ -25,13 +25,15 @@ def spend(day):
 def _talk(day, name: str, may_appeal: bool = False) -> str:
     """One person starts a conversation. Returns what they also ask the town for, or no."""
     others = [n for n in day.town.names() if n != name]
-    task, fields = p.free_time_task(day.town, day.town.person(name), others, day.works)
+    task, fields = p.free_time_task(day.town, day.town.person(name), others, day.works, dice.players(day, name))
     if may_appeal and taxes.appeal_answers(day.town):
         task, fields = task + p.appeal_choice(day.town), {**fields, "appeal": p.choice(taxes.appeal_answers(day.town))}
     said = {}
 
     def check(reply):       # a speech that cannot be used must not cost someone their appeal
         said.update(reply)
+        if reply.get("dice_with", dice.NOBODY) != dice.NOBODY:
+            dice.check(day, name, reply["dice_with"], reply["stake"])
         return day._own_words(name)(reply)
 
     reply = day._turn(day._as(name), task, fields, check)
@@ -46,7 +48,19 @@ def _talk(day, name: str, may_appeal: bool = False) -> str:
     shop.visit(day, name, reply)
     if reply["trade_with"] != "nobody" and reply["give_amount"] > 0:
         day._offer(name, reply)
+    rival = reply.get("dice_with", dice.NOBODY)
+    if rival != dice.NOBODY and _still_can(day, name, rival, reply["stake"]):
+        dice.play(day, name, rival, reply["stake"], f"Dice, for {p.listing({'coins': reply['stake']})} each?")
     return reply.get("appeal", "no")
+
+
+def _still_can(day, name: str, rival: str, stake: int) -> bool:
+    """They may have spent the coins since they chose, on a trade in the same turn."""
+    try:
+        dice.check(day, name, rival, stake)
+    except ValueError:
+        return False
+    return True
 
 
 def converse(day, speaker: str, name: str, said: str, remembered_as: str):

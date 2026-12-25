@@ -16,7 +16,7 @@ from town.ties import FEELINGS, feelings
 from town.sickness import CARE, ILLNESSES, looks
 from town.weather import MAX_LENGTH, MAX_WAIT, WEATHER, season_of
 from town.work import SHELTER_COST, SHELTER_COST_BUILDER, shelter_cost
-from town.world import (COOKING_TIMBER, DAY_OFF_EVERY, MARKET_EVERY, ELECTION_EVERY, FOOD_NEEDED_PER_DAY, FULL_HEALTH, ITEMS, MAX_SHARE, MAX_TAX, POSTS,
+from town.world import (COOKING_TIMBER, DAY_OFF_EVERY, MARKET_EVERY, MOST_STAKE, ELECTION_EVERY, FOOD_NEEDED_PER_DAY, FULL_HEALTH, ITEMS, MAX_SHARE, MAX_TAX, POSTS,
                         STORE, STORE_PRICE, STORE_RULES, is_day_off, is_market_night, listing)
 
 MOST_ORDERS = MOST_SERVED_FIRST = 3
@@ -473,15 +473,17 @@ def work_task(jobs: dict, person, town, others: list, contracts=(), works=None) 
                   "theft_chance": whole(-1, 100), "chance": whole(-1, 100), **initiative_fields}
 
 
-def free_time_task(town, person, others: list, works=None) -> tuple:
+def free_time_task(town, person, others: list, works=None, gamblers: list = ()) -> tuple:
     """One conversation on a day off."""
     trading, trade_fields = _trade_choices(person, [*others, STORE])
     initiative, initiative_fields = _initiative_choices([*others, STORE])
     buying, store_fields = _store_choices(town, person, works)
     task = ("It is your day off, with time to spend as you like. Talk about anything: yourself, someone here, a memory, a joke, gossip, a quarrel, "
             "a dream, a plan, a deal or something the town could build together. It need not be about food or work, and it should sound like you. talk_to: one person, who will answer you, or everyone. "
-            f"speech: what you say, in under 50 words. Do not repeat what was already said. {buying}{trading}{initiative}")
-    return task, {"talk_to": choice(["everyone", *others]), "speech": TEXT, **store_fields, **trade_fields, **initiative_fields}
+            f"speech: what you say, in under 50 words. Do not repeat what was already said. {buying}{trading}{initiative}"
+            + (f" dice_with: someone to play dice with, or nobody. {_dice_rules(gamblers, 'stake')}" if gamblers else ""))
+    dice_fields = {"dice_with": choice(["nobody", *gamblers]), "stake": whole(0, MOST_STAKE)} if gamblers else {}
+    return task, {"talk_to": choice(["everyone", *others]), "speech": TEXT, **store_fields, **trade_fields, **initiative_fields, **dice_fields}
 
 
 def fireside_task(town, name: str, mates: list) -> tuple:
@@ -520,7 +522,7 @@ def _days_off(day: int) -> str:
 def _market_nights(day: int, stage: str) -> str:
     if not is_market_night(day) or stage == supper.OVER:
         return f"Every {MARKET_EVERY} days there is a night market after work, next on day {(day // MARKET_EVERY + 1) * MARKET_EVERY}."
-    tonight = "This evening is the night market, where anyone may put out a stall and sell spare goods, a treatment or a shelter at their own price."
+    tonight = "This evening is the night market, where anyone may put out a stall and sell spare goods, a treatment or a shelter at their own price, and people play dice for coins."
     return tonight if is_day_off(day) or stage == supper.AFTER_WORK else f"{tonight} So what you bring in today beyond your own needs can earn you something."
 
 
@@ -538,16 +540,29 @@ def stall_task(town, person, goods: list, nothing: str) -> tuple:
                   "how_many": whole(0, 10), "speech": TEXT}
 
 
-def browse_task(town, person, stalls: dict, others: list, busy: list, ways: tuple) -> tuple:
-    """One visit at the night market."""
+def browse_task(town, person, stalls: dict, others: list, busy: list, ways: tuple, gamblers: list = ()) -> tuple:
+    """One visit at the night market. `gamblers` are those who could play dice."""
     chat, buy, haggle = ways
     listed = "\n".join(f"- {name}: {offer}" for name, offer in stalls.items()) or "- nobody has anything left to sell"
     task = (f"You are at the night market. The stalls with something left:\n{listed}\n\nYou have {listing(person.items)}. {supper.told_to(town, person, supper.AFTER_WORK)}"
-            f"{f'{" and ".join(busy)} already had plenty of company tonight. ' if busy else ''}visit: one person, or nobody to go home. do: {buy} at the asking price, {haggle}, where they may say no, or {chat}, about anything you like, with anyone, stall or not. "
+            f"{f'{" and ".join(busy)} already had plenty of company tonight. ' if busy else ''}visit: one person, or nobody to go home. do: {buy} at the asking price, {haggle}, where they may say no, {'dice, or ' if gamblers else 'or '}{chat}, about anything you like, with anyone, stall or not. "
+            f"{_dice_rules(gamblers, 'stake') if gamblers else ''}"
             "offer: if you haggle, how much you would pay instead, in what they ask for. A treatment or a shelter is paid for when the work is done, and what you cannot pay then you will owe. "
             "You do not have to buy, but food and timber keep for tomorrow, tools help with work and herbs heal. This is an evening out, not a meeting: leave laws, posts, orders and who refused what "
             "for another day. Joke, flirt, gossip, tell a story, admire or mock what is on sale, or ask about someone's life. speech: what you say to them, in under 35 words. Sound like yourself, and do not repeat what was already said.")
-    return task, {"visit": choice(["nobody", *others]), "do": choice(ways), "offer": whole(0, 40), "speech": TEXT}
+    fields = {"visit": choice(["nobody", *others]), "do": choice([*ways, "dice"] if gamblers else ways), "offer": whole(0, 40), "speech": TEXT}
+    return task, {**fields, "stake": whole(0, MOST_STAKE)} if gamblers else fields
+
+
+def _dice_rules(gamblers: list, field: str) -> str:
+    return (f"Dice: you and one other each stake the same coins and roll two dice, and the higher total takes both stakes. It is pure luck, and each of you is as likely to win. "
+            f"{', '.join(gamblers)} could play, and may say no. {field}: the coins each of you puts in, 1 to {MOST_STAKE}, or 0 if you do not play dice. ")
+
+
+def dice_question(person, asker: str, asked: int, stake: int, said: str) -> str:
+    less = f" You have only {listing({'coins': stake})} to spare tonight, so it would be for that." if stake < asked else ""
+    return (f"{asker} asks you to play dice for {listing({'coins': asked})} each. They say: {said}\nYou have {listing(person.items)}.{less} You each roll two dice, and the higher total takes both stakes. "
+            "It is pure luck, and each of you is as likely to win. Do you accept? Give a short answer to them, in under 25 words. Sound like yourself.")
 
 
 def fire_task(town, name: str, room: list) -> tuple:

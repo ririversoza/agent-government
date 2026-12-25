@@ -23,6 +23,7 @@ ADULT = 18                  # in years of life
 STORE = "Common store"
 ELECTION_EVERY = 30         # days 30, 60, 90... fixed, so nobody in power can put one off
 DAY_OFF_EVERY = 7           # days 7, 14, 21...
+MOST_STAKE = 10         # coins each in one game of dice, so that a single roll ruins nobody
 MARKET_EVERY = 3            # evenings 3, 6, 9...
 POSTS = {                   # besides the elected leader, whom no law can name or remove
     "storekeeper": "decide who may buy food first when the common store is short, and trade for it with the merchant",

@@ -426,7 +426,7 @@ class Record:
                 "civic": ("pledge","alliance","project","built","fire","tax","appeal","culture"),
                 "justice": ("accusation", "trial", "verdict", "theft", "truth"),
                 "governance": ("law", "proposal", "election", "election_call", "rally", "ruling", "recall"),
-                "trade": ("trade", "refusal", "deal", "merchant"),
+                "trade": ("trade", "refusal", "deal", "merchant", "dice"),
                 "abroad": ("guests", "guest_talk", "threat", "raid", "peace"),
             }
             if kind in kind_groups:
@@ -580,7 +580,7 @@ class Record:
 
         name_re = re.compile(rf"\b{re.escape(target)}\b")
         milestone_kinds = ("proposal", "accusation", "defiance", "order", "serving", "truth", "whisper",
-                           "feeling", "trade", "refusal", "arrival", "death", "home", "birth",
+                           "feeling", "trade", "refusal", "dice", "arrival", "death", "home", "birth",
                            "trial", "verdict", "law", "election", "recall")
         placeholders = ",".join("?" for _ in milestone_kinds)
         like = f"%{_escape_like(target)}%"

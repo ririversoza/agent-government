@@ -45,6 +45,7 @@ class Day:
         self.morning = True
         self.listening = True    # nobody reads the board at night, so late news waits for the morning
         self.warned = set()
+        self.games = []         # both players of every game of dice today
         self.ballot_chain = None
         self.stage = supper.BEFORE       # how far the day is, for what someone can still do about supper
         self.plans = ()          # the laws proposed today

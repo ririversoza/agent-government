@@ -214,7 +214,7 @@ function comparisonDay(d){
 }
 
 const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling guests threat raid peace".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town",guests:"Guests from another town",guest_talk:"A delegate speaks",threat:"Threat of war",raid:"Raid",peace:"Peace"};
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",dice:"Game of dice",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town",guests:"Guests from another town",guest_talk:"A delegate speaks",threat:"Threat of war",raid:"Raid",peace:"Peace"};
 function phaseRows(events){
  let phase=0,market=false;
  return events.map(e=>{
@@ -482,13 +482,14 @@ async function nightMarket(){
  const tonight=data.day>0&&data.day%3===0&&!data.done&&m.day!==data.day,next=tonight?data.day:(Math.floor(data.day/3)+1)*3;
  if(!m.day)return empty("No night market yet. They are held every 3rd evening, and the first is on day 3.");
  const public_=m.rows.filter(e=>!e.private),stalls=public_.filter(e=>e.kind==="stall");
- const sold=public_.filter(e=>["trade","pledge"].includes(e.kind)),talk=public_.filter(e=>["speech","refusal"].includes(e.kind));
+ const sold=public_.filter(e=>["trade","pledge"].includes(e.kind)),talk=public_.filter(e=>["speech","refusal"].includes(e.kind)),games=public_.filter(e=>e.kind==="dice");
  const pick=select("Market night",m.days.map(d=>[d,"Day "+d]).reverse(),m.day,d=>go("market",{day:d}));
  const card=e=>div("inset stall",div("person-name-line",person(e.speaker)?portrait(person(e.speaker),data.day):null,person(e.speaker)?link(e.speaker,()=>profile(e.speaker)):el("strong","",e.speaker)),
   el("strong","stall-goods",cap(e.data.goods)),txt(e.data.price+" · "+(e.data.left===1?"one buyer":"up to "+e.data.left+" buyers")),p(e.data.speech));
  return div("",el("section","paper market-night",div("line",h(m.open?"Open now, day "+m.day:"Day "+m.day),pick),div("figures market-figures",...[[stalls.length,stalls.length===1?"Stall":"Stalls"],[sold.length,sold.length===1?"Sale":"Sales"],[tonight?"Tonight":"Day "+next,"Next market"]].map(([v,l])=>div("",el("strong","",v),txt(l)))),
    stalls.length?div("cards",stalls.map(card)):empty(m.open?"Nobody has put out a stall yet.":"Nobody put out a stall.")),
   panel("Sold",...(sold.length?sold.map(e=>eventRow(e)):[empty("Nothing was sold.")])),
+  ...(games.length?[panel("Dice",...games.map(e=>eventRow(e)))]:[]),
   panel("Haggling and talk",...(talk.length?talk.map(e=>eventRow(e)):[empty("Nobody stopped to talk.")])));
 }
 async function homes(){

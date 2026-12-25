@@ -131,6 +131,10 @@ or a shelter at their own price. Then everyone may visit two people: to buy at t
 or only to talk. Goods change hands at once. A treatment or a shelter becomes a contract, paid when the work is done. The page has a
 **Night market** section with the stalls, what was sold and what was said, and the town map is lit with lanterns that evening.
 
+People can also play dice there, and on days off. Both put in the same stake, 1 to 10 coins, each rolls two dice, and the higher total takes
+both. The program rolls, so nobody can cheat, and the other person may say no. Nobody can stake the coins their supper depends on, or play
+more than 3 games a day.
+
 ## Days off
 
 Every 7th day is a day off, with no meeting, orders or laws. People talk to each other, trade, make promises and plan. They still
@@ -329,6 +333,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/abroad.py`, `town/delegates.py`, `town/delegate_prompts.py` | Other towns: the rules for visits and war, the turns they bring, and what delegates are told |
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
 | `town/evenings.py` | Talk around the fire after supper, and what two people do with an evening together |
+| `town/dice.py` | Dice for coins, at the market and on days off |
 | `town/night_market.py` | Stalls, haggling and talk every 3rd evening |
 | `town/day_off.py` | What people do on a day off |
 | `town/fires.py` | Shared cooking fires: who cooks with whom, and whose timber is burned |

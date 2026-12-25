@@ -1,7 +1,7 @@
 """The night market: every few evenings, after work and before supper, people put out stalls, browse, haggle and talk."""
 from dataclasses import dataclass, replace
 
-from town import consequences, day_off, fires, hire, mind, prompts as p, supper
+from town import consequences, day_off, dice, fires, hire, mind, prompts as p, supper
 from town.pledges import work_owed_by
 from town.work import shelter_cost, trade, would_go_hungry
 from town.world import FULL_HEALTH, listing
@@ -35,7 +35,7 @@ class Stall:
 def hold(day, healing: dict):
     """The whole evening. Everything between the two announcements belongs to the market. `healing` is the care people had today."""
     unwell = {q.name for q in day.town.people if q.ill or q.health + healing.get(q.name, 0) + 1 < FULL_HEALTH}      # a good night heals 1
-    day._public("night_market", CLERK, "The lanterns are lit and the night market is open. Anyone may put out a stall, browse, haggle or just talk.", {"open": True})
+    day._public("night_market", CLERK, "The lanterns are lit and the night market is open. Anyone may put out a stall, browse, haggle, play dice or just talk.", {"open": True})
     names = day.town.names()
     shift = day.day // p.MARKET_EVERY % len(names)          # not always the same person first
     order = names[shift:] + names[:shift]
@@ -142,13 +142,16 @@ def _browse(day, name: str, stalls: dict, unwell: set, chats: dict):
     busy = [n for n in day.town.names() if n != name and n not in to_visit]
     if not to_visit:
         return None
-    task, fields = p.browse_task(day.town, person, {n: stall.text() for n, stall in on_sale.items()}, to_visit, busy, (CHAT, BUY, HAGGLE))
+    gamblers = [n for n in dice.players(day, name) if n in to_visit]
+    task, fields = p.browse_task(day.town, person, {n: stall.text() for n, stall in on_sale.items()}, to_visit, busy, (CHAT, BUY, HAGGLE), gamblers)
 
     def check(reply):
         if reply["visit"] == NOBODY:
             return reply
         reply = day._own_words(name)(reply)
-        if reply["do"] != CHAT:
+        if reply["do"] == dice.DICE:
+            dice.check(day, name, reply["visit"], reply["stake"])
+        elif reply["do"] != CHAT:
             _check_purchase(day.town, person, on_sale.get(reply["visit"]), reply)
         return reply
 
@@ -159,6 +162,9 @@ def _browse(day, name: str, stalls: dict, unwell: set, chats: dict):
     if reply["do"] == CHAT:
         chats[seller] += 1
         day_off.converse(day, name, seller, reply["speech"], TALKED)
+        return False
+    if reply["do"] == dice.DICE:
+        dice.play(day, name, seller, reply["stake"], reply["speech"])
         return False
     stall = on_sale[seller]
     sold = _haggle(day, name, stall, reply) if reply["do"] == HAGGLE and reply["offer"] < stall.price else _buy(day, name, stall, reply["speech"])
