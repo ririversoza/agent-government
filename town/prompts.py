@@ -142,7 +142,7 @@ def secret_task(notice: str, town, earliest: str) -> tuple:
             "announcement gives one, otherwise nobody. plague: yes only if it says a plague, epidemic or other sickness that "
             f"spreads is here or on its way. plague_in_days: the days until it starts, up to {MAX_WAIT}, counted like starts_in_days. kingdom: yes only if it says the town becomes a kingdom or a monarchy, or gets a king or a queen. A king in a story, a joke or another land is a no. kingdom_in_days: the days until then, up to {MAX_WAIT}, counted like starts_in_days. "
             "visitors: yes only if it says that delegates, envoys, ambassadors, guests or other visitors come to the town for a while. People who move here, a merchant and raiders are a no. "
-            f"visitors_from: the town or land they come from, or nobody if it does not say. visitors_count: how many, 1 to {abroad.MOST_GUESTS}; {min(2, abroad.MOST_GUESTS)} if it does not say. "
+            f"visitors_from: the town or land they come from, or nobody if it does not say. visitors_count: how many, 1 to {abroad.MOST_GUESTS}. 'An ambassador' or one named person is 1; 'delegates' without a number is 2. "
             f"visitors_in_days: the days until they come, up to {MAX_WAIT}, counted like starts_in_days. visitors_stay_days: how many days they stay, 1 to {abroad.LONGEST_STAY}; 2 if it does not say. "
             "visitors_gift: what they bring, none only if it says they bring nothing, or any if it does not say. visitors_purpose: why they come and what they will ask about, in a few words that start with to, "
             "using only what the announcement says, or none if it does not say. why: one short sentence.")
