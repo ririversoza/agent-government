@@ -1,7 +1,7 @@
 """What people can do in a day, and what the day then does to them."""
 from dataclasses import dataclass, replace
 
-from town import environment, fires, projects, sickness
+from town import abroad, environment, fires, projects, sickness
 from town.world import (COOKING_TIMBER, FOOD_NEEDED_PER_DAY, FULL_HEALTH, MAX_FIELDS, STORE, STORE_PRICE, UNTAXED, WAGE, Law, Person, Town, add_items,
                         bury)
 
@@ -110,6 +110,9 @@ def possible_work(person: Person, town: Town, weather: str) -> dict:
         jobs += [(Work("heal", p.name), f"uses 1 herb, gives {p.name} {makes(person, 'heal', town, weather)} health{_care(person, p)}")
                  for p in town.people if p.health < FULL_HEALTH or p.ill]
     jobs.extend((Work(k), desc) for k, desc in environment.available(town, person))
+    enemy = abroad.raid_by(town, town.day)
+    if enemy:
+        jobs.append((Work(abroad.DEFEND), f"{abroad.guard_duty(town, enemy)}; your health is {person.health}"))
     jobs.append((REST, "gives you 1 extra health"))
     jobs = [(work, gives + _fuel_warning(fires.fuel(town, person.name) - timber_used(person, work), weather, len(fires.around(town, person.name)) > 1) if work.kind in USES_TIMBER else gives) for work, gives in jobs]
     return {work.label(person.name): (work, gives) for work, gives in jobs}
@@ -162,6 +165,8 @@ def do_work(town: Town, works: dict, weather: str, luck) -> tuple:
             change = {"herbs": -1}
             healing = {**healing, work.target: healing.get(work.target, 0) + makes(person, "heal", town, weather)}
             care = [*care, (work.target, person.job == "doctor")]
+        elif work.kind == abroad.DEFEND:
+            note = "stood guard against the raid"
         elif work.kind == "rest":
             healing = {**healing, name: healing.get(name, 0) + 1}
         else:

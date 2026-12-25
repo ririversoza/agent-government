@@ -30,6 +30,7 @@ const paths={
   play:"M6 4l14 8-14 8z",next:"m9 5 7 7-7 7",prev:"m15 5-7 7 7 7",close:"M5 5l14 14M19 5 5 19",
   market:"M3 9h18M4 9l2-5h12l2 5M5 9v12M19 9v12M5 15h14M9 9q0 3 3 3t3-3",
   contracts:"M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3",factions:"M5 22V3q4-3 9 0t7 0v11q-3 3-7 0t-9 0",
+  abroad:"M4 21V3M4 4h13l-3 4 3 4H4M9 21v-4h11v4",
   institutions:"M2 21h20M4 21V8l8-5 8 5v13M9 21v-7h6v7M3 10h18",
   environment:"M2 20 10 5l4 7 3-5 6 13zM7 11l3 2 3-2",households:"M2 12 8 5l6 7M4 10v10h8V10M12 7l4-4 6 7m-2-2v12h-5",
   watch:"M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"

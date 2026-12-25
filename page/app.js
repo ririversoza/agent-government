@@ -26,6 +26,7 @@ const KINDS = { // kind: [label, look, is it a main event?]
   trial: ["Trial", "alarm", true], verdict: ["Verdict", "law", true], whisper: ["Whisper", "private", true],
   feeling: ["Change of heart", "private", false], evening: ["Evening together", "private", true], home: ["New home", "law", true],
   birth: ["Birth", "law", true], pledge: ["Agreement", "news", true], project: ["Public works", "news", true], built: ["Building finished", "news", true], fire: ["Cooking fire", "news", false], tax: ["Town tax", "news", false], appeal: ["Appeal to the town", "news", true],
+  guests: ["Guests from another town", "news", true], guest_talk: ["A delegate speaks", "news", false], threat: ["Threat of war", "alarm", true], raid: ["Raid", "alarm", true], peace: ["Peace", "law", true],
   alliance: ["Civic life", "news", true], culture: ["Tradition", "news", true],
   agents_file: ["Edits their AGENTS.md", "private", true], trouble: ["Small problem", "private", false],
 };

@@ -8,7 +8,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
-from town import realm
+from town import abroad, realm
 from town.agents_file import write_files
 from town.work import DayReport
 from town.world import STORE_RULES, town_from_dict, town_to_dict, with_new_jobs
@@ -23,6 +23,7 @@ BIG_NEWS = ("law", "election", "recall", "death", "arrival", "verdict", "home", 
 FIGHTS = ("trial", "rally", "accusation", "defiance", "theft", "refusal")     # worst first, to pick the biggest one
 DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
 SECRET_FIELDS = ("planned", "coming", "plagues")
+NOT_IN_COMMUNITY = ("minds", "education", "kingdom_from", "visits_coming")      # the last two are the clerk's secrets until their day comes
 BACKUPS_KEPT = 14
 TABLES = """
 PRAGMA journal_mode=WAL;
@@ -62,6 +63,7 @@ def snapshot(town) -> dict:
         data["alliances"] = town.society["alliances"]
         data["environment"] = town.society["resources"]
         data["fires"] = town.society.get("fires", [])
+        data["abroad"] = abroad.overview(town)
     if realm.of(town):
         data["realm"] = {"king": None, "queen": None, **{realm.title(town, name): name for name in realm.rulers(town)}, "council": realm.council(town), "since": realm.of(town)["since"]}
     today = sum(day == town.day for _, _, day, _ in town.dead)      # all of today's, which are not in the saved town yet
@@ -425,6 +427,7 @@ class Record:
                 "justice": ("accusation", "trial", "verdict", "theft", "truth"),
                 "governance": ("law", "proposal", "election", "election_call", "rally", "ruling", "recall"),
                 "trade": ("trade", "refusal", "deal", "merchant"),
+                "abroad": ("guests", "guest_talk", "threat", "raid", "peace"),
             }
             if kind in kind_groups:
                 placeholders = ",".join("?" for _ in kind_groups[kind])
@@ -509,7 +512,7 @@ class Record:
                         reputation=v["reputation"].get(target)) for n,v in minds.items() if not v.get("ended")}
         return dict(mind=m, timeline=timeline, peers=peers, lineage=saved.get("lineage", {}),
                     observer_links=self._incident_followups(target, saved["day"]),
-                    community={k:v for k,v in s.items() if k not in ("minds", "education", "kingdom_from")},
+                    community={k:v for k,v in s.items() if k not in NOT_IN_COMMUNITY},
                     facts=self._rows("SELECT day,speaker,text FROM events WHERE kind='truth' AND day<=? ORDER BY day DESC",
                                      (saved["day"],)))
 

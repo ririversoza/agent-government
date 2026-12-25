@@ -4,7 +4,7 @@ import {relationshipGraph} from "./graph.js";
 
 const $=id=>document.getElementById(id);
 const sections={
- Town:{overview:"Overview",map:"Settlement",residents:"Residents",households:"Households",relations:"Relationships"},
+ Town:{overview:"Overview",map:"Settlement",residents:"Residents",households:"Households",relations:"Relationships",abroad:"Other towns"},
  Government:{laws:"Current law",elections:"Elections",factions:"Factions",justice:"Justice"},
  Economy:{resources:"Resources",environment:"Environment",market:"Night market",contracts:"Contracts",institutions:"Institutions"},
  Archive:{timeline:"Timeline",statistics:"Statistics",search:"Search",saved:"Bookmarks"},
@@ -214,7 +214,7 @@ function comparisonDay(d){
 }
 
 const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town"};
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town",guests:"Guests from another town",guest_talk:"A delegate speaks",threat:"Threat of war",raid:"Raid",peace:"Peace"};
 function phaseRows(events){
  let phase=0,market=false;
  return events.map(e=>{
@@ -275,7 +275,7 @@ function eventRow(e,archive=false,repeat=false){
  const node=div("entry"+(repeat?" repeat":"")+(e.private?" private":""));node.dataset.id=e.id;
  const mark=ib("saved","Bookmark event",()=>{mark.classList.toggle("marked",toggle("saved",e.id));if(state.section==="saved")render(generation)});mark.classList.toggle("marked",saved);
  const open=btn(eventText(e),()=>inspect(e),"bodytext");
- const badge=txt((labels[e.kind]||cap(e.kind))+(e.private?" · Private":""),["warning","illness","death","theft","trial"].includes(e.kind)?"alert-tag":"sub");
+ const badge=txt((labels[e.kind]||cap(e.kind))+(e.private?" · Private":""),["warning","illness","death","theft","trial","threat","raid"].includes(e.kind)?"alert-tag":"sub");
  node.append(resident?portrait(resident,data.day):div("stamp",icon(e.kind==="law"?"laws":e.kind==="theft"?"justice":"town")),
  div("entry-copy",div("byline",resident?link(e.speaker,()=>quick(resident)):el("strong","",e.speaker),badge,txt("","push"),archive?dayLink(e.day):txt(e.at.slice(11,19),"time")),open),mark);
  if(e.kind==="work"&&Array.isArray(e.data)){
@@ -535,8 +535,18 @@ function building(b){
  const now=b.days_left!=null?"Standing, "+b.days_left+" days left":b.timber!=null?"Being built: "+b.timber+" of "+b.timber_needed+" timber, "+b.help+" of "+b.help_needed+" help":"Not started";
  return div("inset",el("strong","",cap(b.name)),p(now),p(cap(b.why)+"."),helped?p("Helped by "+helped):null);
 }
+function otherTowns(a){
+ const v=a?.visit,signed=n=>(n>0?"+":"")+n;
+ const here=v&&panel("Guests from "+v.from,div("inset",p(v.guests.map(g=>g.name+" is "+g.manner).join(". ")+"."),p("They came "+v.purpose+".")),
+  pairs({"Here until":"Day "+v.until,"Gift they brought":Object.entries(v.gift).map(([k,n])=>n+" "+k).join(", ")||"none","Suppers given":v.fed+" of "+v.days+" days","Place at a fire":v.warmed+" of "+v.days+" days","Robbed":v.stolen?v.stolen+" times":"no"}));
+ const cards=(a?.towns??[]).map(o=>div("inset",el("strong","",o.name),p("Sees this town as "+o.word+" ("+signed(o.standing)+", from -10 to +10)."),
+  o.war?p("Threatens war. "+(o.war.raids?o.war.raids+" of 3 raids so far, the next":"The first raid can come")+" from day "+o.war.next+", unless it is paid "+o.war.tribute+" food, timber or coins."):null,
+  o.history.length?more("What changed its mind",el("ul","",o.history.toReversed().map(c=>el("li","",dayLink(c.day),txt(" "+signed(c.before)+" to "+signed(c.after)+": "+c.why.join(", ")))))):null));
+ return div("",here,panel("How other towns see this one",cards.length?div("cards",cards):empty("No other town has sent anyone yet. An announcement can bring delegates, for example: Two delegates from Highmere will visit tomorrow for two days.")));
+}
 function summary(k){
  const t=data.town,s=data.community;
+ if(k==="abroad")return otherTowns(t.abroad);
  if(k==="laws")return panel(t.law.title,details(lawFields(t)),more("Compare with day "+comparisonDay(data.day),details(data.previous_realm?.realm?lawFields({law:data.previous_law,...data.previous_realm}):data.previous_law)));
  const fields={resources:{common_store:t.store,food_made:t.food_made,"Town coins":t.store.coins??0,"Tax from each day's wage":(t.law.tax??0)+" of 2 coins",...(t.law.tax==null?{}:{"Town coins pay for":s.spending||"town buildings"}),treasury:s.treasury},environment:{weather:t.weather,fields:t.fields,...t.environment,land:s.land},contracts:s.contracts?.map(({id,left,origin,pay,...c})=>({title:c.by+" → "+c.to,...c,...(pay?{pay:Object.entries(pay).map(([k,n])=>n+" "+k).join(", ")||"nothing"}:{left})})),institutions:{discoveries:s.discoveries,customs:s.customs},factions:{movements:s.movements,alliances:t.alliances},elections:realmOf(t)?{...court(t),Elections:"None while the kingdom lasts"}:{method:t.law.method??"majority",leader:t.law.leader,council:t.law.council,posts:t.law.posts}};
  if(k==="institutions"&&s.buildings)return div("",panel("Town buildings",div("cards",s.buildings.map(building))),panel("Day "+data.scope,details(fields[k])));

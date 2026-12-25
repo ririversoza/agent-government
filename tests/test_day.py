@@ -84,7 +84,7 @@ class Trading(DayTests):
 
 
 class Secrets(DayTests):
-    WORDS = ("secretly", "Sets the weather", "Brings in", "HIDDEN", "changes_weather", "people_arriving", "Lets a plague", "plague_in_days")
+    WORDS = ("secretly", "Sets the weather", "Brings in", "HIDDEN", "changes_weather", "people_arriving", "Lets a plague", "plague_in_days", "Sends delegates", "visitors_")
 
     def storm(self, **more):
         return FakeModel(**{"changes_weather": "yes", "weather": "storm", "starts_in_days": 0, "lasts_days": 2,

@@ -394,6 +394,10 @@ def observe(town, day, kind, speaker, text, data):
         "deal",
         "arrival",
         "ruling",
+        "guests",
+        "threat",
+        "raid",
+        "peace",
     }:
         return
     for p in town.people:
@@ -433,6 +437,10 @@ def observe(town, day, kind, speaker, text, data):
                 practice(m, "persuasion", day)
                 shift(m["emotions"], pride=24)
                 shift(m["traits"], confidence=2)
+        if kind in ("threat", "raid"):
+            react(m, day, "war", fear=14, anxiety=12)
+        if kind == "peace":
+            react(m, day, "war", relief=18)
         if kind == "theft":
             react(m, day, "missing goods", anxiety=7, outrage=10)
         if kind == "trade" and " gives " in text:
@@ -457,7 +465,7 @@ def observe(town, day, kind, speaker, text, data):
             96
             if kind in ("death", "birth", "home") and (p.name in text or subject in m["bonds"])
             else 72
-            if kind in ("law", "verdict", "theft")
+            if kind in ("law", "verdict", "theft", "threat", "raid", "peace")
             else 40,
             f"{speaker} said" if _in_their_words(kind, text) else "public record",
         )

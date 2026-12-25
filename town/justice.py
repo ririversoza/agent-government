@@ -2,7 +2,7 @@
 from collections import Counter
 from dataclasses import replace
 
-from town import realm
+from town import abroad, realm
 from town.government import holder, in_power
 from town.world import STORE, Law, Town, add_items, listing
 
@@ -26,12 +26,13 @@ PUNISHMENTS = {              # mildest first, so a tie picks the milder one
 
 def steal(town: Town, thief: str, victim: str, item: str, luck) -> tuple:
     """Take up to 3 of one item in secret. Returns (town, how many, who saw it or None)."""
-    owner = town.store if victim == STORE else getattr(town.person(victim), "items", {})
+    guest = victim in abroad.guests(town)
+    owner = town.store if victim == STORE else abroad.belongings(town, victim) if guest else getattr(town.person(victim), "items", {})
     amount = min(MOST_STOLEN, owner.get(item, 0)) if victim != thief else 0
     if not amount:
         return town, 0, None
     left = add_items(owner, {item: -amount})
-    town = replace(town, store=left) if victim == STORE else town.with_person(replace(town.person(victim), items=left))
+    town = replace(town, store=left) if victim == STORE else abroad.rob(town, victim, item, amount) if guest else town.with_person(replace(town.person(victim), items=left))
     person = town.person(thief)
     town = town.with_person(replace(person, items=add_items(person.items, {item: amount}), thefts=person.thefts + 1))
     others = [name for name in town.names() if name != thief]

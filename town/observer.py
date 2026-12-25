@@ -3,7 +3,7 @@ import json
 import re
 
 from town import projects
-from town.record import pack, read_town, unpack
+from town.record import NOT_IN_COMMUNITY, pack, read_town, unpack
 
 COLLECTIONS = {
     "laws": ("law", "proposal", "result","count","vote"),
@@ -12,12 +12,11 @@ COLLECTIONS = {
     "contracts": ("pledge","trade","refusal"),
     "institutions": ("project","built","tax","appeal","culture","alliance"),
     "factions": ("alliance","election","rally","recall"),
-    "timeline": ("birth","death","home","arrival","law","election","recall","theft","verdict","trial","pledge","project","built","fire","appeal","culture","alliance","weather","warning","illness"),
+    "timeline": ("birth","death","home","arrival","law","election","recall","theft","verdict","trial","pledge","project","built","fire","appeal","culture","alliance","weather","warning","illness","guests","threat","raid","peace"),
+    "abroad": ("guests","guest_talk","threat","raid","peace"),
 }
 PRIVATE = {"notes","instructions","ties","thefts","mood","connections","items","start_items","given"}
 
-
-NOT_IN_COMMUNITY=("minds","education","kingdom_from")      # the last is the clerk's secret until its day comes
 
 def archive(db,town):
     # Keep enough state for historical profiles without duplicating event diaries.

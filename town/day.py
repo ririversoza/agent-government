@@ -2,7 +2,7 @@
 import re
 from dataclasses import asdict, replace
 
-from town import strategy, consequences, civic, environment, evenings, learning, mind, dealings, offices, prompts as p
+from town import abroad, strategy, consequences, civic, delegates, environment, evenings, learning, mind, dealings, offices, prompts as p
 from town.agents_file import edit_lines
 from town.brain import BadReply
 from town.danger import find_dangers
@@ -14,7 +14,7 @@ from town.stories import has_no_proof, proof_fits, talks_past
 from town import day_off, fires, hire, night_market, projects, realm, royals, shop, sickness, supper, taxes
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import PRODUCT, REST, do_work, live_night, possible_work, trade
-from town.world import STORE, count_approvals, is_day_off, is_market_night, leading_plans, make_law, runoff_winner
+from town.world import STORE, count_approvals, is_day_off, is_market_night, leading_plans, make_law, runoff_winner, shorten
 
 CLERK, BOARD, TOWN = "Clerk", "Notice board", "Town"
 DIARY_PAGES, PAGES_TO_FOLD = 10, 5
@@ -25,12 +25,12 @@ DEATH_WORDS = re.compile(
     r"|(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)?"
     r"|claimed by ((the|a|an) )?(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness))\b", re.IGNORECASE)
 MOST_HEARD, MOST_PROMPT = 12_000, 24_000     # characters of today's talk, and of everything, so it always fits the model
-NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall", "built", "appeal")     # on a long day these are kept and old talk is dropped
+NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall", "built", "appeal", "guests", "threat", "peace")     # on a long day these are kept and old talk is dropped
 
 
 def words(text: str) -> str:
     """Clean up something the model wrote. One line only, so nobody can fake a line from the board or the clerk."""
-    return " ".join(text.split())[:LONGEST_SPEECH]
+    return shorten(" ".join(text.split()), LONGEST_SPEECH)
 
 
 class Day:
@@ -160,6 +160,12 @@ class Day:
             start = first + reply["kingdom_in_days"]
             self.town = replace(self.town, society={**self.town.society, "kingdom_from": start})
             did.append(f"Lets the town become a kingdom on day {start}")
+        if reply["visitors"] == "yes":
+            start = first + reply["visitors_in_days"]
+            self.town, plan = abroad.plan_visit(self.town, start, reply["visitors_from"], reply["visitors_count"], reply["visitors_stay_days"],
+                                                reply["visitors_gift"], reply["visitors_purpose"], "" if arriving else reply["name"])
+            did.append(f"Sends delegates from {plan['from']}, {plan['count']} in all, on day {start} for {plan['stay']} day{'' if plan['stay'] == 1 else 's'}" if plan
+                       else "Would send delegates, but too many are already on their way")
         if reply["plague"] == "yes":
             start = first + reply["plague_in_days"]
             self.town = sickness.call_plague(self.town, start)
@@ -184,6 +190,7 @@ class Day:
             self.changes.append(f"{person.name} the {person.job} arrived")
         self._fall_ill()
         dealings.merchant_arrives(self)
+        delegates.morning(self)
         self._warn()
 
     def _fall_ill(self):
@@ -202,6 +209,7 @@ class Day:
             if not self.warned & {(danger.name, True), (danger.name, danger.today)}:
                 self.warned.add((danger.name, danger.today))
                 self._public("warning", CLERK, f"Warning: {danger.text()}", asdict(danger))
+        delegates.warn(self)
 
     # --- the meeting ------------------------------------------------------------------------------------
 
@@ -495,14 +503,8 @@ class Day:
         facts = [report.text() for report in reports]
         facts += [f"{name} gave {p.listing(gift)} to the common store." for name, gift in given.items()]
         self._public("work", TOWN, "\n".join(facts), [asdict(r) for r in reports])
-        for name, job, day, cause in self.town.dead:
-            if day == self.day and before.person(name):       # not those who died of old age at dawn
-                self.died.append((before.person(name), day, cause))
-                self._public("death", TOWN, f"{name} the {job} has died of {cause}. "
-                             f"{dealings.inheritance(before, before.person(name))}")
-                before = before.without(name)       # so the next one's things go to someone still living
-                self.changes.append(f"{name} died of {cause}")
-                facts.append(f"{name} died of {cause}.")
+        facts += self._announce_deaths(before)
+        facts += delegates.raid_tonight(self, works)
         did = {report.name: report.did for report in reports}
         for name, work in works.items():
             if work.kind == "heal" and work.target != name and did[name] == f"chose to {work.told(name)}":
@@ -511,6 +513,19 @@ class Day:
         self._show()
         if not is_market_night(self.day):       # on market nights they have talked all evening
             evenings.supper_talk(self, {report.name for report in reports if report.ate})
+
+    def _announce_deaths(self, before) -> list:
+        """Tell everyone who has died since the town was as in `before`. Returns the same as short facts."""
+        facts = []
+        for name, job, day, cause in self.town.dead:
+            if day == self.day and before.person(name):       # not those who died of old age at dawn
+                self.died.append((before.person(name), day, cause))
+                self._public("death", TOWN, f"{name} the {job} has died of {cause}. "
+                             f"{dealings.inheritance(before, before.person(name))}")
+                before = before.without(name)       # so the next one's things go to someone still living
+                self.changes.append(f"{name} died of {cause}")
+                facts.append(f"{name} died of {cause}.")
+        return facts
 
     def _show(self):
         """Refresh the cards on the page. Not a save: only `finish_day` moves the town forward."""
@@ -526,7 +541,7 @@ class Day:
         learning.reflect(self.town, self.town.person(name), reply)
         fires.change(self, name, reply.get("fire", "stay"))
         projects.spend_evening(self, name, reply)
-        page = f"Day {self.day}: {words(reply['diary'])[:250]}"
+        page = f"Day {self.day}: {shorten(words(reply['diary']), 250)}"
         self._private("diary", name, words(reply["diary"]))
         person = self.town.person(name)
         lines, change = edit_lines(person.instructions, reply["edit"], reply["line"], reply["text"])
@@ -537,7 +552,7 @@ class Day:
             old = list(person.diary[:PAGES_TO_FOLD])
             folded = self._turn(self._as(name), p.story_task(person, old), {"story": p.TEXT})
             if folded:
-                person = replace(person, story=words(folded["story"])[:600])
+                person = replace(person, story=shorten(words(folded["story"]), 600))
             person = replace(person, diary=person.diary[PAGES_TO_FOLD:])
         self.town = self.town.with_person(person)
         self._show()
@@ -561,6 +576,7 @@ class Day:
         phase("Meeting", self.day)
         off = is_day_off(self.day)
         day_off.spend(self) if off else self._meet()
+        delegates.receive(self)
         self._show()
         fires.gather(self)
         self._show()
@@ -575,6 +591,7 @@ class Day:
         self._show()
         phase("Night", self.day)
         self._night(self.works)
+        delegates.farewell(self)
         phase("Diary", self.day)
         offices.write_record(self)
         dealings.evening(self, {name: self._remember(name) for name in self.town.names()})

@@ -193,6 +193,17 @@ def tidy(text) -> str:
     return " ".join(str(text).replace('"', "'").split())
 
 
+def shorten(text: str, longest: int) -> str:
+    """Never more than `longest` characters, and never cut off in the middle of a sentence if one ends in the second half."""
+    if len(text) <= longest:
+        return text
+    kept = text[:longest]
+    ends = [i for i, c in enumerate(kept) if c in ".!?" and (text[i + 1] in " \"'”’" if i + 1 < len(text) else True)]
+    if ends and ends[-1] >= longest // 2:
+        return kept[:ends[-1] + 1]
+    return kept[:longest - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+
 def make_law(author: str, reply: dict, day: int) -> Law:
     """Turn an agent's proposal into a law, or raise ValueError saying what is wrong."""
     title, rule = (tidy(reply.get(key, "")) for key in ("title", "rule"))

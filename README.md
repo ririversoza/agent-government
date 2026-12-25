@@ -272,6 +272,38 @@ the verdict, and what that person did and ate in their last five days.
 
 **While you were away** appears when you come back after at least one finished day: big news, and the worst fight.
 
+## Other towns
+
+An announcement can bring delegates for one to three days, for example "Two delegates from Highmere will visit tomorrow for two days. They bring
+timber and want to know who the heirs are." If you leave something out, the town makes it up. Each delegate is an agent with a name and a manner
+of their own. They do not live in the town, so they cannot vote or work. Their gift goes to the common store.
+
+The leader or crown is the host. Without one it is the storekeeper, or else whoever has lived there longest. Each day the host decides about supper
+(2 food for each guest) and a place at the fire, and on the last day about a gift to take home. If the host leaves out supper or the fire, one
+neighbour may step in. Each delegate asks one person a question every day.
+
+When they leave, their town makes up its mind. Its view goes from -10 to +10 and starts at 0.
+
+| What happened | Points |
+|---|---|
+| Supper every day / on some days / never | +2 / 0 / -3 |
+| A place at a fire every day / on some days / never | +1 / 0 / -2 |
+| Something to take home: 3 or more / less | +2 / +1 |
+| A delegate was robbed once / more often | -4 / -6 |
+| What the delegates thought of the talks | -2 to +2 |
+
+At -5 or less the other town threatens war. What the delegates thought of the talks can never tip it over that line alone.
+
+- **The threat.** A messenger comes the next morning. There are at least 3 days before the first raid.
+- **Peace.** The host can pay 1 food, timber or coin for each person in the town, and at least 8, from the common store. Delegates from that town who are treated
+  well end the war too, and there are no raids while they are there.
+- **Raids.** At most three, at least three days apart and never on a day off. Everyone hears of a raid that morning and may choose to stand guard. With 1 guard for every 4
+  people, and at least 2, the raiders are driven off and each guard loses 1 health. With fewer, each guard loses 3 and the raiders take food and timber from the
+  common store.
+- **Deaths.** Only guards can die in a raid, and only someone who was named in a public warning that day. Anyone else is left with at least 1 health.
+
+The page shows all of this under **Other towns**.
+
 ## Backups
 
 The town is copied once a day to `data/backups/`, and the last 14 copies are kept. The page shows the latest one. To go
@@ -294,6 +326,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/prompts.py` | Everything the agents are told |
 | `town/government.py`, `town/offices.py` | Who holds which post, elections and rallies, and the turns of each office |
 | `town/realm.py`, `town/royals.py` | The rules of a kingdom, and the turns of its crown and council |
+| `town/abroad.py`, `town/delegates.py`, `town/delegate_prompts.py` | Other towns: the rules for visits and war, the turns they bring, and what delegates are told |
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
 | `town/evenings.py` | Talk around the fire after supper, and what two people do with an evening together |
 | `town/night_market.py` | Stalls, haggling and talk every 3rd evening |

@@ -1,6 +1,7 @@
 """The first townspeople, and the newcomers who arrive when someone dies."""
 from dataclasses import replace
 
+from town import abroad
 from town.agents_file import folder_name
 from town.character import FIRST_WORDS
 from town.weather import day_luck
@@ -66,7 +67,7 @@ def call_newcomers(town: Town, count: int, jobs, name: str, day: int) -> tuple:
 def free_name(town: Town, wished: str = "") -> tuple:
     """A name nobody has had before, so the living and the dead are never mixed up. Returns (name, next number)."""
     used = {folder_name(n).lower() for n in (STORE, *RESERVED, *town.names(), *(d[0] for d in town.dead), *(g[0] for g in town.gone),
-                                       *town.lineage)}
+                                       *town.lineage, *abroad.names_met(town))}
     if wished and folder_name(wished).lower() not in used:
         return wished, town.newcomers
     number = town.newcomers

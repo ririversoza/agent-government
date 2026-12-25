@@ -11,7 +11,7 @@ from town.government import (after_recall, first_round, hold_election, holder, i
 from town.weather import day_luck
 from town.supper import is_fair_refusal
 from town.work import store_queue
-from town.world import tidy
+from town.world import shorten, tidy
 
 CLERK = "Clerk"
 
@@ -205,8 +205,17 @@ def write_record(day):
         return
     title = title_of(day.town.law, "secretary")
     task, fields = p.record_task(day.town, title, day.night_facts)
-    reply = day._turn(day._as(secretary), task, fields, day.no_invented_deaths("record", bool(day.town.dead)))
-    if reply and day.clean(reply["record"]):
-        text = tidy(day.clean(reply["record"]))[:p.LONGEST_RECORD]
+    honest, tries = day.no_invented_deaths("record", bool(day.town.dead)), []
+
+    def check(reply):
+        honest(reply)
+        tries.append(reply)
+        if len(tidy(reply["record"])) > p.LONGEST_RECORD and len(tries) == 1:       # ask once more; after that the end is left out
+            raise ValueError("the record is too long; shorten the old days and keep today")
+        return reply
+
+    reply = day._turn(day._as(secretary), task, fields, check) or (tries[-1] if tries else None)
+    if reply and tidy(reply["record"]):
+        text = shorten(tidy(reply["record"]), p.LONGEST_RECORD)
         day.town = replace(day.town, chronicle=text, chronicle_by=secretary, chronicle_day=day.day)
         day._public("chronicle", secretary, text)

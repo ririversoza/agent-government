@@ -1,6 +1,6 @@
 """Contextual work advice. The model can take the recommendation or choose another job."""
 
-from town import fires, supper
+from town import abroad, fires, supper
 from town.projects import FUEL_DAYS
 from town.pledges import work_owed_by
 from town.weather import season_of
@@ -59,6 +59,9 @@ def advice(town, person, jobs):
         if (work.kind, work.target) in agreed and has_food:
             score += 40
             reason = "a contract to keep"
+        if work.kind == abroad.DEFEND:
+            score += 10 + (traits["courage"] + traits["loyalty"]) / 6 if person.health > abroad.HARM_BEATEN + 2 else -40
+            reason = "the town is in danger tonight" if person.health > abroad.HARM_BEATEN + 2 else "too weak to fight"
         if work.kind == "rest":
             score += (100 - m["needs"]["energy"]) / 6 + e["stress"] / 8 - 10
             reason = "fatigue"

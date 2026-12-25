@@ -1,9 +1,9 @@
 """Everything the agents are told.
 
-SECRET: only `clerk_secret_role` may mention that the clerk controls weather, plagues and arrivals.
+SECRET: only `clerk_secret_role` may mention that the clerk controls weather, plagues, arrivals and delegates.
 Nothing a townsperson sees, and nothing the clerk says in public, may be built from it.
 """
-from town import civic, fires, learning, mind, projects, realm, shop, supper, taxes
+from town import abroad, civic, fires, learning, mind, projects, realm, shop, supper, taxes
 from town.pledges import JOBS
 from town.agents_file import EDITS, LONGEST_LINE, MOST_LINES, numbered
 from town.character import nature_of
@@ -21,7 +21,7 @@ from town.world import (COOKING_TIMBER, DAY_OFF_EVERY, MARKET_EVERY, ELECTION_EV
 
 MOST_ORDERS = MOST_SERVED_FIRST = 3
 ORDERS = ("farm", "forage", "cut timber", "gather herbs")     # jobs anyone can always do
-LONGEST_RECORD = 600
+LONGEST_RECORD = 900
 ARRIVING = {job: f"{job}s_arriving" for job in JOB_ITEMS}
 TEXT = {"type": "string"}
 YES_NO = {"type": "string", "enum": ["yes", "no"]}
@@ -46,7 +46,7 @@ def _own_illness(person) -> str:
             "nights. ")
 
 
-def _homes(town, day: int) -> str:
+def homes(town, day: int) -> str:
     """What anyone can see of homes and children. Nothing here explains how they come about."""
     pairs = [f"{a.name} and {a.partner} share a home" for a in town.people if partner_of(town, a.name) and a.name < a.partner]
     young = [f"{c.name} (age {c.age(day)}, child of {' and '.join(c.parents)})" for c in town.children]
@@ -78,7 +78,7 @@ def situation(town, day: int, stage: str = supper.BEFORE) -> str:
     return (f"It is day {day}, {season_of(day)}. Weather today: {WEATHER[town.weather]}. "
             f"The common store holds {listing(town.store)}. "
             f"People: {', '.join(f'{p.name} the {p.job} (age {p.age(day)}, {looks(p)}, {'has a' if p.shelter else 'no'} shelter)' for p in town.people)}. "
-            f"{_homes(town, day)} {_merchant(day)} {_days_off(day)} {_market_nights(day, stage)} {fires.described(town)} {projects.described(town)} {taxes.described(town)} "
+            f"{homes(town, day)} {_merchant(day)} {_days_off(day)} {_market_nights(day, stage)} {fires.described(town)} {projects.described(town)} {taxes.described(town)} {abroad.described(town)} "
             f"The law: {law}" + (f" Recently died: {dead}." if dead else " Nobody has died in this town.") +
             (f" Banished: {', '.join(name for name, _ in town.gone[-3:])}." if town.gone else "") + record)
 
@@ -123,7 +123,7 @@ def clerk_public_role(town, day: int) -> str:
 
 def clerk_secret_role() -> str:
     kinds = "; ".join(f"{k} = {v}" for k, v in WEATHER.items())
-    return ("You secretly decide the weather, plagues, who moves to a tiny town and whether it becomes a kingdom. You only act when a public announcement "
+    return ("You secretly decide the weather, plagues, who moves to a tiny town, which delegates of other towns visit it and whether it becomes a kingdom. You only act when a public announcement "
             f"says or clearly suggests it. Weather kinds: {kinds}. Snow or cold means frost. Good weather means clear. Flooding means flood. "
             f"New people can be a {', a '.join(JOB_ITEMS)}, or any. If the announcement is about something else, "
             "change nothing.")
@@ -136,15 +136,23 @@ def secret_task(notice: str, town, earliest: str) -> tuple:
             f"starts_in_days: the days until it starts, up to {MAX_WAIT}. 0, meaning {earliest}, only if it is here now or gives "
             f"no time; 'in two days' is {2 if earliest == 'today' else 1}. "
             f"lasts_days: how long it goes on, 1 to {MAX_LENGTH}; 'for six days' is 6. "
-            f"people_arriving: how many people it says will come to live here, 0 if none. The town has "
+            f"people_arriving: how many people it says will come to live here for good, 0 if none. People who only visit do not count."
+            f" The town has "
             f"{len(town.people)} people and room for {LARGEST_TOWN}. {', '.join(ARRIVING.values())}: how many of them have each job. 'A doctor and two builders' is {ARRIVING['doctor']} 1 and {ARRIVING['builder']} 2. Use 0 for a job it does not name. name: a name only if the "
             "announcement gives one, otherwise nobody. plague: yes only if it says a plague, epidemic or other sickness that "
-            f"spreads is here or on its way. plague_in_days: the days until it starts, up to {MAX_WAIT}, counted like starts_in_days. kingdom: yes only if it says the town becomes a kingdom or a monarchy, or gets a king or a queen. A king in a story, a joke or another land is a no. kingdom_in_days: the days until then, up to {MAX_WAIT}, counted like starts_in_days. why: one short sentence.")
+            f"spreads is here or on its way. plague_in_days: the days until it starts, up to {MAX_WAIT}, counted like starts_in_days. kingdom: yes only if it says the town becomes a kingdom or a monarchy, or gets a king or a queen. A king in a story, a joke or another land is a no. kingdom_in_days: the days until then, up to {MAX_WAIT}, counted like starts_in_days. "
+            "visitors: yes only if it says that delegates, envoys, ambassadors, guests or other visitors come to the town for a while. People who move here, a merchant and raiders are a no. "
+            f"visitors_from: the town or land they come from, or nobody if it does not say. visitors_count: how many, 1 to {abroad.MOST_GUESTS}; {min(2, abroad.MOST_GUESTS)} if it does not say. "
+            f"visitors_in_days: the days until they come, up to {MAX_WAIT}, counted like starts_in_days. visitors_stay_days: how many days they stay, 1 to {abroad.LONGEST_STAY}; 2 if it does not say. "
+            "visitors_gift: what they bring, none only if it says they bring nothing, or any if it does not say. visitors_purpose: why they come and what they will ask about, in a few words that start with to, "
+            "using only what the announcement says, or none if it does not say. why: one short sentence.")
     fields = {"why": TEXT, "changes_weather": YES_NO, "weather": choice(WEATHER), "starts_in_days": whole(0, MAX_WAIT),
               "lasts_days": whole(1, MAX_LENGTH), "people_arriving": whole(0, LARGEST_TOWN),
               **{field: whole(0, LARGEST_TOWN) for field in ARRIVING.values()}, "name": TEXT,
               "plague": YES_NO, "plague_in_days": whole(0, MAX_WAIT),
-              "kingdom": YES_NO, "kingdom_in_days": whole(0, MAX_WAIT)}
+              "kingdom": YES_NO, "kingdom_in_days": whole(0, MAX_WAIT),
+              "visitors": YES_NO, "visitors_from": TEXT, "visitors_count": whole(1, abroad.MOST_GUESTS), "visitors_in_days": whole(0, MAX_WAIT),
+              "visitors_stay_days": whole(1, abroad.LONGEST_STAY), "visitors_gift": choice(("any", "none", *ITEMS)), "visitors_purpose": TEXT}
     return task, fields
 
 
@@ -284,14 +292,18 @@ def orders_task(town, others: list) -> tuple:
             f"store holds {town.store.get('food', 0)}. {supper.needs(town)} One job brings one thing, so an order can cost someone their own supper. Cooking burns {COOKING_TIMBER * len(fires.every_fire(town))} timber a day and the store holds {town.store.get('timber', 0)}. Only farm and forage bring food; herbs heal but nobody can eat them. person_1 to person_{MOST_ORDERS}: a name, or nobody. job_1 to "
             f"job_{MOST_ORDERS}: their job. speech: say why, in one sentence. "
             f"The town has {town.store.get('coins', 0)} coins in its common store, from the tax and from sales. spend_tax: what they pay for from now on: {'; '.join(f'{k} = {v}' for k, v in taxes.SPENDING.items())}. Now it is {taxes.spending(town)}.")
-    fields = {"speech": TEXT, "spend_tax": choice(taxes.SPENDING)}
+    fields, jobs = {"speech": TEXT, "spend_tax": choice(taxes.SPENDING)}, ORDERS
+    enemy = abroad.raid_by(town, town.day)
+    if enemy:
+        jobs = (abroad.DEFEND, *ORDERS)
+        task += f" {abroad.DEFEND}: {abroad.guard_duty(town, enemy)}."
     spare, need = projects.spare_timber(town), projects.need_timber(town)
     if spare and need:
         task += (f" The store has {spare} timber to spare, beyond {projects.FUEL_DAYS} days of cooking for the whole town. You may send some of it to one town building: {'; '.join(f'{projects.named(name)} still needs {n} timber' + (f' and {projects.missing(town, name)["help"]} help' if projects.missing(town, name)["help"] else '') for name, n in need.items())}. "
                  "build_with_store: which building, or none. store_timber_sent: how much. Everyone will hear of it, and it is your choice.")
         fields |= {"build_with_store": choice([projects.NONE, *need]), "store_timber_sent": whole(0, min(spare, projects.LONGEST))}
     for i in range(MOST_ORDERS):
-        fields |= {f"person_{i + 1}": choice(["nobody", *others]), f"job_{i + 1}": choice(ORDERS)}
+        fields |= {f"person_{i + 1}": choice(["nobody", *others]), f"job_{i + 1}": choice(jobs)}
     return task, fields
 
 
@@ -457,7 +469,7 @@ def work_task(jobs: dict, person, town, others: list, contracts=(), works=None) 
             f"{buying}{trading}steal_from: someone to steal from today, or nobody. Your nature and your needs decide, not good manners. A thief takes up to "
             f"{MOST_STOLEN} of steal_item from someone, may be seen, and can be put on trial. thought: your honest private reason, one sentence. "
             f"Predict chance 0-100 of completing work, eating fully and avoiding injury (-1 uses past rates), and theft_chance for obtaining goods. {initiative}")
-    return task, {"thought": TEXT, "work": choice(jobs), **store_fields, **trade_fields, "steal_from": choice(["nobody", *others]), "steal_item": choice(ITEMS),
+    return task, {"thought": TEXT, "work": choice(jobs), **store_fields, **trade_fields, "steal_from": choice(["nobody", *others, *abroad.guests(town)]), "steal_item": choice(ITEMS),
                   "theft_chance": whole(-1, 100), "chance": whole(-1, 100), **initiative_fields}
 
 
