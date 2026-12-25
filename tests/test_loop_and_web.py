@@ -244,6 +244,11 @@ class Web(Base):
     def test_announce_and_pause(self):
         self.assertEqual(self.call("POST", "/api/announce", {"text": " Rain  soon "})[0], 200)
         self.assertEqual(self.record.waiting_notices()[0]["text"], "Rain soon")
+        self.assertEqual(self.call("POST", "/api/sudden", {"event": "storm"})[0], 200)
+        self.assertEqual(json.loads(self.call("GET", "/api/live")[1])["sudden"]["waiting"], ["storm"])
+        self.assertEqual([self.call("POST", "/api/sudden", {"event": e})[0] for e in ("storm", "earthquake", 5)], [400, 400, 404])
+        self.assertEqual(self.call("POST", "/api/sudden", {"event": "storm", "cancel": True})[0], 200)
+        self.assertEqual(self.call("POST", "/api/sudden", {"event": "storm"}, Origin="https://evil.example")[0], 403)
         self.assertEqual(self.call("POST", "/api/pause", {"paused": True})[0], 200)
         self.assertTrue(self.record.is_paused())
 

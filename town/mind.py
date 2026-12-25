@@ -401,6 +401,7 @@ def observe(town, day, kind, speaker, text, data):
         "raid",
         "peace",
         "dice",
+        "sudden",
     }:
         return
     for p in town.people:
@@ -442,6 +443,8 @@ def observe(town, day, kind, speaker, text, data):
                 shift(m["traits"], confidence=2)
         if kind in ("threat", "raid"):
             react(m, day, "war", fear=14, anxiety=12)
+        if kind == "sudden":
+            react(m, day, "sudden events", **({"fear": 12, "anxiety": 10} if data["bad"] else {"happiness": 12, "hope": 10}))
         if kind == "peace":
             react(m, day, "war", relief=18)
         if kind == "theft":
@@ -468,7 +471,7 @@ def observe(town, day, kind, speaker, text, data):
             96
             if kind in ("death", "birth", "home") and (p.name in text or subject in m["bonds"])
             else 72
-            if kind in ("law", "verdict", "theft", "threat", "raid", "peace")
+            if kind in ("law", "verdict", "theft", "threat", "raid", "peace", "sudden")
             else 40,
             f"{speaker} said" if _in_their_words(kind, text, speaker) else "public record",
         )

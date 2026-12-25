@@ -143,7 +143,8 @@ def _browse(day, name: str, stalls: dict, unwell: set, chats: dict):
     if not to_visit:
         return None
     gamblers = [n for n in dice.players(day, name) if n in to_visit]
-    task, fields = p.browse_task(day.town, person, {n: stall.text() for n, stall in on_sale.items()}, to_visit, busy, (CHAT, BUY, HAGGLE), gamblers)
+    most = dice.most_to_lose(day.town, name)
+    task, fields = p.browse_task(day.town, person, {n: stall.text() for n, stall in on_sale.items()}, to_visit, busy, (CHAT, BUY, HAGGLE), gamblers, most)
 
     def check(reply):
         if reply["visit"] == NOBODY:

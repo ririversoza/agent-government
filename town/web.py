@@ -4,6 +4,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from town import sudden
+
 PAGE = Path(__file__).parent.parent / "page"
 FILES = {"/": ("desk.html", "text/html"), "/classic": ("index.html","text/html"),
          "/desk.css": ("desk.css","text/css"),"/desk.js": ("desk.js","text/javascript"),
@@ -86,7 +88,8 @@ class Handler(BaseHTTPRequestHandler):
                 "model": self.server.loop.model_label,
                 "backup": self.server.loop.backup,
                 "news_version": record.news_version(),
-                "waiting": record.waiting_notices()}
+                "waiting": record.waiting_notices(),
+                "sudden": {"buttons": sudden.buttons(), "waiting": [row["event"] for row in record.waiting_sudden()]}}
 
     def _day(self, record, query):
         day = record.day(_number(query, "day"))
@@ -151,6 +154,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/announce" and isinstance(body.get("text"), str):
             record.post_notice(body["text"])
+        elif path == "/api/sudden" and isinstance(body.get("event"), str):
+            (record.cancel_sudden if body.get("cancel") is True else record.post_sudden)(body["event"])
         elif path == "/api/pause" and isinstance(body.get("paused"), bool):
             self.server.loop.control(record, {"mode":"pause" if body["paused"] else "resume"})
         elif path == "/api/control":

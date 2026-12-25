@@ -212,3 +212,10 @@ dialog.quick{margin:0 0 0 auto;border-radius:0;height:100dvh;max-height:none;wid
 .market-figures{grid-template-columns:repeat(3,1fr)}
 .market-figures>div+div{border-color:#ffffff26}
 .stall-goods{display:block;margin-top:12px;font:500 20px/1.2 var(--font-display);color:#ffd98c!important}
+
+.sudden{border-top:1px solid var(--border);margin-top:20px;padding-top:16px}
+.sudden-group{margin:12px 0}
+.sudden-name{display:block;color:var(--muted);margin-bottom:6px}
+.sudden .tools{display:flex;flex-wrap:wrap;gap:8px}
+.sudden button{min-height:44px}
+.sudden-pick{border:1px solid var(--border-strong);border-radius:8px;margin-top:14px}

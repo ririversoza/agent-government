@@ -11,7 +11,7 @@ from town.market import food_count
 from town.pledges import work_owed_by
 from town.people import call_newcomers, welcome_newcomers
 from town.stories import has_no_proof, proof_fits, talks_past
-from town import day_off, fires, hire, night_market, projects, realm, royals, shop, sickness, supper, taxes
+from town import day_off, fires, hire, night_market, projects, realm, royals, shop, sickness, sudden, supper, taxes
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import PRODUCT, REST, do_work, live_night, possible_work, trade
 from town.world import STORE, count_approvals, is_day_off, is_market_night, leading_plans, make_law, runoff_winner, shorten
@@ -25,7 +25,7 @@ DEATH_WORDS = re.compile(
     r"|(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness)( (is|has|have|had|still|also|finally|then|soon|nearly))* claim(s|ed|ing)?"
     r"|claimed by ((the|a|an) )?(starvation|hunger|famine|winter|cold|frost|storm|flood|plagues?|fevers?|sickness))\b", re.IGNORECASE)
 MOST_HEARD, MOST_PROMPT = 12_000, 24_000     # characters of today's talk, and of everything, so it always fits the model
-NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall", "built", "appeal", "guests", "threat", "peace")     # on a long day these are kept and old talk is dropped
+NEVER_CUT = ("notice", "weather", "arrival", "illness", "warning", "law", "food_count", "needs", "day_off", "merchant", "verdict", "stall", "built", "appeal", "guests", "threat", "peace", "sudden")     # on a long day these are kept and old talk is dropped
 
 
 def words(text: str) -> str:
@@ -178,6 +178,7 @@ class Day:
     def _wake(self):
         self._read_board()
         dealings.pass_the_years(self)
+        struck = sudden.strike(self, dawn=True)
         self.town, new = welcome_newcomers(self.town, self.day)
         self.town = replace(self.town, weather=weather_for(self.town, self.day), day=self.day)
         mind.dawn(self.town)
@@ -186,6 +187,7 @@ class Day:
         self._show()
         self._public("weather", TOWN, f"Day {self.day}, {season_of(self.day)}. The weather is {WEATHER[self.town.weather]}.",
                      {"weather": self.town.weather})
+        sudden.tell(self, struck)
         for person in new:
             self._public("arrival", TOWN, f"{person.name}, a {person.job}, arrives to live in the town.")
             self.changes.append(f"{person.name} the {person.job} arrived")
@@ -579,6 +581,7 @@ class Day:
         phase("Meeting", self.day)
         off = is_day_off(self.day)
         day_off.spend(self) if off else self._meet()
+        sudden.after_meeting(self)
         delegates.receive(self)
         self._show()
         fires.gather(self)

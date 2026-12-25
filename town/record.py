@@ -10,6 +10,7 @@ from pathlib import Path
 
 from town import abroad, realm
 from town.agents_file import write_files
+from town.sudden import EVENTS
 from town.work import DayReport
 from town.world import STORE_RULES, town_from_dict, town_to_dict, with_new_jobs
 
@@ -35,6 +36,7 @@ CREATE INDEX IF NOT EXISTS events_by_day ON events(day);
 CREATE INDEX IF NOT EXISTS events_by_kind ON events(kind, id);
 CREATE TABLE IF NOT EXISTS lives(name TEXT, day INTEGER, sample TEXT, archive TEXT, PRIMARY KEY(name, day));
 CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY AUTOINCREMENT, posted TEXT, text TEXT, read_day INTEGER);
+CREATE TABLE IF NOT EXISTS sudden(id INTEGER PRIMARY KEY AUTOINCREMENT, posted TEXT, event TEXT, read_day INTEGER);
 CREATE TABLE IF NOT EXISTS phases(day INTEGER, phase TEXT, first_id INTEGER, PRIMARY KEY(day,phase));
 CREATE TABLE IF NOT EXISTS portraits(day INTEGER, name TEXT, payload BLOB, PRIMARY KEY(day,name));
 CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT);
@@ -200,6 +202,7 @@ class Record:
             self.db.execute("DELETE FROM portraits WHERE day >= ?", (day,))
             self.db.execute("DELETE FROM lives WHERE day >= ?", (day,))
             self.db.execute("UPDATE notices SET read_day = NULL WHERE read_day >= ?", (day,))
+            self.db.execute("UPDATE sudden SET read_day = NULL WHERE read_day >= ?", (day,))
 
     def mark_phase(self, phase, day):
         self._write("INSERT OR REPLACE INTO phases SELECT ?, ?, COALESCE(MAX(id),0)+1 FROM events", (day,phase))
@@ -252,6 +255,30 @@ class Record:
 
     def waiting_notices(self) -> list:
         return self._rows("SELECT id, posted, text FROM notices WHERE read_day IS NULL ORDER BY id")
+
+    # --- sudden events ---
+
+    def post_sudden(self, event: str) -> int:
+        """Each event waits only once, so a double press cannot start two."""
+        if event not in EVENTS:
+            raise ValueError("There is no such event.")
+        if any(row["event"] == event for row in self.waiting_sudden()):
+            raise ValueError("That event is already on its way.")
+        return self._write("INSERT INTO sudden(posted, event) VALUES(?, ?)", (_now(), event))
+
+    def cancel_sudden(self, event: str):
+        with self.db:
+            if not self.db.execute("DELETE FROM sudden WHERE event = ? AND read_day IS NULL", (event,)).rowcount:
+                raise ValueError("It is too late to call that off.")
+
+    def take_sudden(self, day: int, kinds: list) -> list:
+        rows = [row for row in self.waiting_sudden() if row["event"] in kinds]
+        with self.db:
+            self.db.executemany("UPDATE sudden SET read_day = ? WHERE id = ?", [(day, r["id"]) for r in rows])
+        return [r["event"] for r in rows]
+
+    def waiting_sudden(self) -> list:
+        return self._rows("SELECT id, posted, event FROM sudden WHERE read_day IS NULL ORDER BY id")
 
     # --- settings ---
 

@@ -19,7 +19,7 @@ const KINDS = { // kind: [label, look, is it a main event?]
   thought: ["Private thought", "private", false], thinking: ["Thinking", "private", false], diary: ["Diary", "private", false],
   election_call: ["Election called", "news", true], election: ["Election result", "law", true],
   rally: ["Rally", "alarm", true], ruling: ["Clerk's ruling", "news", true], recall: ["Vote on those in power", "law", true],
-  day_off: ["Day off", "news", true], night_market: ["Night market", "news", true], supper: ["Around the fire", "news", true], stall: ["Puts out a stall", "news", true], dice: ["Plays dice", "news", true], order: ["Work orders", "news", true], needs: ["Urgent needs", "news", true], excused: ["Needs to eat first", "news", true], defiance: ["Refuses an order", "alarm", true],
+  day_off: ["Day off", "news", true], night_market: ["Night market", "news", true], supper: ["Around the fire", "news", true], stall: ["Puts out a stall", "news", true], dice: ["Plays dice", "news", true], sudden: ["Sudden event", "news", true], order: ["Work orders", "news", true], needs: ["Urgent needs", "news", true], excused: ["Needs to eat first", "news", true], defiance: ["Refuses an order", "alarm", true],
   serving: ["Shares out scarce food", "news", true], chronicle: ["Official town record", "news", true],
   food_count: ["Food count", "news", true], merchant: ["The merchant", "news", true], deal: ["Deals with the merchant", "news", false],
   theft: ["Theft", "alarm", true], truth: ["The truth", "private", true], accusation: ["Accusation", "alarm", true],
@@ -122,6 +122,7 @@ function participantsOf(event) {
   if (event.kind === "whisper" && typeof event.data === "string") names.add(event.data);
   if (event.kind === "feeling" && typeof event.data === "string") names.add(event.data);
   if ((event.kind === "accusation" || event.kind === "verdict") && Array.isArray(event.data) && event.data[0]) names.add(event.data[0]);
+  if (event.kind === "dice" && Array.isArray(event.data?.players)) event.data.players.forEach((n) => names.add(n));
   if (event.kind === "evening" && Array.isArray(event.data)) event.data.forEach((n) => names.add(n));
   if (event.kind === "rally" && Array.isArray(event.data)) event.data.forEach((n) => names.add(n));
   if (event.kind === "order" && event.data && typeof event.data === "object") Object.keys(event.data).forEach((n) => names.add(n));

@@ -25,15 +25,13 @@ def spend(day):
 def _talk(day, name: str, may_appeal: bool = False) -> str:
     """One person starts a conversation. Returns what they also ask the town for, or no."""
     others = [n for n in day.town.names() if n != name]
-    task, fields = p.free_time_task(day.town, day.town.person(name), others, day.works, dice.players(day, name))
+    task, fields = p.free_time_task(day.town, day.town.person(name), others, day.works, dice.players(day, name), dice.most_to_lose(day.town, name))
     if may_appeal and taxes.appeal_answers(day.town):
         task, fields = task + p.appeal_choice(day.town), {**fields, "appeal": p.choice(taxes.appeal_answers(day.town))}
     said = {}
 
     def check(reply):       # a speech that cannot be used must not cost someone their appeal
         said.update(reply)
-        if reply.get("dice_with", dice.NOBODY) != dice.NOBODY:
-            dice.check(day, name, reply["dice_with"], reply["stake"])
         return day._own_words(name)(reply)
 
     reply = day._turn(day._as(name), task, fields, check)
@@ -49,18 +47,19 @@ def _talk(day, name: str, may_appeal: bool = False) -> str:
     if reply["trade_with"] != "nobody" and reply["give_amount"] > 0:
         day._offer(name, reply)
     rival = reply.get("dice_with", dice.NOBODY)
-    if rival != dice.NOBODY and _still_can(day, name, rival, reply["stake"]):
-        dice.play(day, name, rival, reply["stake"], f"Dice, for {p.in_coins(reply['stake'])} each?")
+    if rival != dice.NOBODY and reply["stake"]:
+        _dice(day, name, rival, reply["stake"])
     return reply.get("appeal", "no")
 
 
-def _still_can(day, name: str, rival: str, stake: int) -> bool:
-    """They may have spent the coins since they chose, on a trade in the same turn."""
+def _dice(day, name: str, rival: str, stake: int):
+    """A game that cannot be played only costs them the game. They may have spent the coins in the same turn."""
     try:
         dice.check(day, name, rival, stake)
-    except ValueError:
-        return False
-    return True
+    except ValueError as error:
+        day._private("trouble", "Town", f"{name} wanted to play dice with {rival}, but could not ({error}).")
+        return
+    dice.play(day, name, rival, stake, f"Dice, for {p.in_coins(stake)} each?")
 
 
 def converse(day, speaker: str, name: str, said: str, remembered_as: str):

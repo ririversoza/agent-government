@@ -164,6 +164,11 @@ class Phone(Base):
         self.assertEqual([post(Origin="http://evil.example"), post(Origin="http://192.168.1.1"), post(**{"Content-Type": "text/plain"})], [403, 403, 415])
         self.assertEqual([post() for _ in range(MOST_WAITING)], [200] * (MOST_WAITING - 1) + [429])
 
+    def test_the_phone_can_set_off_events_but_no_website_can(self):
+        press = lambda **more: self.call("POST", "/api/sudden", '{"event": "storm"}', **more)[0]
+        self.assertEqual([press(Origin="http://evil.example"), press(), press()], [403, 200, 400])
+        self.assertEqual([row["event"] for row in self.record.waiting_sudden()], ["storm"])
+
     def test_a_website_cannot_borrow_the_address(self):
         for host in (f"evil.example:{self.port}", "127.0.0.1:1", "127.0.0.1", f"8.8.8.8:{self.port}", "[::1]", "é"):
             with socket.create_connection(("127.0.0.1", self.port), 5) as link:

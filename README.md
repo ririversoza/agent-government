@@ -83,7 +83,7 @@ This sends the town's words to OpenAI and costs money. On a Mac, save your key o
 
 ## Looking from your phone
 
-Start the town with `--phone`, open System on the page, and open the link there on a phone on the same Wi-Fi. Phones can look and post announcements, but not pause or change anything else. Anyone on the network can do the same, and it is plain http, so use it only on a network you trust. A VPN on the computer can make the address wrong.
+Start the town with `--phone`, open System on the page, and open the link there on a phone on the same Wi-Fi. Phones can look, post announcements and set off sudden events, but not pause or change anything else. Anyone on the network can do the same, and it is plain http, so use it only on a network you trust. A VPN on the computer can make the address wrong.
 
 ## Elections
 
@@ -124,6 +124,13 @@ You can post public announcements on the page or from a terminal.
    one line of their own `AGENTS.md`, note how they feel about someone, and pick who to spend the evening with.
    When two people pick each other, one chooses what they do together and both say something. Only you and the two of them see it.
 
+## Sudden events
+
+The announcement button also opens a row of event buttons: storm, flood, hard frost, plague, a fire or thieves at the common store, a supply
+cart, buried coins, newcomers and delegates. An event happens at the next dawn. If the day's meeting is not over yet, most happen right after it
+instead. People can then still choose their work, and whoever is in danger is warned first. The town only sees the event, not that it was chosen,
+and you can call it off until it happens.
+
 ## The night market
 
 Every 3rd evening, after work and before supper, the night market opens. Anyone may put out one stall and sell spare goods, a treatment
@@ -132,8 +139,8 @@ or only to talk. Goods change hands at once. A treatment or a shelter becomes a 
 **Night market** section with the stalls, what was sold and what was said, and the town map is lit with lanterns that evening.
 
 People can also play dice there, and on days off. Both put in the same stake, 1 to 10 coins, each rolls two dice, and the higher total takes
-both. The program rolls, so nobody can cheat, and the other person may say no. Nobody can stake the coins their supper depends on, or play
-more than 3 games a day.
+both. The program rolls, so nobody can cheat, and the other person may say no. Coins that
+someone still needs for tonight's supper cannot be staked, so no roll can cost a meal. The limit is 3 games a day.
 
 ## Days off
 
@@ -333,6 +340,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/abroad.py`, `town/delegates.py`, `town/delegate_prompts.py` | Other towns: the rules for visits and war, the turns they bring, and what delegates are told |
 | `town/market.py`, `town/justice.py` | Coins, the merchant and the food count; stealing, trials and punishments |
 | `town/evenings.py` | Talk around the fire after supper, and what two people do with an evening together |
+| `town/sudden.py` | The events behind the buttons on the page |
 | `town/dice.py` | Dice for coins, at the market and on days off |
 | `town/night_market.py` | Stalls, haggling and talk every 3rd evening |
 | `town/day_off.py` | What people do on a day off |

@@ -1,53 +1,50 @@
 """Dice for coins, at the night market and on days off. The code rolls, so nobody can cheat, and it is pure chance."""
-from dataclasses import replace
-
-from town import mind, prompts as p
+from town import fires, mind, prompts as p, supper
 from town.weather import day_luck
 from town.work import trade, would_go_hungry
 from town.world import MOST_STAKE, in_coins
 
 DICE, NOBODY = "dice", "nobody"
 MOST_GAMES = 3          # per person in one day
+SET_ASIDE = 3           # coins kept for each food or timber still missing; the store asks 1, a neighbour may ask more
 PLAYED = "Played dice with"
 
 
 def players(day, name: str) -> list:
-    """Whom they could ask to play now. Empty if they cannot play themselves."""
+    """Whom they could ask to play now. Empty if they cannot play themselves. Others are listed even if they turn out to have
+    nothing to stake, because what people own is private."""
     def free(who):
-        return day.games.count(who) < MOST_GAMES and day.town.person(who).items.get("coins", 0) > 0
-    return [n for n in day.town.names() if n != name and free(n)] if free(name) else []
+        return day.games.count(who) < MOST_GAMES
+    return [n for n in day.town.names() if n != name and free(n)] if free(name) and most_to_lose(day.town, name) else []
 
 
 def most_to_lose(town, name: str) -> int:
-    """The largest stake that costs nobody their supper tonight. Many buy it from the common store with their last coins."""
-    person, hungry = town.person(name), {*would_go_hungry(town)}
-    owned = person.items.get("coins", 0)
-    def safe(stake):
-        return {*would_go_hungry(town.with_person(replace(person, items={**person.items, "coins": owned - stake})))} <= hungry
-    return next((n for n in range(min(MOST_STAKE, owned), 0, -1) if safe(n)), 0)
+    """The largest stake: only what is left after setting aside the coins for tonight's supper.
+    So no roll can cost anyone a meal: a loser can still buy theirs, and a winner could already afford theirs."""
+    if {*fires.around(town, name)} & {*would_go_hungry(town)}:
+        return 0
+    coins, lacking = town.person(name).items.get("coins", 0), sum(supper.shortage(town, name).values())
+    return max(0, min(MOST_STAKE, coins - SET_ASIDE * lacking))
 
 
 def check(day, name: str, other: str, stake: int):
     """Refuse a game that cannot be played, so that they get to choose again."""
+    most = most_to_lose(day.town, name)
     if other not in players(day, name):
         raise ValueError(f"{other} cannot play dice with you now, so choose someone else or do something else")
-    if stake < 1:
-        raise ValueError("a game of dice needs a stake of at least 1 coin")
-    most = most_to_lose(day.town, name)
-    if stake > most:
-        raise ValueError(f"you can stake at most {in_coins(most)}, because the rest is not there or is needed for supper tonight" if most
-                         else "you need your coins for supper tonight, so you cannot play dice")
-    if not most_to_lose(day.town, other):
-        raise ValueError(f"{other} has no coins to spare for dice tonight, so choose someone else or do something else")
+    if not 1 <= stake <= most:
+        raise ValueError(f"to play dice you must stake from 1 to {in_coins(most)}")
 
 
 def play(day, name: str, other: str, stake: int, said: str) -> bool:
     """One person asks another for a game. Returns whether they played. Call `check` first."""
     day._public("speech", name, f"(to {other}) {said}")
     asked, stake = stake, min(stake, most_to_lose(day.town, other))
-    reply = day._turn(day._as(other), p.dice_question(day.town.person(other), name, asked, stake, said), {"speech": p.TEXT, "accept": p.YES_NO}, day._own_words(other))
-    if not reply:
+    if not stake:       # nobody is told why
+        day._public("refusal", other, f"{name} asked to play dice for {in_coins(asked)} each. {other} is not playing now.")
         return False
+    reply = day._turn(day._as(other), p.dice_question(day.town.person(other), name, asked, stake, said), {"speech": p.TEXT, "accept": p.YES_NO},
+                      day._own_words(other), otherwise={"speech": "(no answer)", "accept": "no"})
     if reply["accept"] != "yes":
         day._public("refusal", other, f"{name} asked to play dice for {in_coins(asked)} each. {other} refused: {reply['speech']}")
         return False
@@ -77,7 +74,7 @@ def _roll(luck) -> tuple:
 
 def _feel(day, winner: str, loser: str, stake: int):
     minds = day.town.society["minds"]
-    mind.react(minds[winner], day.day, "dice", happiness=6 + stake, pride=4 + stake)
-    mind.react(minds[loser], day.day, "dice", frustration=6 + stake, sadness=stake)
-    for one, two in ((winner, loser), (loser, winner)):
+    for one, two in ((winner, loser), (loser, winner)):     # first, because good company cheers people up
         mind.company(day.town, one, two, PLAYED)
+    mind.react(minds[winner], day.day, "dice", happiness=6 + stake, pride=4 + stake)
+    mind.react(minds[loser], day.day, "dice", frustration=6 + stake, sadness=stake, happiness=-10 - stake)

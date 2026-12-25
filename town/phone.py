@@ -1,6 +1,6 @@
 """A copy of the page for phones on your own network. Off unless the town is started with --phone.
 
-Anyone on the same network can look and post announcements. Everything else that could change the town is refused.
+Anyone on the same network can look, post announcements and set off sudden events. Everything else that could change the town is refused.
 It is plain http, so use it only on a network you trust."""
 import ipaddress
 import socket
@@ -48,9 +48,10 @@ class PhoneHandler(Handler):
         return super().do_GET()
 
     def _act(self, record, body):
-        if urlparse(self.path).path != "/api/announce":
-            return self._refuse(403, "From a phone you can only look and post announcements.")
-        if len(record.waiting_notices()) >= MOST_WAITING:
+        path = urlparse(self.path).path
+        if path not in ("/api/announce", "/api/sudden"):
+            return self._refuse(403, "From a phone you can only look, post announcements and set off events.")
+        if path == "/api/announce" and len(record.waiting_notices()) >= MOST_WAITING:
             return self._refuse(429, "Too many announcements are waiting. Try again after the town has read them.")
         return super()._act(record, body)
 

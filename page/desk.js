@@ -151,7 +151,20 @@ function notice(){
  const problem=txt("","down");problem.setAttribute("role","alert");
  const send=btn("Post announcement",async()=>{if(!area.value.trim())return;send.disabled=true;problem.textContent="";try{await api("announce",{text:area.value});save(live.file+"draft","");$("modal").close();toast("Queued for the next turn.")}catch(error){problem.textContent="Not posted. "+error.message}finally{send.disabled=false}},"primary");
  area.oninput=()=>save(live.file+"draft",area.value);area.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))send.click()};
- dialog("Notice board",p("The whole town can read this at the next turn. Your name stays private."),area,problem,send,...live.waiting.map(x=>p("Queued · "+x.text)));area.focus();
+ dialog("Notice board",p("The whole town can read this at the next turn. Your name stays private."),area,problem,send,...live.waiting.map(x=>p("Queued · "+x.text)),suddenEvents());
+}
+function suddenEvents(){
+ const box=div("sudden"),{buttons}=live.sudden,waiting=new Set(live.sudden.waiting);let chosen="";
+ const act=async(b,cancel)=>{try{await api("sudden",{event:b.name,cancel});cancel?waiting.delete(b.name):waiting.add(b.name);chosen="";toast(cancel?b.label+" called off.":b.label+" is on its way.");draw()}catch(error){draw(error.message)}};
+ function draw(problem=""){
+  const groups=[...new Set(buttons.map(b=>b.group))],picked=buttons.find(b=>b.name===chosen),alert=txt(problem,"down");alert.setAttribute("role","alert");
+  box.replaceChildren(h("Sudden events"),p("The town only sees it happen. Nobody learns that you chose it."),
+   ...groups.map(g=>div("sudden-group",txt(g,"sudden-name"),div("tools",buttons.filter(b=>b.group===g).map(b=>{
+    const key=btn(b.label+(waiting.has(b.name)?" · on its way":""),()=>{chosen=chosen===b.name?"":b.name;draw()},chosen===b.name?"active":"");key.setAttribute("aria-pressed",String(chosen===b.name));return key})))),
+   picked?div("inset sudden-pick",el("strong","",picked.label),p(picked.about),p(waiting.has(picked.name)?"It is on its way and will happen "+picked.when+".":"It will happen "+picked.when+"."),
+    waiting.has(picked.name)?btn("Call it off",()=>act(picked,true)):btn("Make it happen",()=>act(picked,false),"primary")):null,alert);
+ }
+ draw();return box;
 }
 function palette(){
  const q=input("Find a page, day, resident or event","search"),results=div("results");
@@ -213,8 +226,8 @@ function comparisonDay(d){
  const mode=pref("compare","1");return mode==="custom"?Math.min(d,pref("customDay",0)):Math.max(0,d-(Number(mode)||1));
 }
 
-const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling guests threat raid peace".split(" "));
-const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",dice:"Game of dice",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town",guests:"Guests from another town",guest_talk:"A delegate speaks",threat:"Threat of war",raid:"Raid",peace:"Peace"};
+const important=new Set("warning illness death birth arrival law verdict trial theft election recall home built appeal pledge alliance ruling guests threat raid peace sudden".split(" "));
+const labels={work:"Night report",agents_file:"Personal rule",food_count:"Food count",needs:"Urgent needs",day_off:"Day off",excused:"Order declined, to eat",thought:"Thought",thinking:"Thinking",truth:"Factual record",clerk:"Opening",vote:"Ballot",defiance:"Order declined",night_market:"Night market",supper:"Around the fire",evening:"Evening together",stall:"Stall",dice:"Game of dice",sudden:"Sudden event",deal:"Merchant",home:"Household",built:"Building finished",fire:"Cooking fire",tax:"Town tax",appeal:"Appeal to the town",guests:"Guests from another town",guest_talk:"A delegate speaks",threat:"Threat of war",raid:"Raid",peace:"Peace"};
 function phaseRows(events){
  let phase=0,market=false;
  return events.map(e=>{
@@ -619,7 +632,7 @@ function system(){
   const a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download="town-day-"+data.day+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  });
  const classic=el("a","","Classic interface");classic.href="/classic";
- const phone=live.phone==null?[]:[panel("On your phone",live.phone?div("inset",p("Open this on a phone on the same Wi-Fi. It can look and post announcements, but not pause or change anything else."),txt(live.phone,"phone-link")):p("No home network found. Join Wi-Fi, or turn off the VPN."))];
+ const phone=live.phone==null?[]:[panel("On your phone",live.phone?div("inset",p("Open this on a phone on the same Wi-Fi. It can look, post announcements and set off sudden events, but not pause or change anything else."),txt(live.phone,"phone-link")):p("No home network found. Join Wi-Fi, or turn off the VPN."))];
  return div("",...phone,box,panel("Live simulation",stats,live.view_only?div("tools inset",dump):div("tools inset",dump,classic)),panel("Keyboard",pairs({search:"Ctrl / ⌘ K",previous_day:"[",next_day:"]",close:"Esc"})));
 }
 async function render(stamp){
