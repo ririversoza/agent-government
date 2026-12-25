@@ -39,6 +39,11 @@ class RoyalPay(unittest.TestCase):
         running, *_ = self.reign(refuse=("Dee",))
         self.assertEqual([e["data"]["name"] for e in self.paid(running)], ["Cy"])
 
+    def test_the_tax_line_counts_the_pay_that_nobody_earned(self):
+        running, _, after = self.reign(work=lambda role, _: "forage" if speaker(role) == "Eli" else "rest")
+        [line] = [e["text"] for e in self.record.events_of(KINGS_DAY) if e["kind"] == "tax" and "brings in" in e["text"]]
+        self.assertIn(f"brings in 1 coin from the day's work. It now has {STORE['coins'] + 1} coins", line)
+
     def test_the_queen_pays_too_when_giving_the_orders(self):
         running, *_ = self.reign(day=QUEENS_DAY)
         self.assertEqual([(e["speaker"], e["data"]["name"]) for e in self.paid(running)], [("Ben", "Cy"), ("Ben", "Dee")])
@@ -50,7 +55,7 @@ class RoyalPay(unittest.TestCase):
         self.assertEqual(royal_pay.question(town, 3), ("", {}))
 
     def test_a_day_of_food_for_the_town_always_stays(self):
-        town = replace(self.crowned().town, day=KINGS_DAY, store={"food": 2 * len(NAMES) + 4, "coins": 7})
+        town = replace(self.crowned().town, day=KINGS_DAY, store={"food": 2 * len(NAMES) + 4, "coins": 2 * len(NAMES) + 7})
         self.assertEqual(royal_pay.most(town, 3), {"food": 1, "coins": 2})
         self.assertEqual(royal_pay.most(replace(town, store={"food": 5}), 3), {})
 
@@ -69,8 +74,9 @@ class RoyalPay(unittest.TestCase):
 
     def test_the_crown_leaves_the_coins_that_help_people_buy_supper(self):
         town = self.crowned().town
-        town = replace(town, day=KINGS_DAY, store={"food": 90, "coins": 30}, society={**town.society, "spending": taxes.SUPPER})
-        self.assertEqual(royal_pay.most(town, 3)["coins"], (30 - 2 * len(NAMES)) // 3)
+        town = replace(town, day=KINGS_DAY, store={"food": 90, "coins": 30})
+        for use in taxes.SPENDING:       # the same limit whatever the tax pays for, so changing that in the same answer cannot cut the promise
+            self.assertEqual(royal_pay.most(replace(town, society={**town.society, "spending": use}), 3)["coins"], (30 - 2 * len(NAMES)) // 3)
 
     def test_an_order_that_pays_for_supper_cannot_be_turned_down_for_hunger(self):
         town = self.crowned().town

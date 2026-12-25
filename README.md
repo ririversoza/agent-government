@@ -260,7 +260,7 @@ once, for a king and a queen, who then rule for life. There are no more election
 | Seat | How it is filled | What it does |
 |---|---|---|
 | King and queen | One vote of the whole town. Most votes wins, and lots settle a tie | Speak first, take turns day by day at giving orders and spending the tax, and can each block a law. Nobody can put them on trial |
-| Whichever ruler gives the orders that day | As above | May promise up to 3 food and 10 coins from the common store to each person who does the job. It is set aside at once and paid when the work is done, before supper; what nobody earns goes back. A full day of food for the town always stays in the store |
+| Whichever ruler gives the orders that day | As above | May promise up to 3 food and 10 coins from the common store to each person who does the job. It is set aside at once and paid when the work is done, before supper; what nobody earns goes back. A full day of food and 2 coins for each person always stay in the store |
 | Council of four | Named by the crown | The only ones who vote on laws. More than half must say yes. They and the crown may propose laws |
 | Royal storekeeper, royal scribe | Named by the crown | The same as the storekeeper and secretary |
 

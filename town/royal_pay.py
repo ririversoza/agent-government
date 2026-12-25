@@ -14,9 +14,9 @@ MOST = {"food": 3, "coins": 10}         # for each person
 
 
 def _spare(town: Town, item: str) -> int:
-    """What the store can pay with. A full day of food for the whole town always stays, and the coins that help the short to buy supper."""
+    """What the store can pay with. A full day of food for the whole town always stays, and the coins that can help everyone short of supper to buy it."""
     kept = {"food": FOOD_NEEDED_PER_DAY * len(town.people) + len(town.children),
-            "coins": taxes.MOST_RELIEF * len(town.people) if taxes.spending(town) == taxes.SUPPER else 0}
+            "coins": taxes.MOST_RELIEF * len(town.people)}
     return max(0, town.store.get(item, 0) - kept[item])
 
 
@@ -35,7 +35,7 @@ def question(town: Town, workers: int) -> tuple:
         return "", {}
     return (f" As {realm.title(town, holder(town, 'leader'))} you may promise pay from the common store to each person who does the job you order. They get it when the work is done, before supper, "
             f"on top of their usual wage, and whoever refuses gets nothing. {' '.join(f'pay_{item}: 0 to {n} {item} for each.' for item, n in limits.items())} "
-            "It is set aside at once. The store always keeps a day of food for the whole town. Everyone will hear of it, and it is your choice.",
+            f"It is set aside at once. The store always keeps a day of food and {taxes.coins(taxes.MOST_RELIEF)} for everyone. Everyone will hear of it, and it is your choice.",
             {f"pay_{item}": p.whole(0, n) for item, n in limits.items()})
 
 
@@ -55,10 +55,10 @@ def told(day) -> str:
     return f" Whoever does it gets {listing(day.royal_pay)} from the common store when the work is done." if day.royal_pay else ""
 
 
-def settle(day, completed: set):
-    """After the day's work: pay everyone who did what the ruler ordered, and put the rest back."""
+def settle(day, completed: set) -> int:
+    """After the day's work: pay everyone who did what the ruler ordered, and put the rest back. Returns how many coins went back."""
     if not day.royal_pay:
-        return
+        return 0
     earned = [name for name in day.obeyed if name in completed and day.town.person(name)]
     day.town = _store(day.town, day.royal_pay, day.set_aside - len(earned))
     for name in earned:
@@ -66,3 +66,4 @@ def settle(day, completed: set):
         day.town = day.town.with_person(replace(person, items=add_items(person.items, day.royal_pay)))
         day._public("royal_pay", day.paid_by, f"{name} gets {listing(day.royal_pay)} from the common store for doing the work {day.paid_by} ordered.",
                     {"name": name, "paid": day.royal_pay})
+    return day.royal_pay.get("coins", 0) * (day.set_aside - len(earned))

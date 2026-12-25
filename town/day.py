@@ -494,11 +494,10 @@ class Day:
         self.town, *done = do_work(self.town, works, self.town.weather, luck)
         self.stage = supper.AFTER_WORK
         produced, completed = done[2:]
-        taxes.collected(self, coins)
+        taxes.collected(self, coins + royal_pay.settle(self, completed))
         for project in [name for name in self.town.society["projects"] if name not in standing]:
             projects.announce(self, project)
         hire.settle(self, works, completed)
-        royal_pay.settle(self, completed)
         self._show()
         if is_market_night(self.day):
             night_market.hold(self, done[1])
