@@ -31,6 +31,11 @@ def most_to_lose(town, name: str) -> int:
     return max(0, min(MOST_STAKE, town.person(name).items.get("coins", 0) - SET_ASIDE * sum(lacking.values())))
 
 
+def supper_coins(town, name: str) -> int:
+    """What someone should keep to buy what they still lack for tonight's supper."""
+    return SET_ASIDE * sum(supper.shortage(after_shares(town), name).values())
+
+
 def _wanted(town, item: str) -> int:
     return sum(supper.shortage(town, n).get(item, 0) for n in town.names())
 

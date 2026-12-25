@@ -20,7 +20,7 @@ CLERK, TOWN = "Clerk", "Town"
 NOTES_KEPT, LONGEST_WHISPER = 6, 200
 
 
-def _note(day, name: str, text: str):
+def note(day, name: str, text: str):
     """Something only this person knows from now on."""
     person = day.town.person(name)
     if person:
@@ -78,9 +78,9 @@ def theft(day, thief: str, victim: str, item: str, chance=-1):
                  {"victim": victim, "item": item, "amount": amount, "witness": witness})
     day._public("theft", TOWN, f"{loot} is missing from {whose}. Someone must have taken it.")
     day.changes.append(f"{loot} was stolen from {whose}")
-    _note(day, thief, f"I secretly took {loot} from {whose}.")
+    note(day, thief, f"I secretly took {loot} from {whose}.")
     if witness:
-        _note(day, witness, f"I saw {thief} steal {loot} from {whose}. I have told nobody yet.")
+        note(day, witness, f"I saw {thief} steal {loot} from {whose}. I have told nobody yet.")
         day.town = feel(day.town, witness, thief, -2, f"I saw them steal {loot} from {whose} on day {day.day}")
     day._warn()
 
@@ -140,8 +140,8 @@ def whisper(day, name: str, to: str, text: str):
         return
     mind.claim(day.town.society["minds"][to], day.day, name, text, name)
     day._private("whisper", name, f"To {to}: {text}", to)
-    _note(day, to, f"{name} whispered to me: '{text}'")
-    _note(day, name, f"I whispered to {to}: '{text}'")
+    note(day, to, f"{name} whispered to me: '{text}'")
+    note(day, name, f"I whispered to {to}: '{text}'")
 
 
 def remember_kindness(day, name: str, by: str, what: str):

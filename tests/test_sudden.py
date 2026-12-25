@@ -7,6 +7,8 @@ from tests.fake_model import FakeModel
 from tests.test_day import DayTests
 from tests.test_needs import owning
 from town import sudden
+from town.day import Day
+from town.dice import supper_coins
 from town.people import starting_town
 from town.record import snapshot
 from town.world import Law
@@ -67,10 +69,43 @@ class Sudden(DayTests):
         self.assertEqual(len(self.events("illness", 4)), 2)
         self.assertEqual(self.seen(), [])
 
-    def test_a_fire_and_thieves_take_half_and_say_so(self):
-        self.play("fire", "thieves")
+    def test_a_fire_takes_half_and_says_so(self):
+        self.play("fire")
         self.assertIn("6 food and 3 timber burn", self.seen()[0])
-        self.assertIn("got away with 5 coins", self.seen()[1])
+
+    def steal(self, *, coins, store, bank=None, **items):
+        """Only the theft itself, for people who carry these coins and this much else."""
+        town = owning(starting_town(), **{n: {**{"food": 9, "timber": 9}, **items, "coins": c} for n, c in coins.items()})
+        society = {**town.society, "projects": {"bank": 1} if bank else {}, "treasury": bank or {}}
+        day = Day(replace(town, day=4, store=store, society=society), self.record, FakeModel())
+        day.day = 4
+        return day, sudden._happen(day, "thieves", sudden.EVENTS["thieves"], True)
+
+    def test_thieves_take_half_of_what_people_carry_and_nothing_else(self):
+        day, text = self.steal(coins={"Tamsin": 9, "Odo": 40, "Wren": 1}, store=STORE, bank={"Odo": 30})
+        self.assertEqual([day.town.person(n).items.get("coins", 0) for n in ("Tamsin", "Odo", "Wren")], [5, 20, 1])
+        self.assertEqual((day.town.store, day.town.society["treasury"]), (STORE, {"Odo": 30}))
+        self.assertIn("24 coins", text)
+        self.assertIn("bank were not touched", text)
+
+    def test_only_the_person_robbed_knows_how_much_they_lost(self):
+        day, text = self.steal(coins={"Tamsin": 9, "Odo": 40, "Wren": 1}, store=STORE)
+        self.assertNotIn("bank", text)
+        self.assertFalse(any(n in text for n in ("Tamsin", "Odo", "Wren")))
+        self.assertIn("took 20 coins from my pocket", " ".join(day.town.person("Odo").notes))
+        self.assertNotIn("Thieves", " ".join(day.town.person("Wren").notes))
+        self.assertTrue(all(e["private"] for e in self.record.events_of(4) if "Odo" in e["text"]))
+
+    def test_thieves_leave_the_coins_for_supper(self):
+        day, _ = self.steal(coins={"Tamsin": 8, "Odo": 40, "Wren": 5}, store=STORE, food=0)
+        for name, had in (("Tamsin", 8), ("Odo", 40), ("Wren", 5)):
+            self.assertGreaterEqual(day.town.person(name).items["coins"], min(had, supper_coins(day.town, name)))
+        self.assertEqual(day.town.person("Wren").items["coins"], 5)
+
+    def test_thieves_find_nothing_when_nobody_carries_coins(self):
+        day, text = self.steal(coins={"Tamsin": 0, "Odo": 0, "Wren": 1}, store=STORE)
+        self.assertEqual(text, "")
+        self.assertIn("nobody carried enough", self.events("trouble", 4)[0]["text"])
 
     def test_nothing_is_said_when_the_store_is_empty(self):
         town = replace(starting_town(), day=3, store={}, law=Law("x", "Old", leader="Wren", day=1), voted_on=3)
