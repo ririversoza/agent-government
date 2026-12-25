@@ -58,11 +58,15 @@ def strike(day, dawn: bool) -> list:
 
 
 def _ready(day, dawn: bool) -> list:
-    """What can happen now. The rest keeps waiting: a second kind of weather for another day, and new delegates until the present ones have left."""
-    ready = [n for n, e in EVENTS.items() if (dawn or not e.at_dawn) and not (n == "delegates" and abroad.visit(day.town))]
-    weather = [row["event"] for row in day.record.waiting_sudden() if row["event"] in ready and EVENTS[row["event"]].weather]
-    too_many = weather if day.new_weather else weather[1:]
-    return [n for n in ready if n not in too_many]
+    """The waiting rows that can happen now. The rest keeps waiting: a second kind of weather for another day, and new delegates until the present ones have left."""
+    ready, weather = [], day.new_weather
+    for row in day.record.waiting_sudden():
+        event = EVENTS[row["event"]]
+        if event.at_dawn and not dawn or row["event"] == "delegates" and abroad.visit(day.town) or event.weather and weather:
+            continue
+        weather = weather or bool(event.weather)
+        ready.append(row)
+    return ready
 
 
 def tell(day, seen: list):
@@ -91,10 +95,8 @@ def _happen(day, name: str, event: Event, dawn: bool) -> str:
     if event.weather:
         day.town = plan_weather(town, event.weather[0], day.day, event.weather[1])
     elif name == "plague":
-        if any(sickness.can_catch_plague(q, day.day) for q in town.people):
-            day.town = sickness.call_plague(town, day.day)
-        else:
-            day._private("trouble", TOWN, "The plague did not come, because everyone is still safe from the last one.")
+        day.town = sickness.call_plague(town, day.day)
+        day.plague_called = True
     elif name == "newcomers":
         day.town, room = call_newcomers(town, NEWCOMERS, [], "", day.day)
         if not room:

@@ -275,8 +275,7 @@ class Record:
             if not self.db.execute("DELETE FROM sudden WHERE event = ? AND read_day IS NULL", (event,)).rowcount:
                 raise ValueError("It is too late to call that off.")
 
-    def take_sudden(self, day: int, kinds: list) -> list:
-        rows = [row for row in self.waiting_sudden() if row["event"] in kinds]
+    def take_sudden(self, day: int, rows: list) -> list:
         with self.db:       # only what was not called off in the meantime
             return [r["event"] for r in rows if self.db.execute("UPDATE sudden SET read_day = ? WHERE id = ? AND read_day IS NULL", (day, r["id"])).rowcount]
 

@@ -110,7 +110,7 @@ class Sudden(DayTests):
 
     def test_a_day_cut_short_brings_its_events_again(self):
         self.record.post_sudden("fire")
-        self.assertEqual(self.record.take_sudden(4, ["fire"]), ["fire"])
+        self.assertEqual(self.record.take_sudden(4, self.record.waiting_sudden()), ["fire"])
         self.record.begin_day(4)
         self.assertEqual([r["event"] for r in self.record.waiting_sudden()], ["fire"])
 
@@ -128,7 +128,7 @@ class Sudden(DayTests):
 
     def test_an_event_pressed_again_does_not_strike_twice_when_the_day_is_played_again(self):
         self.record.post_sudden("fire")
-        self.record.take_sudden(4, ["fire"])
+        self.record.take_sudden(4, self.record.waiting_sudden())
         self.record.post_sudden("fire")
         self.record.begin_day(4)
         self.assertEqual([r["event"] for r in self.record.waiting_sudden()], ["fire"])
@@ -138,7 +138,12 @@ class Sudden(DayTests):
         town = replace(town, day=3, voted_on=3, law=Law("x", "Old", leader="Wren", day=1), people=tuple(replace(p, plague_safe_until=40) for p in town.people))
         self.record.post_sudden("plague")
         self.live(town, FakeModel(work="rest"))
-        self.assertIn("The plague did not come", " ".join(e["text"] for e in self.events("trouble", 4)))
+        self.assertIn("The plague made nobody else ill", " ".join(e["text"] for e in self.events("trouble", 4)))
+
+    def test_the_plague_can_strike_people_who_arrive_that_morning(self):
+        self.record.post_sudden("plague")
+        self.live(replace(starting_town(), day=3, people=(), store={}), FakeModel(work="rest"))
+        self.assertEqual(len(self.events("illness", 4)), 2)
 
     def test_new_delegates_wait_until_the_present_ones_have_left(self):
         after = self.play("delegates")

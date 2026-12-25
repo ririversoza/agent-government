@@ -46,6 +46,7 @@ class Day:
         self.listening = True    # nobody reads the board at night, so late news waits for the morning
         self.warned = set()
         self.new_weather = False         # has a sudden event changed today's weather already?
+        self.plague_called = False       # by a sudden event
         self.games = []         # both players of every game of dice today
         self.ballot_chain = None
         self.stage = supper.BEFORE       # how far the day is, for what someone can still do about supper
@@ -199,6 +200,8 @@ class Day:
 
     def _fall_ill(self):
         self.town, struck = sickness.dawn(self.town, self.day)
+        if self.plague_called and not any(self.town.person(name).ill == sickness.PLAGUE for name in struck):
+            self._private("trouble", TOWN, "The plague made nobody else ill, because everyone has it or is still safe from the last one.")
         for name in struck:
             called = sickness.ILLNESSES[self.town.person(name).ill].called
             self._public("illness", TOWN, f"{name} has woken up ill with {called}.", {"name": name, "illness": self.town.person(name).ill})
