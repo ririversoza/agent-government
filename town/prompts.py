@@ -17,7 +17,7 @@ from town.sickness import CARE, ILLNESSES, looks
 from town.weather import MAX_LENGTH, MAX_WAIT, WEATHER, season_of
 from town.work import SHELTER_COST, SHELTER_COST_BUILDER, shelter_cost
 from town.world import (COOKING_TIMBER, DAY_OFF_EVERY, MARKET_EVERY, MOST_STAKE, ELECTION_EVERY, FOOD_NEEDED_PER_DAY, FULL_HEALTH, ITEMS, MAX_SHARE, MAX_TAX, POSTS,
-                        STORE, STORE_PRICE, STORE_RULES, is_day_off, is_market_night, listing)
+                        STORE, STORE_PRICE, STORE_RULES, in_coins, is_day_off, is_market_night, listing)
 
 MOST_ORDERS = MOST_SERVED_FIRST = 3
 ORDERS = ("farm", "forage", "cut timber", "gather herbs")     # jobs anyone can always do
@@ -560,8 +560,8 @@ def _dice_rules(gamblers: list, field: str) -> str:
 
 
 def dice_question(person, asker: str, asked: int, stake: int, said: str) -> str:
-    less = f" You have only {listing({'coins': stake})} to spare tonight, so it would be for that." if stake < asked else ""
-    return (f"{asker} asks you to play dice for {listing({'coins': asked})} each. They say: {said}\nYou have {listing(person.items)}.{less} You each roll two dice, and the higher total takes both stakes. "
+    less = f" You have only {in_coins(stake)} to spare tonight, so it would be for that." if stake < asked else ""
+    return (f"{asker} asks you to play dice for {in_coins(asked)} each. They say: {said}\nYou have {listing(person.items)}.{less} You each roll two dice, and the higher total takes both stakes. "
             "It is pure luck, and each of you is as likely to win. Do you accept? Give a short answer to them, in under 25 words. Sound like yourself.")
 
 

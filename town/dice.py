@@ -4,7 +4,7 @@ from dataclasses import replace
 from town import mind, prompts as p
 from town.weather import day_luck
 from town.work import trade, would_go_hungry
-from town.world import MOST_STAKE, listing
+from town.world import MOST_STAKE, in_coins
 
 DICE, NOBODY = "dice", "nobody"
 MOST_GAMES = 3          # per person in one day
@@ -35,7 +35,7 @@ def check(day, name: str, other: str, stake: int):
         raise ValueError("a game of dice needs a stake of at least 1 coin")
     most = most_to_lose(day.town, name)
     if stake > most:
-        raise ValueError(f"you can stake at most {listing({'coins': most})}, because the rest is not there or is needed for supper tonight" if most
+        raise ValueError(f"you can stake at most {in_coins(most)}, because the rest is not there or is needed for supper tonight" if most
                          else "you need your coins for supper tonight, so you cannot play dice")
     if not most_to_lose(day.town, other):
         raise ValueError(f"{other} has no coins to spare for dice tonight, so choose someone else or do something else")
@@ -49,7 +49,7 @@ def play(day, name: str, other: str, stake: int, said: str) -> bool:
     if not reply:
         return False
     if reply["accept"] != "yes":
-        day._public("refusal", other, f"{name} asked to play dice for {listing({'coins': asked})} each. {other} refused: {reply['speech']}")
+        day._public("refusal", other, f"{name} asked to play dice for {in_coins(asked)} each. {other} refused: {reply['speech']}")
         return False
     day._public("speech", other, f"(to {name}) {reply['speech']}")
     rolls, ties = _roll(day_luck(day.town.seed, day.day, f"dice-{len(day.games)}-{name}-{other}"))
@@ -58,10 +58,10 @@ def play(day, name: str, other: str, stake: int, said: str) -> bool:
     day.town = trade(day.town, loser, winner, {"coins": stake}, {})
     _feel(day, winner, loser, stake)
     again = f"after {'a tie' if ties == 1 else f'{ties} ties'}, " if ties else ""
-    day._public(DICE, name, f"{name} and {other} play dice for {listing({'coins': stake})} each. {again.capitalize()}{name} rolls {rolls[0]} and {other} rolls {rolls[1]}. "
-                            f"{winner} wins {listing({'coins': stake})} from {loser}.",
+    day._public(DICE, name, f"{name} and {other} play dice for {in_coins(stake)} each. {again.capitalize()}{name} rolls {rolls[0]} and {other} rolls {rolls[1]}. "
+                            f"{winner} wins {in_coins(stake)} from {loser}.",
                 {"players": [name, other], "rolls": list(rolls), "stake": stake, "winner": winner, "loser": loser})
-    day.changes.append(f"{winner} won {listing({'coins': stake})} from {loser} at dice")
+    day.changes.append(f"{winner} won {in_coins(stake)} from {loser} at dice")
     return True
 
 

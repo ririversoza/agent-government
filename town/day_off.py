@@ -50,7 +50,7 @@ def _talk(day, name: str, may_appeal: bool = False) -> str:
         day._offer(name, reply)
     rival = reply.get("dice_with", dice.NOBODY)
     if rival != dice.NOBODY and _still_can(day, name, rival, reply["stake"]):
-        dice.play(day, name, rival, reply["stake"], f"Dice, for {p.listing({'coins': reply['stake']})} each?")
+        dice.play(day, name, rival, reply["stake"], f"Dice, for {p.in_coins(reply['stake'])} each?")
     return reply.get("appeal", "no")
 
 

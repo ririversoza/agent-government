@@ -167,6 +167,10 @@ def listing(items: dict) -> str:
     return ", ".join(f"{n} {item}" for item, n in items.items() if n) or "nothing"
 
 
+def in_coins(n: int) -> str:
+    return "1 coin" if n == 1 else f"{n} coins"
+
+
 def heir(town: Town, person: Person) -> str:
     """Who gets a dead person's things: whoever shares their home, then their grown children, then everyone."""
     family = [person.partner, *(p.name for p in town.people if person.name in town.lineage.get(p.name, ()))]
