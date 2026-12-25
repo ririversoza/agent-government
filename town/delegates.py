@@ -4,7 +4,7 @@ Each function takes the running `Day` and uses its `_turn`, `_public` and `_priv
 """
 from dataclasses import replace
 
-from town import abroad, delegate_prompts as ask, learning, realm, supper
+from town import abroad, consequences, delegate_prompts as ask, learning, realm, supper
 from town.government import holder
 from town.taxes import names_of
 from town.world import STORE, listing
@@ -218,7 +218,7 @@ def guards_tonight(day, works: dict) -> list:
     return [name for name in day.town.names() if works.get(name) and works[name].kind == abroad.DEFEND]
 
 
-def raid_tonight(day, works: dict, reports: list) -> list:
+def raid_tonight(day, works: dict, reports: list, given: dict) -> list:
     """After supper, when everyone's health for the night is known. Returns what happened, for the diaries."""
     enemy = abroad.raid_by(day.town, day.day)
     if not enemy:
@@ -239,6 +239,7 @@ def raid_tonight(day, works: dict, reports: list) -> list:
             lost = hurt[report.name]
             learned.append(replace(report, raid_harm=0 if held else lost, health=report.health - lost, change=report.change - lost, died=report.health <= lost))
     learning.outcomes(day.town, works, learned)
+    consequences.effects(day.town, learned, given)
     facts = [fact, *day._announce_deaths(before)]
     if not abroad.towns(day.town)[enemy]["war"]:
         day._public("peace", TOWN, f"The raiders of {enemy} have had enough and go home for good. There is peace, but {enemy} stays cold.", {"town": enemy})

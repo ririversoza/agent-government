@@ -134,7 +134,7 @@ def arrive(town: Town, day: int) -> tuple:
         turn += 1
     names = luck.sample(free, plan["count"])
     if plan["name"] and _key(plan["name"]) not in used:
-        names = [plan["name"], *(n for n in names if n != plan["name"])][:plan["count"]]
+        names = [plan["name"], *(n for n in names if _key(n) != _key(plan["name"]))][:plan["count"]]
     come = [{"name": name, "manner": manner, "items": {"food": 4, "coins": 4}} for name, manner in zip(names, luck.sample(MANNERS, len(names)))]
     amount = min(LARGEST_GIFT, GIFT + max(0, standing(town, plan["from"])))
     gift = {} if plan["gift"] == "none" else {plan["gift"]: amount}

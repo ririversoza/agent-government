@@ -189,6 +189,19 @@ class ReviewFindings(AbroadTests):
             self.assertIn(abroad.guests(town)[0], abroad.GUEST_NAMES, wished)
             self.assertEqual(abroad.visit(town)["from"], "Highmere")
 
+    def test_two_guests_never_share_a_name(self):
+        for day in range(3, 60):
+            town, _ = abroad.plan_visit(stocked(), day, "Highmere", 3, 1, "none", "", "beatrix")
+            town, _ = abroad.arrive(town, day)
+            self.assertEqual(len({name.lower() for name in abroad.guests(town)}), 3)
+
+    def test_a_hungry_guard_records_the_food_they_now_aim_for(self):
+        town = enemy_of(stocked(store={"food": 0, "timber": 0, "coins": 0}), 3)
+        town = town.with_person(replace(town.person("Ada"), items={}))
+        after = self.live(town, work=lambda role, prompt: "defend the town" if role.startswith("You are Ada,") else "rest")
+        mind = after.society["minds"]["Ada"]
+        self.assertIn(f"Now aim for {mind['reserve']} food", str(mind))
+
     def test_an_untold_threat_shows_nowhere(self):
         town = self.live(stocked(), "Delegates!", **VISIT, **RUDE, opinion=-2)
         self.assertFalse(abroad.towns(town)["Highmere"]["war"]["told"])

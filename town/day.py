@@ -498,14 +498,15 @@ class Day:
         self.town, reports, given = live_night(self.town, self.town.weather, done, luck, first)
         self.stage = supper.OVER
         guards = delegates.guards_tonight(self, works)
-        learning.outcomes(self.town, works, [report for report in reports if report.name not in guards])
-        consequences.effects(self.town, reports, given)
+        home = [report for report in reports if report.name not in guards]        # the guards' night is not over yet
+        learning.outcomes(self.town, works, home)
+        consequences.effects(self.town, home, given)
         environment.cycle(self.town, reports, works)
         facts = [report.text() for report in reports]
         facts += [f"{name} gave {p.listing(gift)} to the common store." for name, gift in given.items()]
         self._public("work", TOWN, "\n".join(facts), [asdict(r) for r in reports])
         facts += self._announce_deaths(before)
-        facts += delegates.raid_tonight(self, works, reports)
+        facts += delegates.raid_tonight(self, works, reports, given)
         did = {report.name: report.did for report in reports}
         for name, work in works.items():
             if work.kind == "heal" and work.target != name and did[name] == f"chose to {work.told(name)}":
