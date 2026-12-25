@@ -135,4 +135,5 @@ def _pick_pockets(day, event: Event) -> str:
         note(day, name, f"Thieves from outside the town took {in_coins(n)} from my pocket.")
     day._private("truth", TOWN, "The thieves took " + ", ".join(f"{in_coins(n)} from {name}" for name, n in taken.items()) + ".")
     bank = " The coins in the bank were not touched." if "bank" in before.society["projects"] else ""
-    return event.text.format(items=in_coins(sum(taken.values()))) + bank
+    total = in_coins(sum(taken.values())) if len(taken) > 2 else "some coins"        # with fewer, the total would give away what one person lost
+    return event.text.format(items=total) + bank

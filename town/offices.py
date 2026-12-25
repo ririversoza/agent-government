@@ -162,7 +162,7 @@ def give_orders(day) -> dict:
         if name in others:
             orders.setdefault(name, reply[f"job_{i + 1}"])
     if orders:
-        royal_pay.promise(day, chief, reply)
+        royal_pay.promise(day, chief, reply, len(orders))
         told = "; ".join(f"{name} is to {job}" for name, job in orders.items())
         day._public("order", chief, f"As {realm.title(day.town, chief)}: {told}.{royal_pay.told(day)} {day.clean(reply['speech'])}", orders)
     return orders
@@ -174,7 +174,7 @@ def answer_order(day, name: str, order: str, work, answer: str):
         day.obeyed = (*day.obeyed, name)
         return
     chief = holder(day.town, "leader")
-    if is_fair_refusal(day.town, name, order, work.kind):
+    if is_fair_refusal(day.town, name, order, work.kind, day.royal_pay):
         day._public("excused", name, f"{name} is short of supper, so will {work.told(name)} instead of {chief}'s order to {order}: {day.clean(answer)}")
         return
     day._public("defiance", name, f"{name} refuses {chief}'s order to {order} and will {work.told(name)}: {day.clean(answer)}")

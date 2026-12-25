@@ -1,6 +1,7 @@
 """The king's pay: food and coins from the common store for whoever does the job the king ordered.
 
-It is promised with the order and paid when the work is done, before supper. The code pays, so nobody is paid for work they did not do.
+It is set aside when it is promised, so nobody can buy it in the meantime, and paid when the work is done, before supper.
+The code pays, so nobody is paid for work they did not do. What is not earned goes back to the store.
 """
 from dataclasses import replace
 
@@ -13,9 +14,10 @@ MOST = {"food": 3, "coins": 10}         # for each person
 
 
 def _spare(town: Town, item: str) -> int:
-    """What the store can pay with. A full day of food for the whole town always stays, so that no pay costs someone else a meal."""
-    kept = FOOD_NEEDED_PER_DAY * len(town.people) + len(town.children) if item == "food" else 0
-    return max(0, town.store.get(item, 0) - kept)
+    """What the store can pay with. A full day of food for the whole town always stays, and the coins that help the short to buy supper."""
+    kept = {"food": FOOD_NEEDED_PER_DAY * len(town.people) + len(town.children),
+            "coins": taxes.MOST_RELIEF * len(town.people) if taxes.spending(town) == taxes.SUPPER else 0}
+    return max(0, town.store.get(item, 0) - kept[item])
 
 
 def most(town: Town, workers: int) -> dict:
@@ -33,15 +35,20 @@ def question(town: Town, workers: int) -> tuple:
         return "", {}
     return (" As king you may promise pay from the common store to each person who does the job you order. They get it when the work is done, before supper, "
             f"on top of their usual wage, and whoever refuses gets nothing. {' '.join(f'pay_{item}: 0 to {n} {item} for each.' for item, n in limits.items())} "
-            "The store always keeps a day of food for the whole town. Everyone will hear of it, and it is your choice.",
+            "It is set aside at once. The store always keeps a day of food for the whole town. Everyone will hear of it, and it is your choice.",
             {f"pay_{item}": p.whole(0, n) for item, n in limits.items()})
 
 
-def promise(day, king: str, reply: dict):
-    """Remember what the king promised with today's orders."""
+def promise(day, king: str, reply: dict, workers: int):
+    """Set the promised pay aside for this many workers. Refusing or failing the work gives it back in the evening."""
     limits = most(day.town, p.MOST_ORDERS)
     day.royal_pay = {item: n for item, limit in limits.items() if (n := min(limit, reply.get(f"pay_{item}", 0))) > 0}
-    day.paid_by = king
+    day.paid_by, day.set_aside = king, workers
+    day.town = _store(day.town, day.royal_pay, -workers)
+
+
+def _store(town: Town, pay: dict, times: int) -> Town:
+    return replace(town, store=add_items(town.store, {item: n * times for item, n in pay.items()}))
 
 
 def told(day) -> str:
@@ -49,15 +56,13 @@ def told(day) -> str:
 
 
 def settle(day, completed: set):
-    """After the day's work: pay everyone who did what the king ordered."""
-    king = day.paid_by
-    for name in day.obeyed:
-        if not day.royal_pay or name not in completed or not day.town.person(name):
-            continue
-        paid = {item: got for item, n in day.royal_pay.items() if (got := min(n, _spare(day.town, item)))}
-        short = {item: n - paid.get(item, 0) for item, n in day.royal_pay.items() if n > paid.get(item, 0)}
+    """After the day's work: pay everyone who did what the king ordered, and put the rest back."""
+    if not day.royal_pay:
+        return
+    earned = [name for name in day.obeyed if name in completed and day.town.person(name)]
+    day.town = _store(day.town, day.royal_pay, day.set_aside - len(earned))
+    for name in earned:
         person = day.town.person(name)
-        day.town = replace(day.town.with_person(replace(person, items=add_items(person.items, paid))),
-                           store=add_items(day.town.store, {item: -n for item, n in paid.items()}))
-        text = f"{name} gets {listing(paid)} from the common store for doing the work King {king} ordered." if paid else f"{name} did the work King {king} ordered, but gets nothing for it."
-        day._public("royal_pay", king, text + (f" The store cannot spare the other {listing(short)}." if short else ""), {"name": name, "paid": paid})
+        day.town = day.town.with_person(replace(person, items=add_items(person.items, day.royal_pay)))
+        day._public("royal_pay", day.paid_by, f"{name} gets {listing(day.royal_pay)} from the common store for doing the work King {day.paid_by} ordered.",
+                    {"name": name, "paid": day.royal_pay})

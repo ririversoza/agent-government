@@ -50,6 +50,7 @@ class Day:
         self.games = []         # both players of every game of dice today
         self.royal_pay = {}      # what the king promised each person who does the job they were given
         self.paid_by = ""        # the king who promised it
+        self.set_aside = 0       # for how many people it is kept
         self.obeyed = ()         # who chose to do the job they were ordered to
         self.ballot_chain = None
         self.stage = supper.BEFORE       # how far the day is, for what someone can still do about supper

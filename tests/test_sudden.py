@@ -82,15 +82,16 @@ class Sudden(DayTests):
         return day, sudden._happen(day, "thieves", sudden.EVENTS["thieves"], True)
 
     def test_thieves_take_half_of_what_people_carry_and_nothing_else(self):
-        day, text = self.steal(coins={"Tamsin": 9, "Odo": 40, "Wren": 1}, store=STORE, bank={"Odo": 30})
-        self.assertEqual([day.town.person(n).items.get("coins", 0) for n in ("Tamsin", "Odo", "Wren")], [5, 20, 1])
+        day, text = self.steal(coins={"Tamsin": 9, "Odo": 40, "Wren": 3}, store=STORE, bank={"Odo": 30})
+        self.assertEqual([day.town.person(n).items.get("coins", 0) for n in ("Tamsin", "Odo", "Wren")], [5, 20, 2])
         self.assertEqual((day.town.store, day.town.society["treasury"]), (STORE, {"Odo": 30}))
-        self.assertIn("24 coins", text)
+        self.assertIn("25 coins", text)
         self.assertIn("bank were not touched", text)
 
     def test_only_the_person_robbed_knows_how_much_they_lost(self):
         day, text = self.steal(coins={"Tamsin": 9, "Odo": 40, "Wren": 1}, store=STORE)
         self.assertNotIn("bank", text)
+        self.assertIn("some coins", text)       # two were robbed, so a total would tell each what the other lost
         self.assertFalse(any(n in text for n in ("Tamsin", "Odo", "Wren")))
         self.assertIn("took 20 coins from my pocket", " ".join(day.town.person("Odo").notes))
         self.assertNotIn("Thieves", " ".join(day.town.person("Wren").notes))

@@ -146,7 +146,9 @@ def described(town: Town) -> str:
     """Who rules, for everyone to know."""
     crown = " and ".join(f"{title(town, name).capitalize()} {name}" for name in rulers(town))
     posts = "; ".join(f"{name} is the {called}" for name, called in town.law.posts.values() if name in town.names())
-    now = (f"{crown} rule{'s' if len(rulers(town)) == 1 else ''} for life and may order people to work; {orders_today(town)} gives the orders today. When the king gives them, the king may pay for the work with food and coins from the common store." if crown else
+    royal_pay = (" When the king gives them, the king may pay for the work with food and coins from the common store."
+                 if any(title(town, name) == KING for name in rulers(town)) else "")
+    now = (f"{crown} rule{'s' if len(rulers(town)) == 1 else ''} for life and may order people to work; {orders_today(town)} gives the orders today.{royal_pay}" if crown else
            "Both thrones are empty and nobody gives orders; an heir takes the crown the next morning.")
     return (f"This town has been a kingdom since day {of(town)['since']}. {now} "
             f"The council is {', '.join(council(town)) or 'empty'}. {f'{posts}. ' if posts else ''}The crown names them all, and fills an empty seat the next morning. "

@@ -62,9 +62,9 @@ def needs(town) -> str:
                                   f"In need of care: {'; '.join(sick)}." if sick else ""]))
 
 
-def is_fair_refusal(town, name: str, ordered: str, chosen: str) -> bool:
-    """Someone short of supper may turn down an order that would not bring what they lack, to do work that does."""
-    missing, person = shortage(town, name), town.person(name)
+def is_fair_refusal(town, name: str, ordered: str, chosen: str, pay: dict | None = None) -> bool:
+    """Someone short of supper may turn down an order that would not bring what they lack, to do work that does. `pay` is what the order brings besides."""
+    missing, person = {item: n for item, n in shortage(town, name).items() if n > (pay or {}).get(item, 0)}, town.person(name)
 
     def helps(kind):
         return PRODUCT.get(kind) in missing and makes(person, kind, town, town.weather) > 0

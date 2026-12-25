@@ -309,7 +309,8 @@ def orders_task(town, others: list) -> tuple:
 
 def order_received(chief: str, order: str, missing: dict, title: str = "leader", pay: dict | None = None) -> str:
     paid = f" If you do it, you get {listing(pay)} from the common store when the work is done, before supper, on top of your usual wage." if pay else ""
-    hungry = (f" You are short of {listing(missing)} for supper. If the order does not bring that, doing work that does is a fair reason to refuse."
+    missing = {item: n - (pay or {}).get(item, 0) for item, n in missing.items() if n > (pay or {}).get(item, 0)}
+    hungry = (f" {'Even then you' if paid else 'You'} are short of {listing(missing)} for supper. If the order does not bring that, doing work that does is a fair reason to refuse."
               if missing else "")
     return (f"\n\n{chief}, the {title}, has ordered you to {order} today.{paid} Choose {order} to obey. If you choose anything "
             f"else, you refuse, and everyone will hear it. answer: what you say to them in public, one sentence.{hungry}")

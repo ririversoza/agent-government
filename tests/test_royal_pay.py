@@ -3,9 +3,10 @@ import unittest
 from dataclasses import replace
 
 from tests.fake_model import speaker
+from tests.test_government import kill
 from tests.test_kingdom import Kingdom as _Kingdom
 from tests.test_kingdom import NAMES
-from town import realm, royal_pay
+from town import prompts, realm, royal_pay, supper, taxes
 from town.day import Day
 
 STORE = {"food": 90, "timber": 90, "coins": 60}
@@ -53,23 +54,42 @@ class RoyalPay(unittest.TestCase):
         self.assertEqual(royal_pay.most(town, 3), {"food": 1, "coins": 2})
         self.assertEqual(royal_pay.most(replace(town, store={"food": 5}), 3), {})
 
-    def test_a_store_that_has_run_low_pays_what_it_can_and_says_so(self):
-        town = replace(self.crowned().town, day=KINGS_DAY, store={"food": 2 * len(NAMES) + 1, "coins": 3})
-        running = Day(town, self.record, None)
-        running.royal_pay, running.paid_by, running.obeyed = {"food": 2, "coins": 5}, "Ada", ("Cy", "Dee")
-        royal_pay.settle(running, {"Cy", "Dee"})
-        first, second = [text for text in running.heard]
-        self.assertIn("Cy gets 1 food, 3 coins", first)
-        self.assertIn("cannot spare the other 1 food, 2 coins", first)
-        self.assertIn("gets nothing for it", second)
-        self.assertEqual((running.town.store["food"], running.town.store["coins"]), (2 * len(NAMES), 0))
-        self.assertEqual(sum(q.items["coins"] for q in running.town.people), sum(q.items["coins"] for q in town.people) + 3)
+    def promised(self, pay, workers=2, **change):
+        running = Day(replace(self.crowned().town, day=KINGS_DAY, store=STORE, **change), self.record, None)
+        royal_pay.promise(running, "Ada", {f"pay_{item}": n for item, n in pay.items()}, workers)
+        return running
+
+    def test_the_pay_is_set_aside_so_nobody_can_buy_it_first(self):
+        running = self.promised({"food": 2, "coins": 5})
+        self.assertEqual((running.town.store["food"], running.town.store["coins"]), (86, 50))
+        running.town, running.obeyed = replace(running.town, store={"food": 0, "coins": 0}), ("Cy",)       # the rest is sold out
+        royal_pay.settle(running, {"Cy"})
+        self.assertEqual(running.town.person("Cy").items["food"], 11)
+        self.assertEqual((running.town.store["food"], running.town.store["coins"]), (2, 5))       # what nobody earned
+
+    def test_the_king_leaves_the_coins_that_help_people_buy_supper(self):
+        town = self.crowned().town
+        town = replace(town, day=KINGS_DAY, store={"food": 90, "coins": 30}, society={**town.society, "spending": taxes.SUPPER})
+        self.assertEqual(royal_pay.most(town, 3)["coins"], (30 - 2 * len(NAMES)) // 3)
+
+    def test_an_order_that_pays_for_supper_cannot_be_turned_down_for_hunger(self):
+        town = self.crowned().town
+        cy = town.person("Cy")
+        town = replace(town.with_person(replace(cy, items={**cy.items, "food": 0})), weather="clear")
+        self.assertTrue(supper.is_fair_refusal(town, "Cy", "cut timber", "forage"))
+        self.assertFalse(supper.is_fair_refusal(town, "Cy", "cut timber", "forage", {"food": 3}))
+        self.assertNotIn("fair reason", prompts.order_received("Ada", "cut timber", {"food": 2}, "king", {"food": 3}))
+
+    def test_the_town_hears_of_the_kings_pay_only_while_there_is_a_king(self):
+        town = self.crowned().town
+        self.assertIn("king may pay", realm.described(town))
+        self.assertNotIn("king may pay", realm.described(kill(town, "Ada")))
 
     def test_ordered_work_that_could_not_be_done_is_not_paid(self):
-        running = Day(replace(self.crowned().town, day=KINGS_DAY, store=STORE), self.record, None)
-        running.royal_pay, running.paid_by, running.obeyed = {"coins": 5}, "Ada", ("Cy",)
+        running = self.promised({"coins": 5}, workers=1)
+        running.obeyed = ("Cy",)
         royal_pay.settle(running, set())
-        self.assertEqual(running.heard, ())
+        self.assertEqual((running.heard, running.town.store), ((), STORE))
 
 
 if __name__ == "__main__":
