@@ -5,10 +5,11 @@ from dataclasses import replace
 from tests.fake_model import FakeModel
 from tests.test_needs import owning
 from tests.test_together import sharing
-from town import projects, prompts, shop
+from town import projects, prompts, shop, supper
 from town.day import Day
 from town.people import starting_town
 from town.record import Record
+from town.work import Work
 from town.world import STORE, Child, Law
 
 FED = {"food": 5, "timber": 5, "coins": 9}
@@ -66,6 +67,22 @@ class Shopping(unittest.TestCase):
         day._offer("Odo", reply)
         self.assertEqual(day.town.person("Odo").items["food"], 5)
         self.assertEqual(day.town.store["timber"], 30)
+
+    def test_nobody_is_sent_to_the_store_by_day_for_goods_it_holds_back(self):
+        town = replace(owning(self.town, Odo={"food": 0, "timber": 5, "coins": 5}, Wren={"food": 0, "timber": 5}, Tamsin={"food": 0, "timber": 5}), store={"food": 4, "timber": 0})
+        self.assertNotIn("food", shop.for_sale(town, "Odo"))
+        self.assertNotIn("when you choose your work", supper.told_to(town, town.person("Odo")))
+        self.assertIn("when you choose your work", supper.told_to(replace(town, store={"food": 9}), town.person("Odo")))
+
+    def test_timber_that_a_chosen_job_will_use_is_kept_back_too(self):
+        town = replace(owning(self.town, Tamsin={"food": 5, "timber": 2}, Wren={"food": 5, "timber": 5}), store={"food": 0, "timber": 6})
+        self.assertEqual(shop.for_sale(town, "Odo")["timber"], 6)
+        self.assertEqual(shop.for_sale(town, "Odo", {"Tamsin": Work("make tools")})["timber"], 5)
+
+    def test_an_offer_of_coins_buys_only_what_it_pays_for(self):
+        day = self.day()
+        shop.visit(day, "Odo", self.asking(trade_with=STORE, give_amount=2, get_amount=10))
+        self.assertEqual((day.town.person("Odo").items["coins"], day.town.person("Odo").items["food"]), (7, 7))
 
     def test_people_can_shop_on_a_working_day_and_on_a_day_off(self):
         for number in (1, 7):

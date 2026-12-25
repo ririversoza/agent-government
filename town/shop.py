@@ -3,6 +3,7 @@ from dataclasses import replace
 
 from town import fires, strategy, supper
 from town.taxes import coins
+from town.work import timber_used
 from town.world import COOKING_TIMBER, STORE, STORE_PRICE, Town, add_items, listing
 
 GOODS = ("food", "timber")
@@ -14,27 +15,29 @@ def may_use(town: Town, name: str) -> bool:
     return town.law.store_for == "anyone" or town.person(name).given > 0
 
 
-def kept_back(town: Town, item: str, buyer: str) -> int:
-    """What everyone but the buyer still lacks tonight. It is sold at supper, to the weakest or whoever the storekeeper serves first."""
+def kept_back(town: Town, item: str, buyer: str, works: dict | None = None) -> int:
+    """What everyone but the buyer still lacks tonight, also after the jobs they have chosen in `works`. It is sold at supper, to the weakest or whoever the storekeeper serves first."""
     if item == "timber":
-        return sum(max(0, COOKING_TIMBER - fires.fuel(town, cooks[0])) for cooks in fires.every_fire(town) if buyer not in cooks)
+        used = {name: timber_used(town.person(name), work) for name, work in (works or {}).items() if town.person(name)}
+        return sum(max(0, COOKING_TIMBER - fires.fuel(town, cooks[0]) + sum(used.get(n, 0) for n in cooks))
+                   for cooks in fires.every_fire(town) if buyer not in cooks)
     orphans = sum(not any(parent in town.names() for parent in child.parents) for child in town.children)
     return orphans + sum(supper.shortage(town, name).get("food", 0) for name in town.names() if name != buyer)
 
 
-def for_sale(town: Town, name: str) -> dict:
+def for_sale(town: Town, name: str, works: dict | None = None) -> dict:
     """{item: how many this person could buy now}, before counting their coins."""
     if not may_use(town, name):
         return {}
-    left = {item: min(MOST_A_VISIT, town.store.get(item, 0) - kept_back(town, item, name)) for item in GOODS}
+    left = {item: min(MOST_A_VISIT, town.store.get(item, 0) - kept_back(town, item, name, works)) for item in GOODS}
     return {item: n for item, n in left.items() if n > 0}
 
 
 def wanted(reply: dict) -> dict:
-    """What a reply asks to buy, at the counter or by offering the store a trade for coins."""
+    """What a reply asks to buy, at the counter or by offering the store coins. An offer buys no more than its coins pay for."""
     asked = {item: reply.get(field, 0) for item, field in COUNTER.items()}
     if reply.get("trade_with") == STORE and reply["give_item"] == "coins" and reply["get_item"] in GOODS:
-        asked[reply["get_item"]] = max(asked[reply["get_item"]], reply["get_amount"])
+        asked[reply["get_item"]] = max(asked[reply["get_item"]], min(reply["get_amount"], reply["give_amount"] // STORE_PRICE))
     return {item: n for item, n in asked.items() if n > 0}
 
 
@@ -45,7 +48,7 @@ def visit(day, name: str, reply: dict):
         return
     for item, n in asked.items():       # food first
         person = day.town.person(name)
-        amount = min(n, for_sale(day.town, name).get(item, 0), person.items.get("coins", 0) // STORE_PRICE)
+        amount = min(n, for_sale(day.town, name, day.works).get(item, 0), person.items.get("coins", 0) // STORE_PRICE)
         if amount > 0:
             price = amount * STORE_PRICE
             day.town = day.town.with_person(replace(person, items=add_items(person.items, {item: amount, "coins": -price})))

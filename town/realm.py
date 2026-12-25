@@ -56,6 +56,11 @@ def is_due(town: Town, day: int) -> bool:
     return bool(begins and begins <= day and not of(town) and len(town.people) >= FEWEST)
 
 
+def seats_for(people: int) -> int:
+    """How big the council is in a town of this size."""
+    return max(1, min(SEATS, people - len(THRONES) - len(POSTS)))
+
+
 def with_realm(town: Town, **change) -> Town:
     return replace(town, society={**town.society, "realm": {**(of(town) or {}), **change}})
 
@@ -92,10 +97,9 @@ def heir_of(town: Town) -> str:
 
 def empty_seats(town: Town) -> list:
     """What the crown must fill, council first: "councillor", as often as needed, and the posts."""
-    free = len(town.people) - len(rulers(town)) - len(POSTS)
     held = {post: town.law.posts.get(post, ("", ""))[0] for post in POSTS}
     subjects = {*town.names()} - {*rulers(town)}
-    return [COUNCILLOR] * (max(1, min(SEATS, free)) - len(council(town))) + [post for post, name in held.items() if name not in subjects]
+    return [COUNCILLOR] * (seats_for(len(town.people)) - len(council(town))) + [post for post, name in held.items() if name not in subjects]
 
 
 def without_seat(town: Town, name: str) -> list:

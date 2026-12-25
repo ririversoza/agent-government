@@ -87,6 +87,13 @@ def shelter_cost(person: Person) -> int:
     return SHELTER_COST_BUILDER if person.job == "builder" else SHELTER_COST
 
 
+def timber_used(person: Person, work) -> int:
+    """How much of their own timber a chosen job will take before supper."""
+    if work is None:
+        return 0
+    return {"improve the fields": FIELD_COST, "shelter": shelter_cost(person), "make tools": 1}.get(work.kind, 0)
+
+
 def possible_work(person: Person, town: Town, weather: str) -> dict:
     """Every job this person could really do today: {label: (Work, what it gives)}."""
     timber, herbs = person.items.get("timber", 0), person.items.get("herbs", 0)

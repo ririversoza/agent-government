@@ -27,7 +27,7 @@ def morning(day) -> bool:
 
 def _crown(day, luck):
     names = day.town.names()
-    day._public("election_call", CLERK, "The town becomes a kingdom today. Everyone votes once, for a king and a queen, who then rule for life. They name a council of four, a storekeeper "
+    day._public("election_call", CLERK, f"The town becomes a kingdom today. Everyone votes once, for a king and a queen, who then rule for life. They name a council of {realm.seats_for(len(names))}, a storekeeper "
                 "and a scribe. From now on only the council votes on the laws, and the king or the queen can block them. If more than half of the town ever rallies against them on one day, the kingdom ends.")
     task, fields = p.crown_speech_task()
     for name in names:

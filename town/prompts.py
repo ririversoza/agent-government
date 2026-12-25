@@ -66,6 +66,8 @@ def situation(town, day: int, stage: str = supper.BEFORE) -> str:
     leader = holder(town, "leader")
     if kingdom:
         law += " " + realm.described(town)
+    elif realm.is_due(town, day):
+        law += " Today the town becomes a kingdom. It is choosing a king and a queen for life now, and after that there is no elected leader."
     else:
         law += (f" {leader} is the elected leader, who directs the work but cannot make laws alone." if leader else
                 " The town has no leader now, and elects one in the next morning vote.")

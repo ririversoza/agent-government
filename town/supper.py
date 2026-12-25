@@ -22,6 +22,7 @@ def shortage(town, name: str) -> dict:
 
 def told_to(town, person, stage: str = BEFORE) -> str:
     """What one person is told about their own supper. The store is only mentioned as a way out if it can really help."""
+    from town import shop       # it needs this file too
     night = "tomorrow" if stage == OVER else "tonight"
     missing = shortage(town, person.name)
     if not missing:
@@ -32,8 +33,9 @@ def told_to(town, person, stage: str = BEFORE) -> str:
     # food is sold one piece at a time, but timber only if there is enough for a fire
     sold = {item: town.store[item] for item, n in missing.items() if town.store.get(item, 0) >= (n if item == "timber" else 1)}
     rest = [item for item, n in missing.items() if sold.get(item, 0) < n]
+    now = stage == BEFORE and any(item in shop.for_sale(town, person.name) for item in sold)      # by day it holds back what others still need
     if sold and (town.law.store_for == "anyone" or person.given):
-        lacking += f"The common store holds {listing(sold)}, so you could {'buy it there when you choose your work, or ' if stage == BEFORE else ''}keep coins to buy it there {night}, if others do not buy it first. "
+        lacking += f"The common store holds {listing(sold)}, so you could {'buy it there when you choose your work, or ' if now else ''}keep coins to buy it there {night}, if others do not buy it first. "
     elif sold:
         lacking += f"The common store holds {listing(sold)}, but you must give something to the store first, so that you may buy it there. "
     return lacking + (f"The common store cannot sell you enough {' or '.join(rest)}, so that must come from work, a trade or a gift. " if rest else "")

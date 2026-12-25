@@ -185,7 +185,7 @@ class Kingdom(unittest.TestCase):
 
     def test_an_order_lapses_when_the_ruler_who_gave_it_steps_down(self):
         day = self.crowned()
-        chief = holder(replace(day.town, day=10), "leader")
+        chief = holder(replace(day.town, day=11), "leader")       # the day it plays
         day = self.day(replace(day.town, day=10), person_1="Dee", initiative=lambda role, _: "renounce office" if speaker(role) == chief else "none")
         day.live()
         self.assertNotIn(chief, realm.rulers(day.town))
@@ -211,6 +211,12 @@ class Kingdom(unittest.TestCase):
         self.assertNotIn("up for election", said)
         self.assertNotIn("elected leader", said)
 
+    def test_voters_on_the_crowning_day_hear_of_no_election_or_elected_leader(self):
+        self.assertNotIn("kingdom", prompts.situation(self.due(), 0))        # its day has not come
+        said = prompts.situation(self.due(), 1)
+        self.assertIn("Today the town becomes a kingdom", said)
+        self.assertNotIn("up for election", said)
+
     def test_a_kingdom_survives_saving_and_shows_on_the_page(self):
         town = self.crowned().town
         self.assertEqual(realm.of(town_from_dict(town_to_dict(town))), realm.of(town))
@@ -225,6 +231,7 @@ class Kingdom(unittest.TestCase):
         self.assertIn("kingdom_from", day.town.society)
         self.assertNotIn("kingdom_from", str(snapshot(day.town)))
         for viewer in ("", "Cy", "*"):
+            self.record.db.commit()
             self.assertNotIn("kingdom_from", str(observer.read(self.record, {"viewer": [viewer]})))
         secret = self.record._rows("SELECT private FROM events WHERE text LIKE '%become a kingdom on day%'")
         self.assertTrue(secret and all(row["private"] for row in secret))
