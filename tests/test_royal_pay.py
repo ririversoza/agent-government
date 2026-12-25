@@ -44,6 +44,10 @@ class RoyalPay(unittest.TestCase):
         [line] = [e["text"] for e in self.record.events_of(KINGS_DAY) if e["kind"] == "tax" and "brings in" in e["text"]]
         self.assertIn(f"brings in 1 coin from the day's work. It now has {STORE['coins'] + 1} coins", line)
 
+    def test_a_single_coin_is_called_a_coin(self):
+        running, *_ = self.reign(pay_food=0, pay_coins=1)
+        self.assertIn("Cy gets 1 coin from", self.paid(running)[0]["text"])
+
     def test_the_queen_pays_too_when_giving_the_orders(self):
         running, *_ = self.reign(day=QUEENS_DAY)
         self.assertEqual([(e["speaker"], e["data"]["name"]) for e in self.paid(running)], [("Ben", "Cy"), ("Ben", "Dee")])

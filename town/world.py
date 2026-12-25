@@ -164,7 +164,7 @@ def is_market_night(day: int) -> bool:
 
 
 def listing(items: dict) -> str:
-    return ", ".join(f"{n} {item}" for item, n in items.items() if n) or "nothing"
+    return ", ".join(in_coins(n) if item == "coins" else f"{n} {item}" for item, n in items.items() if n) or "nothing"
 
 
 def in_coins(n: int) -> str:
