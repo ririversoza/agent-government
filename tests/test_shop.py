@@ -96,6 +96,19 @@ class Shopping(unittest.TestCase):
         self.assertNotIn("when you choose your work", role + task)
         self.assertIn("up to 1 timber", task)
 
+    def test_a_job_chosen_by_a_fire_mate_counts_against_the_fire_they_share(self):
+        chosen = {"Odo": Work("make tools")}
+        def told(odo, store):
+            town = replace(sharing(owning(self.town, Odo={"food": 5, "timber": odo}, Wren={"food": 5, "coins": 1}, Tamsin=FED), "Odo", "Wren"), store={"timber": store})
+            return [supper.told_to(town, town.person("Wren"), works=works) for works in ({}, chosen)]
+        before, after = told(2, 0)
+        self.assertIn("your fire has enough timber", before)
+        self.assertIn("SHORT OF 1 timber", after)
+        before, after = told(1, 1)
+        self.assertIn("when you choose your work", before)
+        self.assertIn("SHORT OF 2 timber", after)
+        self.assertNotIn("when you choose your work", after)
+
     def test_someone_short_of_two_things_is_not_sent_for_one_that_is_held_back(self):
         town = replace(owning(self.town, Odo={"coins": 9}, Tamsin={"food": 5}, Wren={"food": 5, "timber": 5}), store={"food": 2, "timber": 2})
         self.assertEqual(shop.for_sale(town, "Odo"), {"food": 2})

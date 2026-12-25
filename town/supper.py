@@ -1,7 +1,7 @@
 """Tonight's supper: what each person still lacks, who is told about it, and the market between work and supper."""
 from town import fires
 from town.sickness import looks
-from town.work import PRODUCT, feeders, makes, would_go_hungry
+from town.work import PRODUCT, feeders, makes, timber_used, would_go_hungry
 from town.world import COOKING_TIMBER, FOOD_NEEDED_PER_DAY, listing
 
 ROUNDS = 3              # someone may lack both food and timber, or be turned down once
@@ -25,6 +25,10 @@ def told_to(town, person, stage: str = BEFORE, works: dict | None = None) -> str
     from town import shop       # it needs this file too
     night = "tomorrow" if stage == OVER else "tonight"
     missing = shortage(town, person.name)
+    if stage == BEFORE and works:       # a job someone at this fire has chosen may still take timber before supper
+        used = sum(timber_used(town.person(n), works.get(n)) for n in fires.around(town, person.name))
+        timber = COOKING_TIMBER - fires.fuel(town, person.name) + used
+        missing = {**missing, **({"timber": timber} if timber > 0 else {})}
     if not missing:
         return f"You have {'food, and your fire has enough timber,' if len(fires.around(town, person.name)) > 1 else 'enough of your own'} for supper {night}. "
     lacking = f"For supper {night} YOU ARE STILL SHORT OF {listing(missing)}{' for the fire you share' if 'timber' in missing and len(fires.around(town, person.name)) > 1 else ''}. Without both food and fuel you do not eat. "

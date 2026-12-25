@@ -509,7 +509,7 @@ class Record:
                         reputation=v["reputation"].get(target)) for n,v in minds.items() if not v.get("ended")}
         return dict(mind=m, timeline=timeline, peers=peers, lineage=saved.get("lineage", {}),
                     observer_links=self._incident_followups(target, saved["day"]),
-                    community={k:v for k,v in s.items() if k not in ("minds", "education")},
+                    community={k:v for k,v in s.items() if k not in ("minds", "education", "kingdom_from")},
                     facts=self._rows("SELECT day,speaker,text FROM events WHERE kind='truth' AND day<=? ORDER BY day DESC",
                                      (saved["day"],)))
 
