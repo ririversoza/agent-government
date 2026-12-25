@@ -33,7 +33,7 @@ def told_to(town, person, stage: str = BEFORE) -> str:
     sold = {item: town.store[item] for item, n in missing.items() if town.store.get(item, 0) >= (n if item == "timber" else 1)}
     rest = [item for item, n in missing.items() if sold.get(item, 0) < n]
     if sold and (town.law.store_for == "anyone" or person.given):
-        lacking += f"The common store holds {listing(sold)}, so you could keep coins to buy it there {night}, if others do not buy it first. "
+        lacking += f"The common store holds {listing(sold)}, so you could {'buy it there when you choose your work, or ' if stage == BEFORE else ''}keep coins to buy it there {night}, if others do not buy it first. "
     elif sold:
         lacking += f"The common store holds {listing(sold)}, but you must give something to the store first, so that you may buy it there. "
     return lacking + (f"The common store cannot sell you enough {' or '.join(rest)}, so that must come from work, a trade or a gift. " if rest else "")

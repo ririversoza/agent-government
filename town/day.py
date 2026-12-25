@@ -11,7 +11,7 @@ from town.market import food_count
 from town.pledges import work_owed_by
 from town.people import call_newcomers, welcome_newcomers
 from town.stories import has_no_proof, proof_fits, talks_past
-from town import day_off, fires, hire, night_market, projects, sickness, supper, taxes
+from town import day_off, fires, hire, night_market, projects, shop, sickness, supper, taxes
 from town.weather import WEATHER, day_luck, plan_weather, season_of, weather_for
 from town.work import PRODUCT, REST, do_work, live_night, possible_work, trade
 from town.world import STORE, count_approvals, is_day_off, is_market_night, leading_plans, make_law, runoff_winner
@@ -380,6 +380,7 @@ class Day:
         m["forecast"]["suggested"] = recommended
         self.take_initiative(name, reply)
         self._private("thought", name, f"{words(reply['thought'])} (Plans to {reply['work'].replace('your own', 'their own').replace('yourself', 'themself')}.)")
+        shop.visit(self, name, reply)
         if reply["trade_with"] != "nobody" and reply["give_amount"] > 0:
             self._offer(name, reply)
         if reply["steal_from"] != "nobody":
@@ -403,9 +404,10 @@ class Day:
         taker = offer["trade_with"]
         give = {offer["give_item"]: offer["give_amount"]}
         get = {offer["get_item"]: offer["get_amount"]} if offer["get_amount"] > 0 else {}
-        if get and taker == STORE:      # buying happens at night, so do not take their goods for nothing
-            strategy.risk(self.town.society["minds"][giver], self.day, "trade", -1, False, taker)
-            self._private("trouble", giver, "Tried to buy from the common store now. Buying happens at night, so nothing changed hands.")
+        if get and taker == STORE:
+            if offer["give_item"] != "coins" or offer["get_item"] not in shop.GOODS:       # `shop.visit` has already sold them the rest
+                strategy.risk(self.town.society["minds"][giver], self.day, "trade", -1, False, taker)
+                self._private("trouble", giver, "Tried to swap goods with the common store. It only sells food and timber, for coins, so nothing changed hands.")
             return
         if set(give) & set(get):
             return      # swapping food for food makes no sense

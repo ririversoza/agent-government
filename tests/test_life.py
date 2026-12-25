@@ -331,12 +331,13 @@ class ReviewFindings(DayTests):
         self.assertIsNone(town.law.leader)
         self.assertIn(self.live(town, FakeModel()).law.leader, town.names())
 
-    def test_trying_to_buy_from_the_store_by_day_costs_nothing(self):
+    def test_coins_offered_to_the_store_buy_only_what_was_asked_for(self):
         town = with_items(replace(starting_town(), store={"food": 20}), "Odo", timber=2, coins=6)
-        model = FakeModel(trade_with=only("Odo", STORE, "nobody"), give_item="coins", give_amount=6, get_item="food", get_amount=6,
+        model = FakeModel(trade_with=only("Odo", STORE, "nobody"), give_item="coins", give_amount=6, get_item="food", get_amount=5,
                           work="rest")
         town = self.live(town, model)
-        self.assertEqual((self.events("trade"), town.person("Odo").items["coins"], town.person("Odo").health), ([], 4, 10))
+        self.assertEqual([e["text"] for e in self.events("trade")], ["Odo buys 5 food from the common store for 5 coins."])
+        self.assertEqual((town.person("Odo").items["coins"], town.person("Odo").items["food"], town.person("Odo").health), (1, 3, 10))
 
     def test_an_empty_leadership_is_told_as_it_is(self):
         led = replace(starting_town(), law=Law("x", "x", leader="Ghost", day=1))

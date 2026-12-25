@@ -72,4 +72,4 @@ def deal(town: Town, merchant: Merchant, name: str, sell: tuple, buy: tuple) -> 
 PRICES = (f"Sells, each: {', '.join(f'{k} {v} coins' for k, v in SELLS.items())}. "
           f"Buys, each: {', '.join(f'{k} {v} coin' + ('s' if v > 1 else '') for k, v in BUYS.items())}.")
 COIN_RULES = (f"Any day of work except rest earns {WAGE} coins before tax. The common store sells food and timber for {STORE_PRICE} coin "
-              "each, and gives nothing for free.")
+              "each, all day, and gives nothing for free. It keeps back what others still need for supper. What you still lack for your own supper is bought there at night, if you have the coins and it is not sold out.")

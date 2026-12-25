@@ -143,7 +143,7 @@ when someone is ill or close to death. Elections and the merchant still come on 
 
 ## Cooking and sickness
 
-- Each adult's meal burns 2 timber as well as 2 food. Whoever lacks timber buys it from the common store at night, if the
+- Each adult's meal burns 2 timber as well as 2 food. Whoever still lacks timber at night buys it from the common store, if the
   store has it and they have the coins. Food with no fire is not eaten. A cooking fire also keeps that person warm in a
   frost. Children's food costs no extra timber.
 - Up to four adults can share one cooking fire, which burns 2 timber a night in all. Each morning whoever cooks alone may
@@ -161,6 +161,7 @@ when someone is ill or close to death. Elections and the merchant still come on 
 - A building needs 8 timber and 8 help, from anyone together. After supper anyone may add timber or an evening's help (1, or
   2 on a day off). A whole day's work gives 4 help. It then stands for 60 days and can be repaired. Everyone is told what
   each building does, and nobody has to build. **Institutions** shows the progress and who helped.
+- When giving orders, the leader may also send timber from the common store to a building. 5 days of cooking timber always stay in the store.
 - 1 of the 2 coins from each day's work goes to the town. It never leaves anyone with fewer than 4 coins, and never takes goods or
   savings. A town starts with this tax, and a law can set it to 0, 1 or 2.
 - The leader decides what it pays for: people who help with town buildings, supper for those who are short, or nothing yet.
@@ -192,6 +193,8 @@ See [How residents learn](SOCIETY.md) for actions, rules, limits and reproducibl
 
 - Any day of work except rest earns 2 coins before tax. New coins come only from work, the merchant and the few that newcomers bring.
 - The common store sells food and timber for 1 coin each. Nothing in it is free. The coins go into the store together with the tax.
+- The store is open all day. People can buy up to 10 of each when they choose their job, or while they chat on a day off. It keeps back
+  what others still need for supper, so nobody can buy it empty first. At night, whoever still lacks supper buys it there as before.
 - The merchant comes every 5 days. Anyone with coins or goods can deal. If there is a storekeeper, they can also deal
   for the common store, for example by selling spare timber to buy food.
 
@@ -225,7 +228,7 @@ A town starts with no law. More than half of the town must say yes to make or ch
 
 | Post | What it can do |
 |---|---|
-| Leader | Always elected. Speaks first at meetings, and orders up to 3 people a day to do a job. Anyone may refuse, but the town hears it. Has one vote, like everyone else |
+| Leader | Always elected. Speaks first at meetings, and orders up to 3 people a day to do a job. Anyone may refuse, but the town hears it. May send timber from the common store to a town building, as long as 5 days of cooking timber stay in it. Has one vote, like everyone else |
 | Storekeeper | Says who buys food first when the common store is short, and deals with the merchant for it |
 | Secretary | Writes the town record that everyone reads, newcomers too |
 
@@ -273,6 +276,7 @@ Use `--db data/restored.db` each time you want to carry on with that town.
 | `town/fires.py` | Shared cooking fires: who cooks with whom, and whose timber is burned |
 | `town/projects.py` | Town buildings: what each is for, and what people add to them |
 | `town/taxes.py` | The tax on a day's wage, and what the leader has it pay for |
+| `town/shop.py` | Buying from the common store during the day |
 | `town/supper.py` | What each person lacks for supper, and asking neighbours before it |
 | `town/hire.py`, `town/pledges.py` | Contracts for work, and what people have promised in words |
 | `town/family.py`, `town/ties.py` | Homes, children and old age; friends and grudges |

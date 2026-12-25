@@ -1,12 +1,12 @@
 """Contextual work advice. The model can take the recommendation or choose another job."""
 
 from town import fires, supper
+from town.projects import FUEL_DAYS
 from town.pledges import work_owed_by
 from town.weather import season_of
 from town.work import makes
 from town.world import COOKING_TIMBER, FOOD_NEEDED_PER_DAY, is_day_off
 
-FUEL_DAYS = 5        # the common store should hold cooking timber for this many days
 
 
 def _store_is_low(town) -> bool:

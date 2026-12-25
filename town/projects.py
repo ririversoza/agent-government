@@ -1,9 +1,9 @@
 """Buildings for the whole town. Anyone may add timber or an evening's help, so that nobody has to pay for one alone."""
 from dataclasses import replace
 
-from town import taxes
+from town import fires, taxes
 from town.mind import practice, shift
-from town.world import Town, add_items, is_day_off, listing
+from town.world import COOKING_TIMBER, STORE, Town, add_items, is_day_off, listing
 
 WHY = {
     "irrigation": "each farmer brings in 1 more food a day, drought hurts crops less and farming uses half the water",
@@ -23,13 +23,14 @@ STANDS, LONGEST = 60, 120       # days
 REPAIR_FROM, REPAIR = 30, 10    # once it has this many days left, each timber adds this many
 TIRING = 3                      # an evening of help costs a little energy
 NONE = "none"
+FUEL_DAYS = 5                   # the common store should keep cooking timber for this many days
 
 
 def called(name: str) -> str:
     return CALLED.get(name, name)
 
 
-def _named(name: str) -> str:
+def named(name: str) -> str:
     """The plain name, with the word that people pick it by."""
     return f"{called(name)} ({name})" if name in CALLED else name
 
@@ -60,17 +61,22 @@ def help_in_an_evening(day: int) -> int:
 def add(town: Town, person: str, name: str, timber: int, help: int) -> tuple:
     """Someone's timber and help, never more than is needed or than they own. Returns (town, timber added, help added, finished?)."""
     need, owner = missing(town, name), town.person(person)
-    timber, help = min(timber, need["timber"], owner.items.get("timber", 0)), min(help, need["help"])
-    if timber <= 0 and help <= 0:
-        return town, 0, 0, False
+    timber, help = max(0, min(timber, need["timber"], owner.items.get("timber", 0))), max(0, min(help, need["help"]))
     town = town.with_person(replace(owner, items=add_items(owner.items, {"timber": -timber})))
+    return _put(town, person, name, timber, help)
+
+
+def _put(town: Town, giver: str, name: str, timber: int, help: int) -> tuple:
+    """Timber and help that have already left their giver go into a building."""
+    if not timber and not help:
+        return town, 0, 0, False
     standing = town.society.get("projects", {})
     if name in standing:
         projects = {**standing, name: min(LONGEST, standing[name] + REPAIR * timber)}
         return replace(town, society={**town.society, "projects": projects}), timber, 0, False
     site = _site(town, name)
-    before = site["by"].get(person, [0, 0])
-    site = {**site, "timber": site["timber"] + timber, "help": site["help"] + help, "by": {**site["by"], person: [before[0] + timber, before[1] + help]}}
+    before = site["by"].get(giver, [0, 0])
+    site = {**site, "timber": site["timber"] + timber, "help": site["help"] + help, "by": {**site["by"], giver: [before[0] + timber, before[1] + help]}}
     sites = {**town.society.get("sites", {}), name: site}
     finished = site["timber"] >= TIMBER and site["help"] >= HELP
     if finished:
@@ -78,6 +84,29 @@ def add(town: Town, person: str, name: str, timber: int, help: int) -> tuple:
         standing = {**standing, name: STANDS}
     helpers = {**town.society.get("helpers", {}), **({name: site["by"]} if finished else {})}
     return replace(town, society={**town.society, "sites": sites, "projects": standing, "helpers": helpers}), timber, help, finished
+
+
+def spare_timber(town: Town) -> int:
+    """What the common store holds beyond some days of cooking for the whole town."""
+    return max(0, town.store.get("timber", 0) - FUEL_DAYS * COOKING_TIMBER * len(fires.every_fire(town)))
+
+
+def need_timber(town: Town) -> dict:
+    return {name: missing(town, name)["timber"] for name in open_to_help(town) if missing(town, name)["timber"]}
+
+
+def send_from_store(day, chief: str, project: str, amount: int):
+    """The leader gives a building some of the timber that the store can spare."""
+    timber = min(amount, spare_timber(day.town), need_timber(day.town).get(project, 0))
+    if timber <= 0:
+        return
+    town = replace(day.town, store=add_items(day.town.store, {"timber": -timber}))
+    day.town, _, _, finished = _put(town, STORE, project, timber, 0)
+    repaired = project in day.town.society["projects"] and not finished
+    day._public("project", chief, f"As leader, {chief} sends {listing({'timber': timber})} from the common store to {'repair ' if repaired else ''}the {called(project)}." +
+                ("" if repaired or finished else f" It has {progress(day.town, project)}."))
+    if finished:
+        announce(day, project)
 
 
 def progress(town: Town, name: str) -> str:
@@ -89,11 +118,11 @@ def described(town: Town) -> str:
     """What the town has built, is building and could build, and what each is good for."""
     s = town.society or {}
     sites, standing = s.get("sites", {}), s.get("projects", {})
-    built = "; ".join(f"{_named(name)}, {days} days left: {WHY[name]}" for name, days in standing.items() if name in WHY)
-    begun = "; ".join(f"{_named(name)}, with {progress(town, name)} so far, from {', '.join(site['by'])}: {WHY[name]}" for name, site in sites.items())
-    rest = "; ".join(f"{_named(name)}: {why}" for name, why in WHY.items() if name not in standing and name not in sites)
+    built = "; ".join(f"{named(name)}, {days} days left: {WHY[name]}" for name, days in standing.items() if name in WHY)
+    begun = "; ".join(f"{named(name)}, with {progress(town, name)} so far, from {', '.join(site['by'])}: {WHY[name]}" for name, site in sites.items())
+    rest = "; ".join(f"{named(name)}: {why}" for name, why in WHY.items() if name not in standing and name not in sites)
     return (f"Town buildings are for everyone and need {TIMBER} timber and {HELP} help each, from anyone together. Any evening someone may add timber or an evening's help (1, or 2 on a day off), "
-            f"and a whole day's work gives {DAY_OF_HELP} help. Standing: {built or 'none'}. {f'Being built: {begun}. ' if begun else ''}{f'Nobody has started: {rest}. ' if rest else ''}"
+            f"and a whole day's work gives {DAY_OF_HELP} help. The leader may also send spare timber from the common store. Standing: {built or 'none'}. {f'Being built: {begun}. ' if begun else ''}{f'Nobody has started: {rest}. ' if rest else ''}"
             "Nobody has to build anything.")
 
 

@@ -97,6 +97,8 @@ def _set_up(day, name: str, unwell: set):
         goods, owned = reply["sell"], day.town.person(name).items.get(reply["sell"], 0)
         if goods == NOTHING:
             return reply
+        if min(reply["amount"], reply["price"], reply["how_many"]) < 1:
+            raise ValueError(f"amount, price and how_many must be at least 1 if you sell something; to sell nothing, choose {NOTHING}")
         if goods == reply["price_in"]:
             raise ValueError("the price must be in something other than what you sell")
         if goods not in JOB_SOLD and reply["amount"] * reply["how_many"] > owned:       # cutting it down for them would tell everyone what they own

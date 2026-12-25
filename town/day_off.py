@@ -1,5 +1,5 @@
 """The day off: no meeting, no orders and no work. People talk, trade, make promises and plan."""
-from town import mind, prompts as p, supper, taxes
+from town import mind, prompts as p, shop, supper, taxes
 from town.work import REST
 
 TALKED = "Talked on our day off with"
@@ -25,7 +25,7 @@ def spend(day):
 def _talk(day, name: str, may_appeal: bool = False) -> str:
     """One person starts a conversation. Returns what they also ask the town for, or no."""
     others = [n for n in day.town.names() if n != name]
-    task, fields = p.free_time_task(day.town.person(name), others)
+    task, fields = p.free_time_task(day.town, day.town.person(name), others)
     if may_appeal and taxes.appeal_answers(day.town):
         task, fields = task + p.appeal_choice(day.town), {**fields, "appeal": p.choice(taxes.appeal_answers(day.town))}
     said = {}
@@ -43,6 +43,7 @@ def _talk(day, name: str, may_appeal: bool = False) -> str:
     else:
         converse(day, name, listener, reply["speech"], TALKED)
     day.take_initiative(name, reply)
+    shop.visit(day, name, reply)
     if reply["trade_with"] != "nobody" and reply["give_amount"] > 0:
         day._offer(name, reply)
     return reply.get("appeal", "no")
