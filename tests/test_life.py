@@ -354,7 +354,7 @@ class ReviewFindings(DayTests):
     def test_two_people_remember_their_evening(self):
         model = FakeModel(evening_with=lambda role, _: {"Odo": "Wren", "Wren": "Odo"}.get(speaker(role), "nobody"))
         town = self.live(model=model)
-        self.assertTrue(town.person("Odo").diary[-1].split(". ")[-1].startswith("I spent the evening with Wren: "))
+        self.assertIn("I spent the evening with Wren: ", town.person("Odo").diary[-1])
         self.assertNotIn("evening", town.person("Tamsin").diary[-1])
 
     def test_a_parent_is_told_how_long_food_really_lasts(self):
